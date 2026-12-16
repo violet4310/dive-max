@@ -1,0 +1,1 @@
+Display a label at the center of my screen. Set the label text to the background color you see now.

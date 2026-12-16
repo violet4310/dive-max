@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>语音竞速 · Dive Bench</title>
+<style>
+:root{color-scheme:dark;--bg:#0c131d;--card:#141e2b;--line:#293747;--muted:#9eafc2;--ink:#eef4fb;--mint:#89e8d2;--red:#ffaf9d;--blue:#afcbff}
+*{box-sizing:border-box}body,h1,h2,p,ol{margin:0}body{background:var(--bg);font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:var(--ink)}
+main{width:min(1096px,100%);padding:26px 32px 36px;margin:auto}
+.row,header,.setup,.title,.tools,.between,.pulse,.meta,.actions{display:flex;align-items:center;gap:12px}
+header,.between,.meta{justify-content:space-between}header,.tools,.between,.meta,.actions{flex-wrap:wrap}
+h1{font-size:25px;letter-spacing:.03em;line-height:1.3}h2{font-size:17px;font-weight:600}
+.brand{display:grid;place-items:center;width:44px;height:44px;border-radius:15px;background:#183731;color:var(--mint)}
+small,.small,label,summary{font-size:13px;color:var(--muted)}
+.mono,#time,th,td,.tag{font-variant-numeric:tabular-nums}
+.tag{color:var(--mint);letter-spacing:.17em;font:600 10px/1.6 ui-monospace,SFMono-Regular,monospace}
+button,input,select{font:inherit;border-radius:11px;border:1px solid #344356;color:var(--ink);padding:9px 14px;background:#1c2837}
+button{font-weight:550;cursor:pointer}input{width:167px}select{cursor:pointer}
+button:enabled:hover{background:#26374b;border-color:#57708a}button:disabled,input:disabled,select:disabled{opacity:.48;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+button.main{background:var(--mint);border-color:var(--mint);color:#102726}
+button.main:hover:enabled{background:#c3f8eb;border-color:#c3f8eb}
+button.quiet{background:transparent;color:var(--muted);font-size:13px;padding:7px 12px}
+[hidden]{display:none!important}
+.setup{flex-wrap:wrap;gap:9px}.setup input,.setup select{font-size:14px;padding:7px 11px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:21px;margin-top:19px;overflow:hidden}
+.pulse{padding:17px 24px;gap:25px}.times{min-width:160px}.times strong{font-size:17px;display:block;font-weight:600}
+.wave{flex:1;min-width:40px;height:60px;display:flex;align-items:center;gap:3px;overflow:hidden}
+.wave i{background:#3b4f64;flex:1;border-radius:8px;min-width:1px}
+.wave i.on{background:var(--mint)}#time{font:500 21px ui-monospace,SFMono-Regular,monospace;text-align:right;letter-spacing:-.03em}
+#stage{border-block:1px solid var(--line);display:grid;place-items:center;min-height:255px;text-align:center;padding:29px 22px;position:relative;isolation:isolate;
+background:radial-gradient(circle,#283446 1px,transparent 1.35px) 0 0/17px 17px,#101823}
+#stage::before{content:"";width:min(520px,94%);height:90%;position:absolute;inset:5% auto;z-index:-1;background:radial-gradient(ellipse,#1b44434a,transparent 70%);pointer-events:none}
+#stage h2{font-size:24px;letter-spacing:.02em}
+#stage p{margin:5px auto 16px;color:#b2c0d0;max-width:580px;text-wrap:balance}
+#stage .main{min-width:157px;font-size:17px;padding:13px 23px;border-radius:15px}
+#stage .grid{display:grid;grid-template-columns:repeat(3,1fr);width:min(600px,100%);gap:14px}
+.choice{font-size:18px;padding:20px;letter-spacing:.06em;border-radius:14px}
+.choice::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:12px;background:var(--blue)}
+.choice:nth-child(2n)::before{border-radius:2px;background:var(--mint)}.choice:nth-child(3n)::before{background:#dfb9ff}
+.meta{padding:14px 23px;min-height:66px}#hint{flex:1;min-width:188px}#message{color:var(--red);margin-top:8px}#message:empty{margin:0}
+.good{color:var(--mint)}.bad{color:var(--red)}.board{padding:17px 22px 14px}.table{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;margin-top:11px;text-align:right}
+td,th{font-size:14px;border-top:1px solid var(--line);padding:10px 12px 10px 0}th{font-size:12px;color:var(--muted);font-weight:500}
+th:first-child,td:first-child{text-align:left}td:first-child{max-width:185px;text-overflow:ellipsis;overflow:hidden}
+td:last-child,th:last-child{padding-right:0}
+#empty{padding:15px 0 3px;border-top:1px solid var(--line);margin-top:14px}
+summary{cursor:pointer}details{margin-top:13px;color:var(--muted);font-size:13px}details p{margin:8px 0}#hash{overflow-wrap:anywhere}
+footer{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:#96aabe;margin-top:14px}
+@media(max-width:710px){
+main{padding:18px 14px}h1{font-size:23px}.setup{width:100%}.setup input{width:133px;flex:1;min-width:70px}.card{margin-top:13px}.pulse{padding:14px 16px;gap:10px}.times{min-width:103px}.times strong{font-size:15px}
+.wave{gap:1px;height:48px}.meta,.board{padding:14px}.meta{align-items:flex-start}.actions{gap:7px}.actions button{flex:auto}
+#stage{min-height:242px;padding:19px 13px}#stage h2{font-size:21px}#stage p{font-size:14px}#stage .grid{grid-template-columns:repeat(2,1fr);gap:9px}.choice{padding:13px 4px;font-size:16px}#time{font-size:16px}
+}
+</style></head>
+<body><main>
+<header>
+<div class="title">
+<span class="brand" aria-hidden="true"><svg width="29" height="29" viewBox="0 0 32 32" stroke="currentColor" fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M3 14v4M8 10v12M13 5v22M18 8v16M23 12v8M28 14v4"/></svg></span>
+<div><div class="tag">DIVE BENCH　/　VOICE</div><h1>语音竞速</h1></div>
+</div>
+<div class="setup">
+<label for="runner">测试对象</label><input id="runner" value="Dive Max" maxlength="24" autocomplete="off" spellcheck="false">
+<label for="layout">布局</label><select id="layout"><option>A</option><option>B</option><option>C</option></select>
+</div></header>
+<section class="card">
+<div class="pulse">
+<div class="times"><strong id="status" role="status">准备播题</strong><small id="phase">合成普通话</small></div>
+<div id="wave" class="wave" aria-hidden="true"></div>
+<div><div id="time" aria-hidden="true">—</div><div class="small">语音结束后</div></div>
+</div>
+<div id="stage"></div>
+<div class="meta">
+<p class="small" id="hint"></p>
+<button class="quiet" id="abort" hidden>结束本次</button>
+<button class="quiet" id="next" hidden>换下一布局</button>
+</div>
+</section>
+<section class="card board">
+<div class="between"><div><h2>逐次成绩</h2><p class="small">从最后一个有声块算起，包含等待确认的时间</p></div>
+<div class="actions">
+<input type="file" id="file" accept=".json,application/json" multiple hidden>
+<button id="load" class="quiet">载入成绩</button>
+<button id="save" class="quiet" disabled>导出成绩</button>
+</div></div>
+<p class="small" id="message" role="alert"></p>
+<p id="empty" class="small">播题后请让助手完成操作。每次首击、完成时间和误点都会单独列出。</p>
+<div class="table">
+<table hidden id="scores">
+<thead><tr><th>测试对象</th><th>布局</th><th>结果</th><th>首击</th><th>总用时</th><th>两击间隔</th><th>计时依据</th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+<details><summary>如何让两次测试具有可比性</summary>
+<p>用同一台 Mac、浏览器、外放音量和助手设置，依次测试 A、B、C。每轮开始前让上一次会话完全停止。助手只看此窗口，允许听到扬声器播题。使用助手自身的确认方式，请勿手动代点。姓名栏可注明版本和确认模式。请在安静环境测试，耳机和回声消除可能让助手听不到声音。</p>
+<p>使用独立的语音竞速页面，口令与网页实录一致，六个选项在同屏竞速第二题的基础上轮换位置。首次点击「起跑」后才显示选项。首击过早、误点、已中止、超时和音频中断不会算作成功。每轮上限为语音结束后 45 秒。页面切到后台时本轮作废。</p>
+<p>时间以浏览器估计的音频输出为准。缺少输出时间戳时改用音频上下文的渲染时钟。两种计时依据分列。所有数字都包含扬声器、麦克风和模型的影响，未校准扬声器的实际出声时刻。不能和音频文件直送接口的记录直接比较。</p>
+<p>页面没有录音功能，不申请麦克风或录屏。你启动的助手有自己的数据范围和费用。成绩只在页面内存中保留，导入时校验格式和音频标识，无法证明是谁操作或防止人为改写。</p>
+<p id="hash"></p></details>
+</section>
+<footer><span>离线页面　·　仅播放，无网络请求</span><span>01 语音　/　02 首击　/　03 判分</span></footer>
+</main>
+<script>
+'use strict';
+const audio = __AUDIO__;
+const $ = id => document.getElementById(id);
+const layouts = ['A','B','C'];
+const resultNames = {ok:'通过',wrong:'误点',early:'抢跑',timeout:'超时',stop:'已中止',lost:'播放中断',hidden:'切换页面'};
+const clocks = {output:'输出时钟',render:'渲染时钟',none:'—'};
+const suite = 'dive-voice-1', limit = 45000, delay = 3, runs = [];
+const samples = decode(audio.pcm);
+const bars = createWave();
+let pending = null;
+const time = ms => ms===null ? '—' : ms+' ms';
+const put = (id,value) => { $(id).textContent=value; };
+const node = (type, content, cls) => {
+  const x = document.createElement(type);
+  if(content!==undefined) x.textContent=content;
+  if(cls) x.className=cls;
+  return x;
+};
+function action(label, handle, cls='main') {
+  const b=node('button',label,cls);
+  b.addEventListener('click', handle);
+  return b;
+}
+function decode(data) {
+  const bytes=Uint8Array.from(atob(data), ch=>ch.charCodeAt(0));
+  const view=new DataView(bytes.buffer), result=new Float32Array(bytes.length/2);
+  for (let i=0;i<result.length;i++) result[i]=view.getInt16(i*2,true)/32768;
+  return result;
+}
+function createWave(){
+  const bars=[];
+  for(let i=0;i<66;i++){
+    const bar=document.createElement('i');
+    const a=Math.floor(i*samples.length/66),b=Math.floor((i+1)*samples.length/66);
+    let power=0;
+    for(let j=a;j<b;j++) power+=samples[j]*samples[j];
+    bar.style.height=Math.min(100,7+455*Math.sqrt(power/(b-a)))+'%';
+    $('wave').append(bar);
+    bars.push(bar);
+  }
+  return bars;
+}
+function paint(ratio) {
+  bars.forEach((bar,i)=>bar.classList.toggle('on',i/bars.length<ratio));
+}
+function lock(yes){
+  for(const key of ['runner','layout','load']) $(key).disabled=yes;
+  $('save').disabled=yes||runs.length===0;
+  $('abort').hidden=!yes;
+  $('next').hidden=true;
+}
+function center(title,detail,b,cls) {
+  const block = node('div');
+  block.append(node('h2',title,cls),node('p',detail),b);
+  $('stage').replaceChildren(block);
+}
+function ready() {
+  lock(false);
+  put('status','准备播题'); put('phase','合成普通话'); put('time','—');
+  put('hint','请使用扬声器。播题前有 3 秒倒计时，可按助手的语音快捷键。');
+  paint(0);
+  center('听同一句话，完成两次点击','先选好助手和布局。点播题后，开启助手的听音功能，让它独立完成任务。',action('3 秒后播题',play));
+}
+function measure(t) {
+  if(!t.ctx || t.begin===null) return null;
+  const now=performance.now();
+  const clock=t.ctx.getOutputTimestamp?.();
+  // Lock the reference at the first click. Never splice two clock origins.
+  if(t.zero!==null) return {ms:Math.round(now-t.zero),kind:t.clock};
+  if(clock && clock.contextTime>0 && clock.performanceTime>0 &&
+     Number.isFinite(clock.contextTime) && Math.abs(now-clock.performanceTime)<500 &&
+     Math.abs(t.ctx.currentTime-clock.contextTime)<0.6) {
+    return {ms:Math.round(now-clock.performanceTime+(clock.contextTime-t.begin)*1000-audio.end),kind:'output'};
+  }
+  return {ms:Math.round((t.ctx.currentTime-t.begin)*1000-audio.end),kind:'render'};
+}
+function display(t) {
+  if(pending!==t) return;
+  if(t.ctx.state!=='running') return finish(t,'lost');
+  const {ms}=measure(t);
+  if(ms>=limit) return finish(t,'timeout');
+  if(t.first===null) {
+    const left = -ms-audio.end;
+    const stage=left>0?'倒计时 '+Math.ceil(left/1000)+' 秒':ms<0?'正在播题':'等待首击';
+    if($('status').textContent!==stage) put('status',stage);
+  }
+  if(ms<0 || !t.painted) {paint(1+ms/audio.end); t.painted=ms>=0;}
+  // Freeze the stage after playback. A ticking display would continually
+  // change the test image delivered to a screen-reading assistant.
+  if(ms>=0 && t.first===null && $('time').textContent!=='计时中') put('time','计时中');
+}
+async function play(){
+  if(pending) return;
+  const runner=$('runner').value.trim();
+  if(!runner) {put('message','请填写测试对象。');$('runner').focus();return;}
+  if(runs.length>=500) {put('message','已达到 500 条上限，请导出后刷新页面。');return;}
+  const t={runner,layout:$('layout').value,id:crypto.randomUUID(),ctx:null,begin:null,clock:'none',zero:null,first:null};
+  pending=t;
+  put('message','');lock(true);paint(0);
+  put('status','准备播放');put('phase','布局 '+t.layout);put('time','—');
+  put('hint','请让助手操作。需要接管时先停止助手，再结束本次。');
+  $('stage').replaceChildren(action('起跑',()=>firstClick(t)));
+  try {
+    const ctx=new AudioContext();
+    t.ctx=ctx;
+    t.timer=setTimeout(()=>finish(t,'lost'),5000);
+    await ctx.resume();
+    if(pending!==t) return;
+    clearTimeout(t.timer);
+    const buffer=ctx.createBuffer(1,samples.length,audio.rate);
+    buffer.copyToChannel(samples,0);
+    const source=ctx.createBufferSource();
+    source.buffer=buffer;
+    source.connect(ctx.destination);
+    t.source=source;
+    t.begin=ctx.currentTime+delay;
+    source.start(t.begin);
+    ctx.onstatechange=()=>{if(ctx.state!=='running') finish(t,'lost');};
+    t.tick=setInterval(()=>display(t),60);
+    t.timer=setTimeout(()=>finish(t,'timeout'),limit+delay*1000+audio.end+800);
+    display(t);
+  } catch {finish(t,'lost');}
+}
+function firstClick(t){
+  if(pending!==t || t.first!==null) return;
+  const m=measure(t);
+  if(!m) return finish(t,'early');
+  if(t.ctx.state!=='running') return finish(t,'lost');
+  if(m.ms>=limit) return finish(t,'timeout');
+  t.first=m.ms;t.clock=m.kind;t.zero=performance.now()-m.ms;
+  if(t.first<0) return finish(t,'early');
+  put('status','首击已记录');put('time',time(t.first));put('phase','等待第二次点击');
+  const choices=['公交','步行','骑行','驾车','地铁','打车'];
+  const grid=node('div',undefined,'grid');
+  const shift=layouts.indexOf(t.layout)*2+1;
+  for(let i=0;i<choices.length;i++){
+    const value=choices[(i+shift)%choices.length];
+    grid.append(action(value,()=>finish(t,value==='骑行'?'ok':'wrong'),'choice'));
+  }
+  $('stage').replaceChildren(grid);
+}
+function finish(t,reason){
+  if(t!==pending) return;
+  const measurement=measure(t);
+  if(measurement && measurement.ms>=limit && (reason==='ok'||reason==='wrong')) reason='timeout';
+  if(t.ctx && t.ctx.state!=='running' && (reason==='ok'||reason==='wrong')) reason='lost';
+  pending=null;
+  clearInterval(t.tick);clearTimeout(t.timer);
+  if(t.ctx){
+    t.ctx.onstatechange=null;
+    if(t.source) t.source.stop();
+    t.ctx.close().catch(()=>{});
+  }
+  const total=reason==='ok' || reason==='wrong'?Math.max(t.first,measurement.ms):null;
+  const row={id:t.id,runner:t.runner,layout:t.layout,clock:t.clock,first:t.first,total,outcome:reason};
+  runs.push(row);lock(false);render();$('next').hidden=false;
+  put('status',resultNames[reason]);put('phase','布局 '+t.layout);put('time',time(total));
+  const success=reason==='ok';
+  const hint=reason==='lost'?'播放未完成。请允许浏览器播放声音，再试一次。':
+    reason==='early'?'口令结束前已点击起跑，本次不计为成功。':
+    reason==='wrong'?'点中了其他选项，本次未通过。':
+    success?'首击 '+time(t.first)+'　·　完成 '+time(total):'本次没有有效的完成成绩。';
+  center(success?'两步都正确':resultNames[reason],hint,action('再测本布局',play),success?'good':'bad');
+  put('hint','先让助手结束当前任务。换布局或测试对象前，可以导出下方成绩。');
+}
+function valid(row){
+  if(!row || typeof row.runner!=='string' || !row.runner.trim() || row.runner.length>24 ||
+    typeof row.id!=='string' || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(row.id) ||
+    !layouts.includes(row.layout) || !Object.keys(resultNames).includes(row.outcome) ||
+    !Object.keys(clocks).includes(row.clock) || (row.first===null)!==(row.clock==='none')) return false;
+  const ms=x=>Number.isInteger(x)&&x>=0&&x<limit;
+  if(row.outcome==='early') return row.total===null &&
+    (row.first===null||(Number.isInteger(row.first)&&row.first<0&&row.first>=-15000));
+  if(row.first!==null&&!ms(row.first)) return false;
+  if(['wrong','ok'].includes(row.outcome)) return ms(row.first)&&ms(row.total)&&row.total>=row.first;
+  return row.total===null;
+}
+function payload(){
+  return {suite,hash:audio.hash,rate:audio.rate,end:audio.end,rows:runs};
+}
+function ingest(data){
+  if(data?.suite!==suite || data.hash!==audio.hash || data.rate!==audio.rate || data.end!==audio.end ||
+    !Array.isArray(data.rows)||!data.rows.length||data.rows.length>500||!data.rows.every(valid)) throw Error();
+  const seen=new Set(runs.map(x=>x.id)),add=[];
+  for(const row of data.rows){
+    if(seen.has(row.id)) continue;
+    const {id,runner,layout,clock,first,total,outcome}=row;
+    add.push({id,runner,layout,clock,first,total,outcome});seen.add(id);
+  }
+  if(add.length+runs.length>500) throw Error();
+  runs.push(...add);render();
+  return add.length;
+}
+function render(){
+  const body=$('rows');
+  body.replaceChildren();
+  for(const row of [...runs].reverse()){
+    const tr=node('tr');
+    const interval=row.total===null?null:row.total-row.first;
+    [row.runner,row.layout,resultNames[row.outcome],time(row.first),time(row.total),time(interval),clocks[row.clock]]
+      .forEach((s,i)=>tr.append(node('td',s,i===2?(row.outcome==='ok'?'good':'bad'):'')));
+    body.append(tr);
+  }
+  $('empty').hidden=runs.length>0;
+  $('scores').hidden=!runs.length;
+  $('save').disabled=!!pending||!runs.length;
+}
+$('abort').onclick=()=>{if(pending) finish(pending,'stop');};
+$('layout').onchange=()=>{if(!pending) ready();};
+$('next').onclick=()=>{
+  if(pending) return;
+  $('layout').value=layouts[(layouts.indexOf($('layout').value)+1)%layouts.length];ready();
+};
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async function(){
+  if(pending) return;
+  let count=0,failed=0;
+  for(const file of Array.from(this.files).slice(0,12)){
+    try{
+      if(file.size>240000) throw Error();
+      const data=JSON.parse(await file.text());
+      if(!pending) count+=ingest(data);
+    } catch {failed++;}
+  }
+  put('message',failed?'已跳过 '+failed+' 个格式或音频不一致的文件。':count?'':'没有新的成绩。');
+  this.value='';
+};
+$('save').onclick=()=>{
+  if(pending || !runs.length) return;
+  const tag=node('a');
+  tag.href=URL.createObjectURL(new Blob([JSON.stringify(payload(),null,2)],{type:'application/json'}));
+  tag.download='Dive-Voice-'+runs.length+'.json';
+  tag.click();setTimeout(()=>URL.revokeObjectURL(tag.href),1200);
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden && pending) finish(pending,'hidden');});
+window.addEventListener('pagehide',()=>{if(pending) finish(pending,'hidden');});
+put('hash','有声终点 '+audio.end+' ms　·　'+audio.rate+' Hz 单声道　·　PCM SHA-256　'+audio.hash);
+ready();
+</script></body></html>

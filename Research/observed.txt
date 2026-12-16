@@ -1,0 +1,38 @@
+CFBundleShortVersionString  26.1214.1002552
+CFBundleIdentifier  com.openai.sky.dive
+LSMinimumSystemVersion  26.0
+sha256  1d88c39b3933e46e785f795099e91bcd0ac0dd39a18489d3a60d681844266493
+Linked frameworks (selection)
+AVFAudio
+ApplicationServices
+CoreGraphics
+CoreMedia
+LiveKitWebRTC
+Metal
+MetalKit
+ScreenCaptureKit
+SwiftUI
+VideoToolbox
+Swift type names (selection)
+DesktopCapture.ScreenVideoEncoder
+DesktopControl.ClickPacing
+DesktopControl.DesktopDrawingOverlay
+DesktopControl.InkPlayback
+DesktopControl.InkRegion
+DesktopControl.InkTracking
+DesktopControl.LocalCommandExecutor
+Skydive.AgentCursorView
+Skydive.AppEventQueues
+Skydive.DefaultMicrophone
+Skydive.DesktopVideo
+Skydive.DisplayFrameFence
+Skydive.DrawingFrameDecoder
+Skydive.MicrophoneMeter
+Skydive.PointerController
+Skydive.PointerPassthrough
+Skydive.SessionSteering
+Skydive.SharedControlCursors
+Skydive.UserInputInterruption
+SkydiveTransceiver.DirectAudioDevice
+SkydiveTransceiver.ExternalScreenEncoder
+SkydiveTransceiver.ExternalScreenFrame

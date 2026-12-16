@@ -1,0 +1,4 @@
+SSE ali/qwen3.5-flash first proposal 1126 first action 1140 total 1140 steps 0 已圈出画面位置，请核对 
+predicted box (655.68, 113.4, 138.24, 137.70000000000002) IoU 0.953 center error px 2.35
+spot-sse 2040 1448 (0.0, 0.0)
+PASS · visual object localized, original picture unchanged, zero inputs

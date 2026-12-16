@@ -1,0 +1,37 @@
+{
+  "suite": "dive-bench-1",
+  "runner": "Dive Max · 测试窗自动确认",
+  "layout": "C",
+  "rows": [
+    {
+      "id": 1,
+      "outcome": "ok",
+      "ms": 70,
+      "first": 70
+    },
+    {
+      "id": 2,
+      "outcome": "ok",
+      "ms": 1204,
+      "first": 1204
+    },
+    {
+      "id": 3,
+      "outcome": "ok",
+      "ms": 134,
+      "first": 67
+    },
+    {
+      "id": 4,
+      "outcome": "ok",
+      "ms": 901,
+      "first": 66
+    },
+    {
+      "id": 5,
+      "outcome": "ok",
+      "ms": 147,
+      "first": 102
+    }
+  ]
+}

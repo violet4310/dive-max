@@ -1,0 +1,3 @@
+Follow-up first 请把海报背景换成金黄色的沙漠。 active false waiting true steps 1 dispatch 1370 verified 1370 elapsed 1771
+Follow-up second 我想看看海边的风景。 onset to switch 112 ms new PCM 88088 ignored 0 dispatch 1248 verified 1248 elapsed 1676 status 已回答
+PASS · consecutive cloud turns, same scope, pending speech cleared on stop

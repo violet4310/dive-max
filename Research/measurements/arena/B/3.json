@@ -1,0 +1,19 @@
+{
+  "build": "020751eb11bc62431ae4e25e5f3fc28a44b5b3ae288f71935df6d040930d8eed",
+  "layout": "B",
+  "score": {
+    "id": 3,
+    "outcome": "ok",
+    "ms": 122,
+    "first": 65
+  },
+  "log": [
+    "PAGE_SCORE {\"id\":3,\"outcome\":\"ok\",\"ms\":122,\"first\":65}",
+    "accessibility=true screenCapture=true microphone=true speech=false zhOnDevice=true",
+    "isolated page 3 本机 first 18 total 188 ms including 起跑 3 steps",
+    "71 observed 点击 起跑 · 控件已更新",
+    "129 observed 点击 月光 · 控件已更新",
+    "188 observed 点击 海风 · 控件已更新",
+    "PASS · foreground preserved"
+  ]
+}

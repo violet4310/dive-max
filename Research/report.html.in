@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; media-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>Dive Max · 同机实测</title>
+<style>
+:root{color-scheme:dark;--sky:#a3b7f9;--mint:#79e5ce;--text:#f2f5fb;--soft:#a7b5c8;--line:#2a3445;--card:#161f2d}
+*{box-sizing:border-box}body{color:var(--text);background:#0d131e;max-width:1160px;margin:auto;font:15px/1.6 system-ui,'PingFang SC',sans-serif;font-variant-numeric:tabular-nums;padding:0 34px 40px}
+a{color:var(--mint);text-decoration:none}a:hover{text-decoration:underline}header,nav,.row,.switch,.brand,.axis,.split{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:24px 0;border-bottom:1px solid var(--line);justify-content:space-between}.brand{font-size:21px;font-weight:720;letter-spacing:-.6px;gap:7px}.brand span{font:700 11px ui-monospace,monospace;letter-spacing:1.6px;color:var(--mint);background:#203335;border-radius:6px;padding:3px 6px}
+nav{font-size:13px;gap:20px}nav a{color:#d8e4ee}h1{font-size:clamp(28px,4vw,40px);font-weight:640;line-height:1.2;letter-spacing:-.6px;margin:16px 0}h2{font-size:21px;margin:0 0 6px;font-weight:660}h3{font-size:15px;font-weight:580;margin:0}p{color:var(--soft);margin:7px 0 0}small,.muted{color:var(--soft);font-size:13px}.intro{padding:30px 0}.kicker{font-size:12px;font-weight:640;color:var(--mint);letter-spacing:.8px}.grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px}
+article{border:1px solid var(--line);background:var(--card);border-radius:21px;margin-bottom:18px;padding:24px;min-width:0}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;border-radius:8px;padding:8px 12px;font-size:13px}
+button:focus-visible,a:focus-visible{outline:2px solid #fbcb8c;outline-offset:3px}
+button:hover{background:#28354b}button[aria-pressed=true]{color:#0d1f25;background:var(--mint);font-weight:600}
+.switch{gap:3px;background:#0c1420;padding:4px;width:fit-content;border-radius:12px;margin:18px 0 20px}
+.split{justify-content:space-between}.metric{display:flex;align-items:baseline;gap:8px;margin:4px 0 0}.metric strong{font-size:52px;line-height:1.2;font-weight:600;letter-spacing:-2px}.metric span{font-size:14px;color:var(--soft)}.compare{font-size:17px;font-weight:560;line-height:1.48;margin:4px 0;color:var(--mint)}.axis{justify-content:space-between;font-size:12px;color:#90a2b8}.barline{display:grid;grid-template-columns:88px 1fr 56px;align-items:center;gap:12px;margin:16px 0;font-size:14px}.barline strong{text-align:right}.bar{height:13px;background:#293447;border-radius:5px;overflow:hidden}.bar div{width:0;height:100%;border-radius:5px;background:var(--mint);transition:width .3s}#other{background:var(--sky)}
+figure{margin:0}img{width:100%;aspect-ratio:16/9;object-fit:contain;display:block;border-radius:14px}.figbuttons{margin:0;background:transparent;padding:0;gap:3px}.figbuttons button{padding:5px 10px;font-size:12px}.posterhead{margin:0 0 14px}.spec{border-top:1px solid var(--line);padding-top:15px;font-size:13px;margin-top:18px}.chip{padding:4px 10px;background:#223349;color:#dce8ff;border-radius:12px;font-size:12px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:12px}td,th{text-align:right;padding:11px 8px;border-bottom:1px solid var(--line)}th{font-weight:500;color:var(--soft)}td:first-child,th:first-child{text-align:left}tr:last-child td{border-bottom:0}.focus{color:var(--mint)}.bad{color:#ffbd89}.summary{padding:14px 18px;border:1px solid #2f4056;background:#111a27;border-radius:14px}
+details{border-top:1px solid var(--line);padding:10px 0 0;margin:16px 0 0}summary{cursor:pointer;color:#d0dcf2}footer{color:var(--soft);font-size:12px;line-height:1.84}article:target{outline:1px solid #76dbc2}div.scroll{overflow:auto}hr{border:none;border-top:1px solid var(--line);margin:16px 0}.refs{font-size:13px;display:grid;gap:10px}.refs a{display:inline}.compare.less{color:#fcd2a4}.compact{margin:0}.big{font-size:31px;font-weight:610;line-height:1.3}
+.bounds{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(245px,1fr);gap:24px;margin:18px 0 12px;align-items:center}
+.overlay{position:relative}.overlay img{aspect-ratio:5/3;border-radius:12px}.overlay svg{width:100%;height:100%;position:absolute;inset:0}
+.overlay rect{fill:none;stroke-width:2.4;vector-effect:non-scaling-stroke;filter:drop-shadow(0px 0px 1.5px #0007)}
+#bound-dive{stroke:#02f2a4}#bound-opensky{stroke:#ee2c7e}#bound-target{stroke:#192122;stroke-dasharray:6 4;stroke-width:1.8}
+#locate small{font-size:13px}#locate .switch{margin:0}#legend{margin:12px 0 0;font-size:12px;gap:16px}
+#legend label{display:flex;align-items:center;gap:4px}#legend input{width:14px;height:14px;margin:0}
+#locate .scores{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+#locate input[type=range]{width:100%;accent-color:var(--mint);margin:11px 0;cursor:pointer}
+#locate input:focus-visible{outline:2px solid #fbcb8c}#locate .big{font-size:29px}
+#locate .switch button{font-variant-numeric:tabular-nums}
+@media(max-width:780px){.bounds{grid-template-columns:1fr;gap:16px}#locate .big{font-size:25px}}
+#web .split{align-items:center}#web .switch{margin:0}
+#web .boards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:20px 0 18px}
+.replayHeader{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:0 0 9px;flex-wrap:wrap}
+.replayHeader b{font-size:16px}.replayHeader small{font-weight:510;font-size:13px}
+.replay{position:relative;outline:1px solid #354254;border-radius:12px;overflow:hidden}
+.replay img{aspect-ratio:5/3;border-radius:0}.pointer{position:absolute;transform:translate(-50%,-50%);background:transparent;
+ border:2px solid #79e5ce;width:13%;height:15%;outline:3px solid #79e5ce33;border-radius:13px;box-shadow:0 0 5px #0006}
+#cursor-opensky{border-color:#aec4ff;outline-color:#96afff33}
+#transport{display:flex;align-items:center;gap:16px}#transport input{flex:1;min-width:36px;accent-color:#81ead2;cursor:pointer}
+#web #play{background:var(--mint);color:#0f2e2a;font-weight:620;min-width:95px}#at{min-width:78px;font-size:14px;text-align:right}
+#web td,#web th{white-space:nowrap}#web small{font-size:13px}
+@media(max-width:700px){#web .boards{grid-template-columns:1fr}#transport{gap:8px}#web #play{min-width:72px}}
+@media(max-width:900px){.grid{grid-template-columns:1fr;gap:0}.switch button{padding:7px 12px}article{padding:18px}.poster{display:grid;grid-template-columns:1fr 1fr;gap:16px}.posterhead{grid-column:1/-1;margin-bottom:0}.poster .spec{border-top:none;margin:0;padding:0}.intro{padding:22px 0}}
+@media(max-width:560px){body{padding:0 14px 24px;font-size:14px}header{padding:18px 0;gap:8px}nav{font-size:12px;gap:14px}article{border-radius:16px;padding:15px}.intro h1{font-size:28px}.metric strong{font-size:40px}button,.switch button{font-size:12px;padding:6px 8px}.barline{grid-template-columns:68px 1fr 47px;gap:7px;font-size:13px}td,th{white-space:nowrap;font-size:12px;padding:10px 6px}.poster{display:block}.posterhead{margin-bottom:12px}.poster .spec{margin-top:14px}.kicker{font-size:11px}.big{font-size:25px}nav a:first-child{display:none}h2{font-size:19px}}
+@media(max-width:560px){#clickVerdict{font-size:15px}}
+#clocks[hidden]{display:none}
+#clocks{margin:0;background:#0e1722;padding:3px;border-radius:10px}
+#choices{display:grid;grid-template-columns:repeat(4,1fr);width:100%}
+#choices button{padding:8px 3px}
+.barline{grid-template-columns:82px 1fr 68px}
+@media(max-width:560px),(min-width:901px) and (max-width:998px){
+ #choices{grid-template-columns:1fr 1fr}
+ .barline{grid-template-columns:65px 1fr 60px}
+}
+@media(prefers-reduced-motion:reduce){.bar div{transition:none}}
+</style>
+<header><div class="brand"><svg width="30" height="28" viewBox="0 0 32 32" aria-hidden="true"><path fill="#79e5ce" d="M1 4C9 5 11 11 16 20 20 12 24 6 31 4 24 11 21 17 16 31 12 19 8 11 1 4"/><circle cx="16" cy="6" r="3.2" fill="#fff"/></svg>Dive<span>MAX</span></div>
+<nav><a href="#paired">视觉对照</a><a href="#web">两步点击</a><a href="#locate">图表定位</a><a href="#voice">语音换色</a><a href="#clicks">语音点击</a><a href="Dive%20Max%20语音操作网页.mp4">网页实录 ↗</a><a href="../同屏竞速.html">自己跑一次 ↗</a></nav></header>
+<main>
+<section id="paired" class="intro">
+<div class="kicker">实测记录　/　2026.12.16　·　Apple M1　·　macOS 27.2</div>
+<h1>从看到画面，到给出正确标签</h1>
+<p>同一台电脑，同一张图，同一个云端模型。比较从提交文字到模拟桌面收到正确标签的时间，也可以单独查看接口首包。</p>
+</section>
+<div class="grid">
+<article aria-live="polite">
+<div class="split"><h2 id="timedTask">视觉任务中位耗时</h2><span class="chip" id="pairCount"></span></div>
+<div class="switch" id="choices" aria-label="切换模型及版本">
+<button data-model="stream" aria-pressed="true">千问 · 双方流式</button>
+<button data-model="qwen" aria-pressed="false">千问 · 早期</button>
+<button data-model="gemini" aria-pressed="false">Gemini 3.1 Lite</button>
+<button data-model="poster" aria-pressed="false">Gemini · 早期</button>
+</div>
+<div class="split">
+<div class="metric"><strong id="mainms"></strong> <span>毫秒　·　Dive Max</span></div>
+<div class="switch figbuttons" id="clocks" aria-label="双方流式计时终点">
+<button data-clock="label" aria-pressed="true">完成标注</button>
+<button data-clock="body" aria-pressed="false">接口首包</button>
+</div>
+</div>
+<div class="compare" id="verdict"></div>
+<div style="margin:25px 0 22px">
+<div class="barline"><span>Dive Max</span><div class="bar"><div id="ours"></div></div><strong id="ourms"></strong></div>
+<div class="barline"><span>Opensky</span><div class="bar"><div id="other"></div></div><strong id="their"></strong></div>
+<div class="axis"><span>耗时越短越好</span><span>统一量程 0 – 2,200 ms</span></div></div>
+<p id="story" class="spec"></p>
+</article>
+<article class="poster">
+<div class="split posterhead"><h2>核对输入图</h2>
+<div class="switch figbuttons" id="variants" aria-label="切换输入图"><button data-photo="0" aria-pressed="true">01</button><button data-photo="1" aria-pressed="false">02</button><button data-photo="2" aria-pressed="false">03</button></div></div>
+<figure><img id="photo" alt="任务所用的完整输入海报"></figure>
+<div class="spec"><h3>在屏幕中央标出中文标题上方、横线与斜杠之间的英文单词。</h3><p>图中没有附加控件或答案。两边都读出了 <b class="focus" id="word"></b>，位置也正确。</p></div>
+</article>
+</div>
+<article>
+<div class="split"><h2>每次请求</h2><small id="service"></small></div>
+<div class="scroll"><table><thead><tr><th>图片</th><th>先请求的一方</th><th>Dive Max</th><th>Opensky</th><th>记录</th></tr></thead><tbody id="pairs"></tbody></table></div>
+<details><summary>如何比较这两套程序</summary>
+<p>用 <a href="https://github.com/saadkamal/opensky/blob/240d406e90fb819e9612e1f90a62f24d7d65193c/app/vercel.js">Opensky 0.7.0 的两种网关客户端</a>分别对照 Dive Max 的 HTTPPlanner。双方流式组使用原版 Vercel 类的请求参数接入同一本机转发器，向胜算云请求千问，没有连接 Vercel 服务。核对双方的流式请求、事件流响应及分段读取。其余组使用 CustomGateway 默认的非流式工具调用。Dive Max 各组均使用流式接口。</p>
+<p>两边使用各自的提示、返回格式和校验。温度为 0，输出上限 420 token，每次新建连接。首包从转发器发出请求算到首次读到响应正文。完成标注从客户端提交算到正确位置收到标签。两套计时起点不同，不能直接相减。</p>
+<p>逐次校对图片哈希、模型、单词、位置和请求数。双方流式组每张图轮换请求顺序，分别测两次。其余组各一次。样本只有三张图，无法分离网络波动、服务负载和提示长度的影响。这组只测客户端路径。<a href="../Research/Opensky/README.md">方法和数据 ↗</a>　<a href="原版同机对比.html">另看 Skydive 原版桌面实测 ↗</a></p></details>
+</article>
+<article id="web">
+<div class="split"><h2>先点起跑，再选骑行</h2><div id="layouts" class="switch" aria-label="切换网页布局">
+<button data-layout="0" aria-pressed="true">布局 A</button>
+<button data-layout="1" aria-pressed="false">布局 B</button>
+<button data-layout="2" aria-pressed="false">布局 C</button>
+</div></div>
+<p>真实千问 API，隔离 WebKit 网页自行判分。两边看到相同截图和按钮列表。回放使用实测截图和事件时间，拖动进度条可逐步核对。</p>
+<div class="boards">
+<div><div class="replayHeader"><b class="focus">Dive Max　3 / 3</b><small id="state-dive"></small></div>
+<div class="replay"><img id="screen-dive" alt="Dive Max 收到的任务画面"><span class="pointer" id="cursor-dive" hidden></span></div></div>
+<div><div class="replayHeader"><b style="color:var(--sky)">Opensky　1 / 3</b><small id="state-opensky"></small></div>
+<div class="replay"><img id="screen-opensky" alt="Opensky 收到的任务画面"><span class="pointer" id="cursor-opensky" hidden></span></div></div>
+</div>
+<div id="transport"><button id="play">▶ 回放</button><input id="scrub" aria-label="回放时间，毫秒" type="range" min="0" max="3000" value="3000"><output id="at" for="scrub"></output></div>
+<div class="scroll"><table><thead><tr><th>测试对象</th><th>首个点击</th><th>第二次点击</th><th>网页判分回执</th><th>起跑后耗时</th></tr></thead><tbody id="clicklog"></tbody></table></div>
+<div class="split" style="margin-top:12px"><small>单位为毫秒。B、C 两组的网关没有派发点击，未填补失败用时。</small><a id="weblog">查看本轮记录 ↗</a></div>
+<details><summary>这三组能说明什么</summary><p>本测试运行两个项目的真实规划代码。以首张画面交给客户端为零点，收到网页判分结果时结束。页面由测试程序在后台创建，在任务区用相同的按钮命中规则触发网页点击。没有启动第三方完整应用，也没有模拟用户审核、桌面焦点或系统鼠标。时间轴用于重放节点，两个画面分别为起跑前、起跑后的实际输入。判分后保留最后一次输入图。</p>
+<p>三轮中 Dive Max 首击中位数为 1,246 毫秒，收到判分的中位数为 2,205 毫秒。只有布局 A 双方都完成，分别为 2,205 与 2,807 毫秒。布局 B 和 C 在首次模型请求后由 Opensky 的 CustomGateway 报错。在<a href="../Research/measurements/web-actions/diagnostic-B.jsonl">单独复查 B</a> 时，校验器拒绝了无效位置。无法倒推两轮失败原因，不能把它们当作 Opensky 的通用成功率。</p></details>
+</article>
+<article id="locate">
+<div class="split"><h2>谁更准确地框住了最高柱？</h2>
+<div class="switch" id="stations" aria-label="切换合成图表">
+<button data-index="0" aria-pressed="true">Harbor</button><button data-index="1" aria-pressed="false">Willow</button><button data-index="2" aria-pressed="false">Highland</button>
+</div></div>
+<p>同一张图，千问 3.5 Flash，各发一次请求。要求只框最高的柱子，从顶到底，不含刻度或文字。</p>
+<div class="bounds"><div><figure class="overlay">
+<img id="rail" alt="模拟车站每小时上车人数，实线是两边的预测，虚线是目标外框">
+<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+<rect id="bound-opensky"/><rect id="bound-dive"/><rect id="bound-target"/></svg>
+</figure>
+<div id="legend" class="row">
+<label><input type="checkbox" value="target" checked style="accent-color:#a6b8c2">实际外框</label>
+<label style="color:#59efbd"><input type="checkbox" value="dive" checked style="accent-color:#02f2a4">Dive Max</label>
+<label style="color:#ff98bf"><input type="checkbox" value="opensky" checked style="accent-color:#ee2c7e">Opensky</label>
+</div></div>
+<div aria-live="polite">
+<div class="scores">
+<div><small>Dive Max 重合度</small><div class="big" style="color:#59efbd" id="ratioDive"></div><small id="timeDive"></small></div>
+<div><small>Opensky 重合度</small><div class="big" style="color:#ff98bf" id="ratioOpen"></div><small id="timeOpen"></small></div>
+</div>
+<hr>
+<div class="split"><label for="threshold">试改通过门槛</label><strong id="cut"></strong></div>
+<input type="range" id="threshold" min="40" max="95" step="5" value="60">
+<div class="split"><small id="passes"></small><button onclick="q('threshold').value=60;rescore()" style="color:var(--mint);padding:3px 0">还原</button></div>
+<div class="spec"><small id="timing"></small><p style="margin:8px 0 0"><a id="chartlog">查本轮数据 ↗</a></p></div>
+</div></div>
+<details><summary>为什么柱子找对了，仍可能没通过</summary>
+<p>两边都找到了三张图里的最高柱。前两张图中，Opensky 返回的框没有覆盖柱子的下半段。重合度取预测框与真实框的交集面积除以并集面积（IoU）。事先设定的通过门槛为 60%，滑块只改变试算结果。图中叠加的是模型给出的边界，不含实际界面的装饰性留白。</p>
+<p>时间从提交文字算至模拟桌面接到一个有效位置。中位数包括重合度不达标的有效框。双方按各自协议输出，Dive Max 给出两个角，Opensky 给出左上角和宽高。仅三张合成图，尚未测试复杂图表。<a href="语音圈图.png">查看语音圈图实测 ↗</a></p>
+</details></article>
+<article id="voice">
+<div class="split"><h2>语音说到一半，画面从蓝变红</h2>
+<div class="switch compact" id="voiceMode" aria-label="语音判停"><button data-voice="primary" aria-pressed="false">服务端判停</button><button data-voice="manual" aria-pressed="false">手动结束</button><button data-voice="fast" aria-pressed="true">极速判停</button></div></div>
+<p>真实豆包 Seed Realtime API，合成英文语音，模拟画面。计时从完整音频发完开始，正式标签需等待最终转写。</p>
+<div class="summary split" style="margin-top:18px" aria-live="polite">
+<div><small>正确且完整</small><div class="big" id="hits"></div></div>
+<div><small>候选预览中位数</small><div class="big" id="draft"></div></div>
+<div><small>正式显示中位数 · 仅成功轮</small><div class="big" id="confirmed"></div></div>
+</div>
+<div class="scroll"><table><thead><tr><th>轮次</th><th>建连</th><th>候选</th><th>定稿</th><th>正式显示</th><th>总结</th></tr></thead><tbody id="turns"></tbody></table></div>
+<p id="context"></p>
+<details><summary>计时边界、反向测试和未通过的轮次</summary><p>每次打开新连接。建连耗时单列，单位均为毫秒。服务只收到合成音频和两帧不同的 JPEG。反向测试从红换成蓝，最终都标出了蓝色，服务端判停用时 1,420 毫秒，极速判停用时 1,120 毫秒。极速判停的四轮都发送了完整音频，检测到停顿后自动提交。手动结束是模拟用户说完后马上再次按麦克风。一次漏词导致候选被取消，表中保留失败。完整开发记录见 <a href="../Research/Opensky/README.md">测试方法和原始记录</a>。</p></details>
+</article>
+<article id="clicks">
+<div class="split"><h2>一条语音，两个明确的点击</h2><span class="chip">Dive Max 内部对照　·　均通过 3 / 3</span></div>
+<p>「请点击海岸，然后点击月亮。」同一段合成普通话、同一台 Mac、同一个豆包实时模型。计时从末个有声块结束时开始。两种方式都必须等到听写定稿，起点包含等待定稿的时间。</p>
+<div class="switch" id="stepTimes" aria-label="切换计时终点">
+<button data-field="final" aria-pressed="false">听写定稿</button><button data-field="dispatch" aria-pressed="false">派发首击</button>
+<button data-field="two" aria-pressed="true">核实第二步</button><button data-field="total" aria-pressed="false">本轮结束</button>
+</div>
+<div id="clickVerdict" class="compare" aria-live="polite"></div>
+<div class="barline"><span>按名称</span><div class="bar"><div id="namesBar"></div></div><strong id="namesMS"></strong></div>
+<div class="barline"><span>逐步规划</span><div class="bar"><div id="toolsBar" style="background:var(--sky)"></div></div><strong id="toolsMS"></strong></div>
+<div class="axis"><span>三轮中位数，单位毫秒</span><span>统一量程 0 – 2,400 ms</span></div>
+<p id="clickHint"></p>
+<div class="scroll"><table><thead><tr><th>实测顺序</th><th>路径</th><th>定稿</th><th>首击</th><th>核实第二步</th><th>结束</th></tr></thead><tbody id="clickTable"></tbody></table></div>
+<div class="spec">在应用内置画布核实状态，未测量显示器的物理刷新，没有人工确认。精确匹配后直接核实画布并结束，逐步规划还会接收模型总结。实际桌面仍要逐步确认。<p><a href="语音竞速.html">同一句口令测不同助手 ↗</a>　·　使用另外一条网页操作口令和三个布局，计入声音设备和确认时间。</p></div>
+</article>
+<article class="refs"><h2>真实网页上做了什么</h2>
+<div>合成语音要求先点「起跑」再选骑行。录像这一轮从末个有声片段起算，834 毫秒派发首个点击，1,489 毫秒观察到第二次变化，2,034 毫秒收到总结。隔离测试程序只自动确认这两个指定按钮。正常使用仍要等你确认。</div>
+<div><a href="Dive%20Max%20语音操作网页.mp4">看 9.88 秒实录 ↗</a>　　 <a href="../Research/measurements/seed-web-C-film.txt">查原始回执 ↗</a></div>
+</article>
+</main>
+<footer>这是小样本工程验证。视觉任务、换色任务和网页操作的起止点不同，不能混合排名。报告离线可用，点击外部参考链接才会访问网络。</footer>
+<script type="application/json" id="raw">__MEASUREMENTS__</script>
+<script>
+const q=id=>document.getElementById(id), data=JSON.parse(q('raw').textContent);
+const ms=n=>n.toLocaleString('en-US'), title={dive:'Dive Max',opensky:'Opensky'};
+function mid(nums){const a=nums.slice().sort((x,y)=>x-y);return (a[Math.floor((a.length-1)/2)]+a[Math.floor(a.length/2)])/2}
+function median(nums){return Math.round(mid(nums))}
+function choose(group,field,run){
+  for(const button of q(group).querySelectorAll('button')){
+    button.addEventListener('click',()=>{
+      for(const btn of q(group).querySelectorAll('button'))btn.setAttribute('aria-pressed',String(btn===button));
+      run(button.dataset[field]);
+    })
+  }
+}
+function chart(id,clock='label'){
+  const dual=id==='stream', body=dual && clock==='body';
+  const rows=data.suites[id].map(r=>body?{...r,...r.body}:r);
+  const a=mid(rows.map(t=>t.dive)),b=mid(rows.map(t=>t.opensky));
+  q('timedTask').textContent=body?'接口首包中位耗时':'视觉任务中位耗时';
+  q('pairCount').textContent='双方均通过 '+rows.length+' / '+rows.length;
+  q('clocks').hidden=!dual;
+  for(const btn of q('clocks').children) btn.setAttribute('aria-pressed',String(btn.dataset.clock===clock));
+  const faster=a<b, pct=(100*Math.abs(1-a/b)).toFixed(1);
+  q('mainms').textContent=ms(a);
+  q('verdict').textContent='比 Opensky '+(faster?'少用 ':'多用 ')+ms(Math.abs(a-b))+' 毫秒（'+pct+'%）';
+  q('verdict').classList.toggle('less',!faster);
+  q('ourms').textContent=ms(a);q('their').textContent=ms(b);
+  q('ours').style.width=(a/22)+'%';q('other').style.width=(b/22)+'%';
+  const live=body?'从转发器发出请求到读到第一段响应正文。此时还不一定拿到了完整文字或工具参数，不能用作完成时间。':'三张海报各交换一次请求顺序。两边都收到事件流，Dive Max 六次都先完成。每对相差 281 至 912 毫秒。';
+  q('story').textContent=({stream:live,qwen:'早期对照使用 Opensky 的 CustomGateway，默认关闭流式返回。Dive Max 三次都先完成。',gemini:'同样的三张图换用 Gemini，Dive Max 一次更快，两次更慢。两边中位数相差 23 毫秒。',poster:'早期版本要求所有结果都返回动作 JSON。点击 Gemini 3.1 Lite 可以查看改用只读文字后的独立复测。'})[id];
+  q('service').textContent=(id==='qwen'||dual?'ali/qwen3.5-flash':'google/gemini-3.1-flash-lite')+(body?'　·　接口首包，毫秒':'　·　完成标注，毫秒');
+  q('pairs').innerHTML=rows.map(r=>'<tr><td>'+r.word+'</td><td>'+title[r.first]+'</td><td class="'+(r.dive<r.opensky?'focus':'')+'">'+ms(r.dive)+'</td><td class="'+(r.dive>r.opensky?'focus':'')+'">'+ms(r.opensky)+'</td><td><a href="../Research/measurements/paired/'+r.file+'">原始 ↗</a></td></tr>').join('');
+}
+function photo(index){
+ q('photo').src=data.images[index];q('word').textContent=data.suites.qwen[index].word;
+}
+let boardCase=data.web.cases[0], playback=0;
+function seek(t) {
+  q('scrub').value=t;q('at').textContent=ms(Math.round(t))+' ms';
+  for(const name of ['dive','opensky']){
+    const entry=boardCase[name],a=entry.clicks[0],b=entry.clicks[1];
+    const second=a&&t>=a.ms;
+    const img=q('screen-'+name),key=second?boardCase.layout:'start';
+    if(img.dataset.key!==key){img.src=second?boardCase.stage:data.web.start;img.dataset.key=key}
+    const dot=q('cursor-'+name),point=second?b:a;
+    dot.hidden=!point||t<point.ms;
+    if(point){dot.style.left=(point.x/10)+'%';dot.style.top=(point.y/10)+'%'}
+    const status=q('state-'+name);status.classList.toggle('bad',!entry.ok);
+    status.textContent=!entry.ok?'未派发 · 网关报错':t>=entry.end.ms?'已选择骑行 · '+ms(entry.end.ms)+' ms':t>=b.ms?'正在判分':second?'已点起跑 · 等待选择':'等待起跑';
+  }
+}
+function pauseBoard(){
+  cancelAnimationFrame(playback);playback=0;q('play').textContent='▶ 回放';
+}
+function selectBoard(index) {
+  pauseBoard();boardCase=data.web.cases[index];
+  q('clicklog').innerHTML=['dive','opensky'].map(key=>{
+    const c=boardCase[key],numbers=c.ok?[c.clicks[0].ms,c.clicks[1].ms,c.end.ms,c.score.ms]:[null,null,null,null];
+    return '<tr><td>'+title[key]+'</td>'+numbers.map(t=>'<td>'+(t===null?'—':ms(t))+'</td>').join('')+'</tr>'
+  }).join('');
+  q('weblog').href='../Research/measurements/web-actions/'+boardCase.file;
+  q('weblog').textContent=title[boardCase.first]+' 先测　·　查本轮记录 ↗';
+  seek(3000)
+}
+q('scrub').oninput=()=>{pauseBoard();seek(Number(q('scrub').value))};
+q('play').onclick=()=>{
+  if(playback){pauseBoard();return}
+  const base=Number(q('scrub').value),start=performance.now()-(base>=3000?0:base);
+  q('play').textContent='Ⅱ 暂停';
+  function tick(now){
+    const at=Math.max(0,Math.min(3000,now-start));seek(at);
+    if(at>=3000){pauseBoard();return}
+    playback=requestAnimationFrame(tick)
+  }
+  tick(performance.now())
+};
+choose('layouts','layout',selectBoard);selectBoard(0);
+function rescore(){
+  const threshold=Number(q('threshold').value);
+  q('cut').textContent=threshold+'%';
+  const count=name=>data.charts.filter(row=>100*row[name].iou>=threshold).length;
+  q('passes').textContent='Dive Max '+count('dive')+'/3　·　Opensky '+count('opensky')+'/3';
+}
+function locate(index){
+  const row=data.charts[index];
+  q('rail').src=row.image;
+  for(const name of ['target','dive','opensky']){
+    const r=row[name],box=q('bound-'+name);
+    for(const [key,value] of Object.entries({x:r.x,y:r.y,width:r.w,height:r.h})) box.setAttribute(key,value);
+  }
+  for(const [id,entry] of [['Dive',row.dive],['Open',row.opensky]]){
+    q('ratio'+id).textContent=(entry.iou*100).toFixed(1)+'%';
+    q('time'+id).textContent=ms(entry.ms)+' ms';
+  }
+  const med=name=>ms(median(data.charts.map(r=>r[name].ms)));
+  q('timing').textContent='三张图的耗时中位数为 Dive Max '+med('dive')+' 毫秒，Opensky '+med('opensky')+' 毫秒。';
+  q('chartlog').href='../Research/measurements/charts/'+row.file;
+  q('chartlog').textContent=title[row.first]+' 先测　·　查本轮数据 ↗';
+}
+for(const input of q('legend').querySelectorAll('input')){
+  input.addEventListener('change',()=>{q('bound-'+input.value).style.display=input.checked?'':'none'});
+}
+q('threshold').addEventListener('input',rescore);
+choose('stations','index',locate);
+locate(0);rescore();
+function compareClicks(field){
+  const value=route=>median(data.clicks.filter(row=>row.route===route).map(row=>row[field]));
+  const a=value('names'),b=value('tools');
+  for(const [key,t] of [['names',a],['tools',b]]){
+    q(key+'Bar').style.width=(100*t/2400)+'%';
+    q(key+'MS').textContent=ms(t);
+  }
+  const description={
+    final:['听写定稿','两组都发送了相同的音频和初始海报。路径在定稿之后才分开，这一段的差异不由后续路径决定。'],
+    dispatch:['派发首击','首击主要在等云端听写。六轮的定稿到派发间隔为 2 到 24 毫秒。'],
+    two:['核实第二步','精确匹配时，前后两个按钮名都来自最终口令。每步重新读取控件，第二次点击无需等待模型再次规划。'],
+    total:['本轮结束','逐步规划还包含收到模型总结的时间。比较相同的动作进度，请选「核实第二步」。']
+  }[field];
+  const verdict=q('clickVerdict');
+  verdict.classList.toggle('less',a>b);
+  verdict.textContent=description[0]+'　·　按名称比逐步规划'+(a>b?'慢 ':'快 ')+ms(Math.abs(a-b))+' ms';
+  q('clickHint').textContent=description[1];
+  q('clickTable').innerHTML=data.clicks.map((row,i)=>'<tr><td><a href="../Research/measurements/voice-clicks/'+row.key+'.txt">0'+(i+1)+' ↗</a></td><td>'+(row.route==='names'?'按名称':'逐步规划')+'</td>'+['final','dispatch','two','total'].map(key=>'<td class="'+(key===field?'focus':'')+'">'+ms(row[key])+'</td>').join('')+'</tr>').join('');
+}
+choose('stepTimes','field',compareClicks);compareClicks('two');
+function speech(id){
+ const rows=data.speech[id],valid=rows.filter(r=>r.ok);
+ q('hits').textContent=valid.length+' / '+rows.length;
+ q('draft').textContent=ms(median(rows.map(r=>r.preview)))+' ms';
+ q('confirmed').textContent=ms(median(valid.map(r=>r.label)))+' ms';
+ q('turns').innerHTML=rows.map((r,i)=>'<tr><td><a href="../Research/measurements/changing-screen/'+r.key+'.txt">0'+(i+1)+' ↗</a></td><td>'+ms(r.setup)+'</td><td>'+ms(r.preview)+'</td><td>'+ms(r.final)+'</td><td class="'+(r.ok?'focus':'bad')+'">'+(r.ok?ms(r.label):'已拦截')+'</td><td>'+(r.ok?ms(r.total):'—')+'</td></tr>').join('');
+ const source='<a href="https://github.com/saadkamal/opensky/blob/240d406e90fb819e9612e1f90a62f24d7d65193c/docs/latency.md">Opensky 公开的两组中位数</a>';
+ q('context').innerHTML=id==='fast'?'极速档在停顿后提前提交音频，仍以定稿为准。正式显示中位数为 1,280 毫秒，较先前的服务端判停缩短约 29%。'+source+'为 1,160 和 1,311 毫秒，设备和模型不同，不能据此排名。':id==='primary'?'按正式显示时间，Dive Max 慢于 <a href="https://github.com/saadkamal/opensky/blob/240d406e90fb819e9612e1f90a62f24d7d65193c/docs/latency.md">Opensky 公开的两组中位数</a>（1,160 / 1,311 毫秒）。双方机器、网络和服务不同。':'模拟用户手动结束录音，有一次定稿补齐了末词，旧建议被拦下。这组不能和自动判停直接比较。';
+}
+choose('choices','model',chart);choose('variants','photo',photo);choose('voiceMode','voice',speech);
+choose('clocks','clock',clock=>chart('stream',clock));
+chart('stream');photo(0);speech('fast');
+</script>
+</html>

@@ -1,0 +1,16 @@
+PAGE_SCORE {"id":2,"outcome":"ok","ms":687,"first":686}
+accessibility=true screenCapture=true microphone=true speech=false zhOnDevice=true
+initial data bytes 199
+tool arguments count 3 present ["ticket", "op", "value"] strings ["ticket", "op", "value"]
+FINAL 请点击起跑后选择骑自行车出行。
+test proposal 点击 #1 #1 起跑 at step 0
+tool arguments count 3 present ["ticket", "op", "value"] strings ["ticket", "op", "value"]
+test proposal 点击 #4 #4 骑行 at step 1
+Seed audio bytes 122394 frames 8 connect 461 first transcript 2107 end 3640 refreshed false
+after speech ms first tool 686 final text 821 dispatch 903 second change 1641 complete 6350
+status 已回答
+isolated page 2 Seed live first 916 total 6363 ms including 起跑 2 steps
+971 observed 点击 #1 起跑 · 控件已更新
+1654 observed 点击 #4 骑行 · 控件已更新
+6354 info 已点击起跑并选择骑行，完成你的要求。
+PASS · foreground preserved

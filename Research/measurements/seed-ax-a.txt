@@ -1,0 +1,15 @@
+Apple M1 · macOS 27.2 · 2026-12-16
+SHA-256 seed-ax.aiff f6f650df1f03455f5042713e8749f9f951ef1497236d58171ae3e283a3686936
+SHA-256 DiveMax Debug 9c88e3a20fa906d60bcd04a3d79b2d6b68289687056cf6737c35772ba67fa964
+accessibility=true screenCapture=true microphone=true speech=false zhOnDevice=true
+fixture ["#1 Headline", "#2 网格", "#3 应用", "#4 Waiting", "#5 Dive Max · isolated test"] initial focus []
+initial data bytes 311
+tool arguments count 3 present ["ticket", "op", "value"] strings ["ticket", "op", "value"]
+Seed 466 ms setup audio 103446 frames 0 voiced 3040 after speech ms · final 1096 phrase 请点击网格，然后点击应用。
+Fixture-only approval 1 #2 网格
+Fixture-only approval 2 #3 应用
+approvals 2 dispatch 1145 finished 1495 status 已执行 2 步，1 步仅观察到界面变化
+1288 verified 点击 网格 · 开关状态已变更
+1495 observed 点击 应用 · 控件已更新
+PASS · independent result 晨光 1 · two approvals and two AX actions
+PASS · foreground preserved

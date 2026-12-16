@@ -1,0 +1,6 @@
+proposed on 请在图片中圈出发光的圆盘 refreshed false
+Seed Realtime setup 483 first transcript 1134 last voiced block 3020 end input 3224 audio bytes 103076 frames 1 ignored 0
+speech end to proposal 818 final transcript 1184 dispatch none verified none complete 1188 ms
+transcribed 请在图片中圈出发光的圆盘。 status 画面位置无效，请重新描述要圈出的物体  answer 
+1184 failed 画面位置无效，请重新描述要圈出的物体
+没有取得只读画面标注

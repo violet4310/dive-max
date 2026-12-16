@@ -1,0 +1,17 @@
+Apple M1 · 2026-12-16 · synthetic elevator choice · ali/qwen3.5-flash
+3 calls per process. JPEG and text instructions share the same labels. No user windows or audio.
+Every network line refers to the corresponding call in request order, independently of print ordering.
+The first pool call starts its own session, the second reused the connection. -1 means unavailable.
+PASS · text private bytes 1170 validated 900 ms
+network reused false connect 102 response 719 ms
+network reused false connect 82 response 679 ms
+PASS · image pool bytes 57264 validated 770 ms
+network reused true connect -1 response 481 ms
+PASS · text pool bytes 1170 validated 517 ms
+Reversed
+PASS · image private bytes 57264 validated 791 ms
+network reused false connect 91 response 690 ms
+network reused false connect 90 response 486 ms
+PASS · text pool bytes 1170 validated 616 ms
+network reused true connect -1 response 820 ms
+PASS · image pool bytes 57264 validated 823 ms

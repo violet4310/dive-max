@@ -1,0 +1,3 @@
+{"chart": 1, "target": {"h": 570, "w": 60, "x": 198, "y": 280}, "sha256": "cfc2b299ce84e89529cccc1d0035a41b15aee9fb5084d786fafa768c9a97d986", "model": "ali/qwen3.5-flash", "live": true, "opensky": "240d406e90fb819e9612e1f90a62f24d7d65193c", "dive": "a1c717aa5dd2f1c1bc4250a792c67ab49d7c79e20617b194edb9070829282ad0"}
+{"client": "dive", "calls": 1, "ok": true, "stream": true, "headersMS": 984, "h": 579, "ms": 1241, "w": 67, "x": 201, "y": 274, "iou": 0.80216}
+{"client": "opensky", "calls": 1, "ok": false, "stream": false, "headersMS": 1710, "ms": 1748, "x": 185, "y": 270, "w": 65, "h": 390, "iou": 0.49661}

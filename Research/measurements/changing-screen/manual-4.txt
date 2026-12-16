@@ -1,0 +1,6 @@
+Seed Realtime blue→red release setup 489 PCM 231694 switch 3663 clip 7261 frames 2
+after clip in ms · first tool 463 ASR final 1270 label 1274 completion 1674
+preview 466 Red
+proposed on Display a label at the center of my screen, set the label text to the background color you see now. ignored 0
+final words Display a label at the center of my screen, set the label text to the background color you see now. labels ["Red"] refreshed false result 模型已结束，请核对结果 A label showing 'Red' has been displayed at the center of your screen.
+PASS · changing screen → validated label → reply

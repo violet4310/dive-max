@@ -1,0 +1,4 @@
+Synthetic response · {"op":"answer","value":"TIDAL"}
+SSE ali/qwen3.5-flash first proposal 1079 first action -1 total 1079 steps 0 已回答
+1079 info TIDAL
+PASS · cloud SSE and verified scene

@@ -1,0 +1,5 @@
+Seed Realtime red→blue automatic setup 475 PCM 231694 switch 3667 clip 7267 frames 2
+after clip in ms · first tool 908 ASR final 1966 label none completion 1980
+proposed on Display a label at the center of my screen, set the label text to the background color you see now. ignored 0
+final words Displayalabelatthecenterofmyscreensetthelabeltexttothebackgroundcoloryouseenow. labels [] refreshed false result 候选动作产生后，语音内容发生变化，已丢弃旧建议
+FAIL · 没有完整通过换色任务

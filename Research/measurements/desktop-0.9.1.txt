@@ -1,0 +1,139 @@
+Apple M1 · macOS 27.2 · 2026-12-16 · isolated non-key test panels
+SHA-256 DiveMax Debug 6d588ce62015c6bdc4dcaad829080f426c17a41fb58fa4d96d6e0e21eb1c8b32
+SHA-256 baseline with identical fixture 33f9c9eeea9d3f60292180a5ef4c00c5f0178390bc34dbd28c5b8147894a7d4a
+SHA-256 baseline AXReader.swift b1f7a2f325504d1a493a4ffeecc3b90994463215cefe6d1727f8fb1d017dab05
+SHA-256 new AXReader.swift 2053f283a2a8efdcec4283f63abae3ef78002e9ac8a83ff2300557bae0b048ee
+
+Full debug clients · --probe --controls · one warm-up plus 3 timed scans in each new window · µs
+1 new [19796, 20721, 22547]
+1 old [38483, 44646, 39102]
+2 old [43060, 37111, 38221]
+2 new [40974, 28385, 30607]
+3 new [19727, 23289, 19146]
+3 old [56094, 39017, 50462]
+old median 39102 µs, max 56094 µs
+new median 22547 µs, max 40974 µs
+Each trial verified the labels and states of 48 options, 36 text labels, a field and a status, rejected a disabled button, detected but excluded a secure input, and preserved the foreground.
+
+Development experiment · Swift -O · same process and panel per group · µs
+0.9 = original scanner, order = reuse role and geometry first, batch = order plus batched geometry and enabled state.
+One warm-up per variant and three rotating read orders. Source variants here precede the mixed-state change.
+These are local scan times only, not command completion or network times.
+Panel 1
+1 0.9 33185
+1 order 25612
+1 batch 17992
+2 order 26421
+2 batch 43828
+2 0.9 30438
+3 batch 21951
+3 0.9 35074
+3 order 22277
+PASS · identical nodes 87 · protected and foreground preserved
+Panel 2
+1 batch 18014
+1 order 25177
+1 0.9 31680
+2 order 30395
+2 0.9 78996
+2 batch 90088
+3 0.9 213053
+3 batch 29376
+3 order 31809
+PASS · identical nodes 87 · protected and foreground preserved
+Panel 3
+1 0.9 27769
+1 order 28198
+1 batch 35742
+2 order 39276
+2 batch 35445
+2 0.9 30523
+3 batch 22884
+3 0.9 50176
+3 order 26482
+PASS · identical nodes 87 · protected and foreground preserved
+Panel 4
+1 batch 28332
+1 order 24061
+1 0.9 34270
+2 order 20222
+2 0.9 29640
+2 batch 22696
+3 0.9 48496
+3 batch 47394
+3 order 34026
+PASS · identical nodes 87 · protected and foreground preserved
+Panel 5
+1 0.9 74928
+1 order 36283
+1 batch 101955
+2 order 43764
+2 batch 62621
+2 0.9 178684
+3 batch 57783
+3 0.9 34533
+3 order 46145
+PASS · identical nodes 87 · protected and foreground preserved
+Panel 6
+1 batch 19064
+1 order 18503
+1 0.9 26144
+2 order 20085
+2 0.9 29373
+2 batch 46913
+3 0.9 28872
+3 batch 30325
+3 order 18548
+PASS · identical nodes 87 · protected and foreground preserved
+
+普通开关
+accessibility=true screenCapture=true microphone=true speech=false zhOnDevice=true
+fixture ["#1 Headline", "#2 网格", "#3 应用", "#4 Waiting", "#5 Dive Max · isolated test"] initial focus []
+已执行 2 步，1 步仅观察到界面变化 actions 2 first 3 ms total 311 ms
+137 verified 点击 网格 · 开关状态已变更
+297 observed 点击 应用 · 控件已更新
+311 verified 已找到「Result 晨光 1」
+PASS · foreground preserved
+
+混合开关
+accessibility=true screenCapture=true microphone=true speech=false zhOnDevice=true
+fixture ["#1 Headline", "#2 网格", "#3 应用", "#4 Waiting", "#5 Dive Max · isolated test"] initial focus []
+结果未证实，已暂停后续步骤 actions 1 first 4 ms total 68 ms
+68 pending 点击 网格 · 未观察到预期变化
+PASS · unknown toggle state paused the sequence before Apply
+PASS · foreground preserved
+
+选区与过期校验
+accessibility=true screenCapture=true microphone=true speech=false zhOnDevice=true
+fixture ["#1 Headline", "#2 Grid", "#3 Apply", "#4 Waiting", "#5 Dive Max · isolated test"] initial focus []
+PASS · background NSTextView · A🌒Z → A海岸Z · stale edit rejected
+PASS · foreground preserved
+
+网页挪动选项 C
+PAGE_SCORE {"id":3,"outcome":"ok","ms":136,"first":77}
+accessibility=true screenCapture=true microphone=true speech=false zhOnDevice=true
+isolated page 3 本机 first 77 total 275 ms including 起跑 3 steps
+164 observed 点击 起跑 · 控件已更新
+222 observed 点击 月光 · 控件已更新
+275 observed 点击 海风 · 控件已更新
+PASS · foreground preserved
+
+网页等待选项 B
+PAGE_SCORE {"id":4,"outcome":"ok","ms":1008,"first":52}
+accessibility=true screenCapture=true microphone=true speech=false zhOnDevice=true
+isolated page 4 本机 first 35 total 1090 ms including 起跑 3 steps
+76 observed 点击 起跑 · 控件已更新
+129 observed 点击 展开选项 · 控件已更新
+1021 verified 已找到「蓝调」
+1090 observed 点击 蓝调 · 控件已更新
+PASS · foreground preserved
+
+网页写入 A
+PAGE_SCORE {"id":5,"outcome":"ok","ms":128,"first":98}
+accessibility=true screenCapture=true microphone=true speech=false zhOnDevice=true
+test proposal 输入「潮汐 27」 #1 备注  ·  潮汐 27 at step 1
+isolated page 5 本机 first 11 total 182 ms including 起跑 3 steps
+48 observed 点击 起跑 · 控件已更新
+130 verified 输入 5 个字符 · 文本已写入
+182 observed 点击 核对 · 控件已更新
+PASS · foreground preserved

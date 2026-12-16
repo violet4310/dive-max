@@ -1,0 +1,2 @@
+{"type": "diagnostic", "client": "opensky", "layout": "B", "live": true, "model": "ali/qwen3.5-flash", "adapter": "3a3700bea04674dd0b06f333f8337616d55cd6050666f20a0bc52be5958f44e0"}
+{"client": "opensky", "calls": 1, "ok": false, "stream": false, "headersMS": [1299], "trace": [["gateway_error", "invalid_position"]], "clicks": [], "end": {"outcome": "incomplete"}, "foreground": true, "frames": ["e5cd345bb9c7fbf1e171d205853490f05020037cc1bb5effacfd30dcbc1a6d21"], "score": {}, "seen": [0]}

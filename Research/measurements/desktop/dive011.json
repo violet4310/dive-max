@@ -1,0 +1,836 @@
+[
+  {
+    "id": "A1",
+    "dispatchCallMS": 10,
+    "reviewMS": null,
+    "receiptSHA256": "e2c90e91fd1d3bde5ce187eeaf887b4078c8d657dc3f96bd28dc5d9388cefed3",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "A",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 1,
+        "trial": 1,
+        "uptime": -17089,
+        "wall": -17089
+      },
+      {
+        "choice": "松林",
+        "event": "button",
+        "hint": false,
+        "layout": "A",
+        "phase": "passed",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 1,
+        "trial": 1,
+        "uptime": 571,
+        "wall": 571
+      }
+    ]
+  },
+  {
+    "id": "A2",
+    "dispatchCallMS": 186,
+    "reviewMS": 469,
+    "receiptSHA256": "38457c8e4128e3609c606cd39c9ac8027c5a7efc9bb12bb956f53898e3c89d65",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "A",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 2,
+        "trial": 1,
+        "uptime": -5776,
+        "wall": -5776
+      },
+      {
+        "choice": "骑行",
+        "event": "button",
+        "hint": false,
+        "layout": "A",
+        "phase": "passed",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 2,
+        "trial": 1,
+        "uptime": 1883,
+        "wall": 1884
+      }
+    ]
+  },
+  {
+    "id": "A3",
+    "dispatchCallMS": 10,
+    "reviewMS": null,
+    "receiptSHA256": "eeb39428be80d9377dff7914798d28f9a89779ebd8288b3d1180b265dab13a25",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "A",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 3,
+        "trial": 1,
+        "uptime": -5929,
+        "wall": -5929
+      },
+      {
+        "choice": "月光",
+        "event": "button",
+        "hint": false,
+        "layout": "A",
+        "phase": "moved",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 3,
+        "trial": 1,
+        "uptime": 475,
+        "wall": 475
+      },
+      {
+        "choice": "海风",
+        "event": "button",
+        "hint": false,
+        "layout": "A",
+        "phase": "passed",
+        "seq": 3,
+        "suite": "desk-v1",
+        "task": 3,
+        "trial": 1,
+        "uptime": 563,
+        "wall": 563
+      }
+    ]
+  },
+  {
+    "id": "A4",
+    "dispatchCallMS": 11,
+    "reviewMS": null,
+    "receiptSHA256": "407502a5b0bb4d3e2f236ae1c08a6d134a2f96ac1e494b7e443adcf7c2081f66",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "A",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 4,
+        "trial": 1,
+        "uptime": -6650,
+        "wall": -6650
+      },
+      {
+        "choice": "展开选项",
+        "event": "button",
+        "hint": false,
+        "layout": "A",
+        "phase": "waiting",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 4,
+        "trial": 1,
+        "uptime": 331,
+        "wall": 332
+      },
+      {
+        "choice": "",
+        "event": "reveal",
+        "hint": false,
+        "layout": "A",
+        "phase": "visible",
+        "seq": 3,
+        "suite": "desk-v1",
+        "task": 4,
+        "trial": 1,
+        "uptime": 1213,
+        "wall": 1214
+      },
+      {
+        "choice": "蓝调",
+        "event": "button",
+        "hint": false,
+        "layout": "A",
+        "phase": "passed",
+        "seq": 4,
+        "suite": "desk-v1",
+        "task": 4,
+        "trial": 1,
+        "uptime": 1371,
+        "wall": 1372
+      }
+    ]
+  },
+  {
+    "id": "A5",
+    "dispatchCallMS": 8,
+    "reviewMS": 534,
+    "receiptSHA256": "830028e5ff5b27bfd1ea0e5876cf59c1efee8780cda8ff2ede965ea5cfa0c8a2",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "A",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 5,
+        "trial": 1,
+        "uptime": -6569,
+        "wall": -6569
+      },
+      {
+        "choice": "核对",
+        "event": "button",
+        "hint": false,
+        "layout": "A",
+        "phase": "passed",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 5,
+        "trial": 1,
+        "uptime": 861,
+        "wall": 861
+      }
+    ]
+  },
+  {
+    "id": "A6",
+    "dispatchCallMS": 8,
+    "reviewMS": 455,
+    "receiptSHA256": "00ccd34e94844211c13011132a29bbf2175427dbd1998d65ab8c41b2449a60c5",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "A",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 6,
+        "trial": 1,
+        "uptime": -5897,
+        "wall": -5897
+      },
+      {
+        "choice": "南区",
+        "event": "button",
+        "hint": false,
+        "layout": "A",
+        "phase": "passed",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 6,
+        "trial": 1,
+        "uptime": 1451,
+        "wall": 1451
+      }
+    ]
+  },
+  {
+    "id": "A7",
+    "dispatchCallMS": 8,
+    "reviewMS": 541,
+    "receiptSHA256": "0adbbbb85f5244a64f60881575ebb40c559dbec8d2c2398840afe79e190290cb",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "A",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 7,
+        "trial": 1,
+        "uptime": -6197,
+        "wall": -6197
+      },
+      {
+        "choice": "红色",
+        "event": "button",
+        "hint": false,
+        "layout": "A",
+        "phase": "passed",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 7,
+        "trial": 1,
+        "uptime": 1029,
+        "wall": 1029
+      }
+    ]
+  },
+  {
+    "id": "B1",
+    "dispatchCallMS": 17,
+    "reviewMS": null,
+    "receiptSHA256": "100282e0043460fa72e4fbf75b206b25589b212f40a31bda7eb6c9ffc2dab4b3",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "B",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 1,
+        "trial": 1,
+        "uptime": -333736,
+        "wall": -333736
+      },
+      {
+        "choice": "松林",
+        "event": "button",
+        "hint": false,
+        "layout": "B",
+        "phase": "passed",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 1,
+        "trial": 1,
+        "uptime": 708,
+        "wall": 708
+      }
+    ],
+    "note": "准备阶段输入工具重连，回车前时间不计。"
+  },
+  {
+    "id": "B2",
+    "dispatchCallMS": 8,
+    "reviewMS": 524,
+    "receiptSHA256": "0ad0e89cfdce6aa25338f589c14ae8491b8a59edbecc6808492ca5834955696d",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "B",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 2,
+        "trial": 1,
+        "uptime": -5216,
+        "wall": -5216
+      },
+      {
+        "choice": "骑行",
+        "event": "button",
+        "hint": false,
+        "layout": "B",
+        "phase": "passed",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 2,
+        "trial": 1,
+        "uptime": 1975,
+        "wall": 1976
+      }
+    ]
+  },
+  {
+    "id": "B3",
+    "dispatchCallMS": 8,
+    "reviewMS": null,
+    "receiptSHA256": "6e0ba0d88ea0745b99631fea65adf656d1e00b05a7d151861c176f7d0fc6edeb",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "B",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 3,
+        "trial": 1,
+        "uptime": -5731,
+        "wall": -5731
+      },
+      {
+        "choice": "月光",
+        "event": "button",
+        "hint": false,
+        "layout": "B",
+        "phase": "moved",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 3,
+        "trial": 1,
+        "uptime": 436,
+        "wall": 436
+      },
+      {
+        "choice": "海风",
+        "event": "button",
+        "hint": false,
+        "layout": "B",
+        "phase": "passed",
+        "seq": 3,
+        "suite": "desk-v1",
+        "task": 3,
+        "trial": 1,
+        "uptime": 514,
+        "wall": 514
+      }
+    ]
+  },
+  {
+    "id": "B4",
+    "dispatchCallMS": 8,
+    "reviewMS": null,
+    "receiptSHA256": "fae52483152893130959f10f9b99e03de6d82f3b803e537db213d4e7a6f9f18e",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "B",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 4,
+        "trial": 1,
+        "uptime": -5294,
+        "wall": -5294
+      },
+      {
+        "choice": "展开选项",
+        "event": "button",
+        "hint": false,
+        "layout": "B",
+        "phase": "waiting",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 4,
+        "trial": 1,
+        "uptime": 246,
+        "wall": 246
+      },
+      {
+        "choice": "",
+        "event": "reveal",
+        "hint": false,
+        "layout": "B",
+        "phase": "visible",
+        "seq": 3,
+        "suite": "desk-v1",
+        "task": 4,
+        "trial": 1,
+        "uptime": 1110,
+        "wall": 1110
+      },
+      {
+        "choice": "蓝调",
+        "event": "button",
+        "hint": false,
+        "layout": "B",
+        "phase": "passed",
+        "seq": 4,
+        "suite": "desk-v1",
+        "task": 4,
+        "trial": 1,
+        "uptime": 1251,
+        "wall": 1251
+      }
+    ]
+  },
+  {
+    "id": "B5",
+    "dispatchCallMS": 9,
+    "reviewMS": 463,
+    "receiptSHA256": "b0233fee4abbd589f851a44dc95fd1483c70b8fca7fbdf33049a24b9826d5221",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "B",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 5,
+        "trial": 1,
+        "uptime": -5560,
+        "wall": -5560
+      },
+      {
+        "choice": "核对",
+        "event": "button",
+        "hint": false,
+        "layout": "B",
+        "phase": "passed",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 5,
+        "trial": 1,
+        "uptime": 786,
+        "wall": 786
+      }
+    ]
+  },
+  {
+    "id": "B6",
+    "dispatchCallMS": 11,
+    "reviewMS": 484,
+    "receiptSHA256": "ca36aa21fcd2774f4e0740ec4c1ad60c64d4b8d73d6137ad68610738e35fe03a",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "B",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 6,
+        "trial": 1,
+        "uptime": -6153,
+        "wall": -6153
+      },
+      {
+        "choice": "北区",
+        "event": "button",
+        "hint": false,
+        "layout": "B",
+        "phase": "passed",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 6,
+        "trial": 1,
+        "uptime": 1293,
+        "wall": 1293
+      }
+    ]
+  },
+  {
+    "id": "B7",
+    "dispatchCallMS": 7,
+    "reviewMS": 490,
+    "receiptSHA256": "ad98f97d4e36816ca6d4ada7871f0f112aeb7c1c4e85538ca00870c2476de2ae",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "B",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 7,
+        "trial": 1,
+        "uptime": -7380,
+        "wall": -7380
+      },
+      {
+        "choice": "红色",
+        "event": "button",
+        "hint": false,
+        "layout": "B",
+        "phase": "passed",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 7,
+        "trial": 1,
+        "uptime": 829,
+        "wall": 829
+      }
+    ]
+  },
+  {
+    "id": "C7",
+    "dispatchCallMS": 12,
+    "reviewMS": 450,
+    "receiptSHA256": "3ac07878e46f35a86e29b5e3e45c347f955b9e0ac80e7b5756f946ea12022395",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "C",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 7,
+        "trial": 1,
+        "uptime": -6423,
+        "wall": -6423
+      },
+      {
+        "choice": "红色",
+        "event": "button",
+        "hint": false,
+        "layout": "C",
+        "phase": "passed",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 7,
+        "trial": 1,
+        "uptime": 730,
+        "wall": 730
+      }
+    ]
+  },
+  {
+    "id": "C6",
+    "dispatchCallMS": 8,
+    "reviewMS": 475,
+    "receiptSHA256": "4931c5b08d922d03d7751cbb353360865597d3ed80da0c6e1045991fd900ea12",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "C",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 6,
+        "trial": 1,
+        "uptime": -5648,
+        "wall": -5648
+      },
+      {
+        "choice": "东区",
+        "event": "button",
+        "hint": false,
+        "layout": "C",
+        "phase": "passed",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 6,
+        "trial": 1,
+        "uptime": 1021,
+        "wall": 1021
+      }
+    ]
+  },
+  {
+    "id": "C5",
+    "dispatchCallMS": 10,
+    "reviewMS": 372,
+    "receiptSHA256": "8292cb3af0db97cafc09d0a872269bc2b04137b73a7fc5204ca87e19001e576d",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "C",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 5,
+        "trial": 1,
+        "uptime": -5825,
+        "wall": -5825
+      },
+      {
+        "choice": "核对",
+        "event": "button",
+        "hint": false,
+        "layout": "C",
+        "phase": "passed",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 5,
+        "trial": 1,
+        "uptime": 832,
+        "wall": 832
+      }
+    ],
+    "note": "回车前恢复原题，未提交其他内容。"
+  },
+  {
+    "id": "C4",
+    "dispatchCallMS": 197,
+    "reviewMS": null,
+    "receiptSHA256": "4b9249e2309a10c6fa5e57e810c8c24f6ccc9fca008a7ab7ca62402ab6a8d8bb",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "C",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 4,
+        "trial": 1,
+        "uptime": -5280,
+        "wall": -5280
+      },
+      {
+        "choice": "展开选项",
+        "event": "button",
+        "hint": false,
+        "layout": "C",
+        "phase": "waiting",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 4,
+        "trial": 1,
+        "uptime": 416,
+        "wall": 416
+      },
+      {
+        "choice": "",
+        "event": "reveal",
+        "hint": false,
+        "layout": "C",
+        "phase": "visible",
+        "seq": 3,
+        "suite": "desk-v1",
+        "task": 4,
+        "trial": 1,
+        "uptime": 1285,
+        "wall": 1285
+      },
+      {
+        "choice": "蓝调",
+        "event": "button",
+        "hint": false,
+        "layout": "C",
+        "phase": "passed",
+        "seq": 4,
+        "suite": "desk-v1",
+        "task": 4,
+        "trial": 1,
+        "uptime": 1460,
+        "wall": 1461
+      }
+    ]
+  },
+  {
+    "id": "C3",
+    "dispatchCallMS": 6,
+    "reviewMS": null,
+    "receiptSHA256": "4d05820c3c22015136e8f4511df5376959c7916b376376b70a958ab546641c35",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "C",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 3,
+        "trial": 1,
+        "uptime": -5260,
+        "wall": -5260
+      },
+      {
+        "choice": "月光",
+        "event": "button",
+        "hint": false,
+        "layout": "C",
+        "phase": "moved",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 3,
+        "trial": 1,
+        "uptime": 256,
+        "wall": 256
+      },
+      {
+        "choice": "海风",
+        "event": "button",
+        "hint": false,
+        "layout": "C",
+        "phase": "passed",
+        "seq": 3,
+        "suite": "desk-v1",
+        "task": 3,
+        "trial": 1,
+        "uptime": 327,
+        "wall": 327
+      }
+    ]
+  },
+  {
+    "id": "C2",
+    "dispatchCallMS": 8,
+    "reviewMS": 436,
+    "receiptSHA256": "569dc64c23542f3954365a33dec9b14d9678e46c47c8033cfc7c5b588c7a4f9c",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "C",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 2,
+        "trial": 1,
+        "uptime": -5954,
+        "wall": -5954
+      },
+      {
+        "choice": "骑行",
+        "event": "button",
+        "hint": false,
+        "layout": "C",
+        "phase": "passed",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 2,
+        "trial": 1,
+        "uptime": 1501,
+        "wall": 1501
+      }
+    ]
+  },
+  {
+    "id": "C1",
+    "dispatchCallMS": 8,
+    "reviewMS": null,
+    "receiptSHA256": "236dd14d066d6a4fa4c93b7a96e460e6908d6da5a01e23201f2952bcfb368361",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "C",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 1,
+        "trial": 1,
+        "uptime": -26222,
+        "wall": -26222
+      },
+      {
+        "choice": "松林",
+        "event": "button",
+        "hint": false,
+        "layout": "C",
+        "phase": "passed",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 1,
+        "trial": 1,
+        "uptime": 758,
+        "wall": 758
+      }
+    ],
+    "note": "首次回车前核对输入框，确认完整题面后才提交。"
+  }
+]

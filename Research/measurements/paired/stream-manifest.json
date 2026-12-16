@@ -1,0 +1,16 @@
+{
+  "gateway": "Vercel",
+  "adapter": "3e51991cf2b5aecf08cc8997aa17dcb8d00802497156907d6776accd4db9f6c5",
+  "relay": "179d2aa755ef7483e62bb1c21c144912a0a1140bc4c9fb259e84acc3f633988e",
+  "opensky": "240d406e90fb819e9612e1f90a62f24d7d65193c",
+  "dive": "896185c83141ca2e83659b0a004cb3b3a0007b4f36b202a1efe13a491e83bf8d",
+  "model": "ali/qwen3.5-flash",
+  "runs": {
+    "stream-1.jsonl": "92817a2bdef77de42023d09fa9fa96b97c8287535b62ffae3c16c9eb77bcf054",
+    "stream-2.jsonl": "beea9c6942c610f3be7582a9cdbedab990ef1c6390093755b4885cb4383cef1f",
+    "stream-3.jsonl": "7202fb6ee4523135854bd134eac09aa649c32a5fd797ffe65a9ed5a49e2b1fe3",
+    "stream-4.jsonl": "ff440fefff0544d94bad1355a12ac20c69f03ce2f2cae2fd1763d494af853430",
+    "stream-5.jsonl": "91d3daddd82035bea8bf01245d1e703894c48bec185925b8cf22fcdc171f557a",
+    "stream-6.jsonl": "8dabf8c199e9a9ad2ba142576fd2532555413e4bb0e048d91f7b09aa2ef33b9d"
+  }
+}

@@ -1,0 +1,11 @@
+Follow-up first 请把画面换成沙丘。 active true waiting true steps 0 dispatch -1 verified -1 elapsed 0
+Follow-up second 我想看看海边的风景。 onset to switch 103 ms new PCM 32000 ignored 1 dispatch 6 verified 6 elapsed 25 status 模型已结束，请核对结果
+PASS · consecutive cloud turns, same scope, pending speech cleared on stop
+Seed seed provisional true ignored 4 frames 2 steps 1 模型已结束，请核对结果
+Seed correction provisional true ignored 3 frames 1 steps 0 候选动作产生后，语音内容发生变化，已丢弃旧建议
+Seed refresh provisional true ignored 4 frames 2 steps 1 已回答
+OpenAI Realtime 我想看看海边的风景 connect 6 ms, PCM 121572 bytes, changed frames 3 ignored 3 first proposal 4 ms 模型已结束，请核对结果
+Gemini Live 我想看看海边的风景 connect 6 ms, PCM 81048 bytes, changed frames 3 ignored 3 first proposal 5 ms 模型已结束，请核对结果
+stop 0 ms, late replies applied 0
+PASS · bidirectional audio and frames, new scene, stale ticket, execution feedback and disconnect
+PASS · all eight connections closed · no key or remote service

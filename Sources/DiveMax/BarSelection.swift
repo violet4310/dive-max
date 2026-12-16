@@ -1,0 +1,141 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+
+/// Accept only a single row of real buttons with a bar centred above every
+/// button. Geometry is evidence for a proposal, never an input coordinate.
+enum BarSelection {
+    static func find(in scene: Scene, tallest: Bool) throws -> Node? {
+        let buttons = scene.nodes.filter { $0.kind == .button || $0.kind == .toggle }.sorted {
+            $0.frame.midX < $1.frame.midX
+        }
+        guard !scene.truncated, (3...16).contains(buttons.count), let first = buttons.first,
+            let bounds = scene.bounds, bounds.width > 0, bounds.height > 0,
+            buttons.allSatisfy({
+                bounds.contains($0.frame) && $0.frame.width > 12 && $0.frame.height > 8
+                    && abs($0.frame.midY - first.frame.midY) < 3
+            }),
+            zip(buttons, buttons.dropFirst()).allSatisfy({ $0.frame.maxX <= $1.frame.minX }),
+            let data = scene.image, let pixels = Raster(data),
+            abs(CGFloat(pixels.w) / CGFloat(pixels.h) * bounds.height - bounds.width) < max(5, bounds.width * 0.01)
+        else { return nil }
+        let sx = CGFloat(pixels.w) / bounds.width, sy = CGFloat(pixels.h) / bounds.height
+        var bars: [Bar] = []
+        for button in buttons {
+            try Task.checkCancellation()
+            let f = button.frame
+            guard
+                let bar = pixels.measure(
+                    center: Int((f.midX - bounds.minX) * sx), top: Int((f.minY - bounds.minY) * sy),
+                    width: Int(f.width * sx), height: Int(f.height * sy))
+            else { return nil }
+            if let prior = bars.first {
+                guard abs(bar.bottom - prior.bottom) <= max(3, pixels.h / 240),
+                    abs(bar.width - prior.width) <= max(4, prior.width / 5)
+                else { return nil }
+            }
+            bars.append(bar)
+        }
+        let ordered = bars.indices.sorted {
+            tallest ? bars[$0].height > bars[$1].height : bars[$0].height < bars[$1].height
+        }
+        let best = bars[ordered[0]].height, runnerUp = bars[ordered[1]].height
+        guard abs(best - runnerUp) > max(4, best / 25) else {
+            throw DiveError("柱高太接近，无法可靠区分，请直接指定按钮")
+        }
+        return buttons[ordered[0]]
+    }
+
+    private struct Bar {
+        let bottom: Int
+        let height: Int
+        let width: Int
+    }
+
+    private struct Raster {
+        let w: Int
+        let h: Int
+        let bytes: [UInt8]
+
+        init?(_ data: Data) {
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: 1200,
+            ]
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+            else { return nil }
+            let width = image.width, height = image.height
+            guard width > 0, height > 0, max(width, height) <= 1200 else { return nil }
+            var pixels = [UInt8](repeating: 0, count: width * height * 4)
+            let ok = pixels.withUnsafeMutableBytes { memory -> Bool in
+                guard
+                    let context = CGContext(
+                        data: memory.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                        bytesPerRow: width * 4,
+                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                    )
+                else { return false }
+                context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+                return true
+            }
+            guard ok else { return nil }
+            w = width
+            h = height
+            bytes = pixels
+        }
+
+        private func difference(_ a: Int, _ b: Int) -> Int {
+            let x = 4 * a, y = 4 * b
+            return max(
+                abs(Int(bytes[x]) - Int(bytes[y])),
+                abs(Int(bytes[x + 1]) - Int(bytes[y + 1])),
+                abs(Int(bytes[x + 2]) - Int(bytes[y + 2])))
+        }
+
+        /// Walk up from the control. Require contrast against a matching
+        /// background on both sides, a solid interior and parallel edges.
+        func measure(center x: Int, top: Int, width: Int, height: Int) -> Bar? {
+            let outer = width * 47 / 100, inner = max(2, width / 16)
+            guard outer > inner, x - outer >= 0, x + outer < w, top >= 12, top <= h else { return nil }
+            var base: Int?
+            for y in stride(from: top - 1, through: 0, by: -1) {
+                let p = y * w + x
+                let solid =
+                    difference(p - outer, p + outer) < 36 && difference(p, p - outer) > 58
+                    && difference(p, p + outer) > 58 && difference(p, p - inner) < 28 && difference(p, p + inner) < 28
+                if solid, base == nil, top - y <= height {
+                    base = y
+                    continue
+                }
+                guard let b = base else {
+                    if top - y > height { break }
+                    continue
+                }
+                if solid && difference(p, b * w + x) < 44 { continue }
+                // Resampling can produce a single blended pixel at the base.
+                // Advance to the interior, without loosening the contrast test.
+                if solid && b - y == 1 && top - y <= height {
+                    base = y
+                    continue
+                }
+                let length = b - y
+                guard y > 0, length >= max(12, height / 5) else { return nil }
+                var widths = [Int]()
+                for fraction in 1...3 {
+                    let middle = (b - length * fraction / 4) * w + x
+                    var l = inner, r = inner
+                    while l < outer && difference(middle - l, middle) < 44 { l += 1 }
+                    while r < outer && difference(middle + r, middle) < 44 { r += 1 }
+                    guard l < outer, r < outer, abs(l - r) <= max(3, width / 14),
+                        l + r >= max(7, width / 7)
+                    else { return nil }
+                    widths.append(l + r)
+                }
+                guard widths.allSatisfy({ abs($0 - widths[1]) <= max(3, widths[1] / 12) }) else { return nil }
+                return Bar(bottom: b, height: length, width: widths[1])
+            }
+            return nil
+        }
+    }
+}

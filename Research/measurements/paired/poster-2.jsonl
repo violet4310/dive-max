@@ -1,0 +1,3 @@
+{"poster": 2, "sha256": "8642b49dbaea7c7a6e1ad85f481fbf056636bcde06bed243c287d7eccda14e6e", "model": "google/gemini-3.1-flash-lite", "live": true, "opensky": "240d406e90fb819e9612e1f90a62f24d7d65193c", "dive": "dc4ad5be6c3ada4026295551436778db9506749c7bde5d49b595f85197ab34d5"}
+{"client": "opensky", "calls": 1, "ok": true, "stream": false, "headersMS": 2012, "ms": 2048, "text": "TIDAL", "x": 500, "y": 500}
+{"client": "dive", "calls": 1, "ok": true, "stream": true, "headersMS": 1450, "ms": 1509, "text": "TIDAL", "x": 500, "y": 500}

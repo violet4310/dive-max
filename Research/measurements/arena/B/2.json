@@ -1,0 +1,21 @@
+{
+  "build": "020751eb11bc62431ae4e25e5f3fc28a44b5b3ae288f71935df6d040930d8eed",
+  "layout": "B",
+  "score": {
+    "id": 2,
+    "outcome": "ok",
+    "ms": 1391,
+    "first": 1391
+  },
+  "log": [
+    "PAGE_SCORE {\"id\":2,\"outcome\":\"ok\",\"ms\":1391,\"first\":1391}",
+    "accessibility=true screenCapture=true microphone=true speech=false zhOnDevice=true",
+    "test proposal 点击 #1 #1 起跑 at step 0",
+    "test proposal 点击 #6 #6 骑行 at step 1",
+    "isolated page 2 Gemini API first 1373 total 4081 ms including 起跑 2 steps",
+    "1432 observed 点击 #1 起跑 · 控件已更新",
+    "2829 observed 点击 #6 骑行 · 控件已更新",
+    "4081 info 已点击起跑并完成骑行相关操作。",
+    "PASS · foreground preserved"
+  ]
+}

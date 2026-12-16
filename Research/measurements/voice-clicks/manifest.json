@@ -1,0 +1,32 @@
+{
+  "binary": "0571205234d06785aeee9af33398c8a16eaf6fd706a7eff43e43047c1904f623",
+  "aiff": "e89a4ff58bc609de51e3c0b0a688c5461ab044b79abd810ad2d1b5240d6dff17",
+  "model": "doubao-seed-realtime-1.0",
+  "date": "2026-12-16",
+  "sequence": [
+    {
+      "run": "tools-a",
+      "sha": "012eac7e4ba3dcc5b8217e4fc0a689f6adb389c5055e22a8694cfb025bb537e9"
+    },
+    {
+      "run": "names-a",
+      "sha": "e24eec85d95a5a59e641f7ad3d3a2b9cbdeaeeb34b8e188064404043181170cb"
+    },
+    {
+      "run": "names-b",
+      "sha": "d97a3de26de3f7bef8a12b76ca20030e1ef40196d850c07cdb09be475685b406"
+    },
+    {
+      "run": "tools-b",
+      "sha": "4227b352e1918a7e3f376a41d21f188caa1de32eac5b3d1436e6089c64ddc69e"
+    },
+    {
+      "run": "tools-c",
+      "sha": "0c54d4eb3603677e4652683474bf88043827f99f7d22fdb3c5ba456a9dc86ab4"
+    },
+    {
+      "run": "names-c",
+      "sha": "a14117a567708c16e0edf733a84d5250fafd9a7c673a81a53fad69f7c08a57a3"
+    }
+  ]
+}

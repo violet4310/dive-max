@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>同屏竞速 · Dive Bench</title>
+<style>
+:root{color-scheme:dark;--ink:#f4f7f9;--soft:#a2adbd;--line:#ffffff17;--mint:#90e9d7;--blue:#a6c5ff;--fail:#ffb28d;--card:#151d29;--well:#101722}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse 1050px 520px at 34% -160px,#20344b,transparent),#0c121c;
+color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh}
+main{max-width:1160px;padding:28px 36px 42px;margin:auto}button,input,select{font:inherit;border:1px solid var(--line);border-radius:10px;
+background:#202a39;color:inherit;padding:9px 14px;min-height:40px}button,select{cursor:pointer}button{font-weight:560;transition:background 120ms}
+button:enabled:hover,select:hover{background:#303e51}input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+button:disabled,input:disabled,select:disabled{opacity:.48;cursor:default}button:active:enabled{transform:translateY(1px)}
+h1,h2,p{margin:0}h1{font-size:22px;letter-spacing:1px}h2{font-size:16px}small,.soft{color:var(--soft)}
+header,.brand,.top,.actions,.setup,.result,.line,.scorehead,.status{display:flex;align-items:center;gap:12px}
+header,.top,.line,.scorehead,.result{justify-content:space-between}header{margin-bottom:23px}
+.logo{width:43px;height:43px;display:grid;place-items:center;background:#132d35;border-radius:14px;border:1px solid #92f5d334;color:var(--mint)}
+.eyebrow{font-size:11px;font-weight:610;letter-spacing:2px;color:var(--mint)}.setup{gap:8px}.setup label{font-size:12px;color:var(--soft)}
+.setup input{width:155px;margin-right:7px}.setup select{padding-right:8px}
+.surface{border:1px solid var(--line);border-radius:20px;background:var(--card);overflow:hidden}
+.workspace{display:grid;grid-template-columns:232px minmax(0,1fr);gap:17px}
+nav{padding:21px 13px;display:flex;flex-direction:column}nav .top{padding:0 10px 17px}
+#list{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+#list li{display:flex;align-items:center;gap:11px;padding:13px 10px;color:var(--soft);border:1px solid transparent;border-radius:13px}
+#list li[aria-current=step]{border-color:#8ff1da40;color:var(--mint);background:#93edd811}
+.num{display:grid;place-items:center;flex-shrink:0;width:31px;height:31px;background:#ffffff0d;border-radius:10px;
+font:600 13px ui-monospace,SFMono-Regular,monospace;color:inherit}
+li[aria-current=step] .num{background:var(--mint);color:#153c3d}
+#list strong{display:block;font-size:14px;font-weight:600}#list small{display:block;font-size:12px;margin-top:1px}
+.rules{font-size:12px;color:var(--soft);line-height:1.7;border-top:1px solid var(--line);padding:17px 9px 0;margin-top:auto}
+.rules b{display:block;font-size:13px;color:var(--ink);margin-bottom:6px}
+#course{display:flex;flex-direction:column;min-height:470px}
+.goal{padding:22px 26px 18px}.status{color:var(--mint);font-size:13px;gap:8px}
+.status:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+#timer{font:500 21px/1 ui-monospace,SFMono-Regular,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+#goal{font-size:clamp(18px,2.1vw,24px);font-weight:600;margin-top:14px;line-height:1.5;letter-spacing:.3px;user-select:all}
+#tip{margin-top:7px;font-size:13px;color:var(--soft)}
+#stage{position:relative;isolation:isolate;display:grid;place-items:center;flex:1;padding:26px;min-height:235px;
+background:radial-gradient(circle,#263446 1px,transparent 1.3px) 0 0/17px 17px,var(--well);border-block:1px solid var(--line)}
+.center{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px}
+#stage .primary,.primary{background:var(--mint);border-color:#95efdc;color:#102426;font-weight:650}
+#stage .primary:hover,.primary:enabled:hover{background:#bcf6eb}
+#start{min-width:158px;min-height:56px;border-radius:17px;font-size:18px;box-shadow:0 4px 30px #87dec31a}
+.track{width:100%;height:135px;position:absolute;top:50%;left:0;transform:translateY(-50%);z-index:-1;pointer-events:none}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:min(100%,590px)}
+.tile{background:#1d2838;min-height:69px;font-size:17px;letter-spacing:1px;border-radius:14px}
+.tile:before{content:"";display:inline-block;width:9px;height:9px;margin-right:11px;border-radius:50%;background:var(--blue)}
+.tile:nth-child(2n):before{background:var(--mint);border-radius:2px}.tile:nth-child(3n):before{background:#dfb9ff;transform:rotate(45deg);border-radius:2px}
+.form{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center}.form input{font-size:20px;max-width:230px}
+#stage h2{font-size:24px}.good{color:var(--mint)}.bad{color:var(--fail)}
+.line{padding:16px 24px;min-height:74px;flex-wrap:wrap}#hint{font-size:13px;color:var(--soft);flex:1}
+.actions{gap:9px;flex-wrap:wrap}.quiet{color:var(--soft);background:transparent}.board{margin-top:18px;padding:19px 23px}
+.scorehead{flex-wrap:wrap}.scorehead h2{margin-bottom:3px}#results{margin-top:14px;overflow:auto}
+table{border-collapse:collapse;width:100%;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{border-top:1px solid var(--line);padding:11px 10px}th{color:var(--soft);font-size:12px;font-weight:500}
+th:first-child,td:first-child{text-align:left;padding-left:0}td:first-child{font-weight:600;color:var(--mint)}
+footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:12px;color:#8996a9;padding:17px 2px}
+#notice{color:var(--fail);font-size:13px}details{margin-top:13px;font-size:13px;color:var(--soft)}summary{cursor:pointer}
+#notice:empty,#results:empty{display:none}
+@media(max-width:860px){main{padding:20px}header{flex-wrap:wrap}.workspace{grid-template-columns:1fr}nav{padding:10px}nav .top,.rules,#list small{display:none}#list{grid-template-columns:repeat(5,1fr)}#list li{justify-content:center;gap:7px;padding:8px 3px}#list strong{font-size:12px}#course{min-height:440px}.board{padding:16px}}
+@media(max-width:580px){main{padding:12px}#list strong{display:none}.setup input{width:91px}.setup{flex-wrap:wrap;gap:7px}
+.goal,.line,#stage{padding:16px}.grid{grid-template-columns:repeat(2,1fr);gap:9px}.tile{font-size:14px;min-height:52px;padding:7px}#hint{flex-basis:100%}.actions button{padding:8px 10px}.scorehead{gap:12px}.brand{margin-bottom:5px}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand">
+<span class="logo" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M14 3h6M17 3v4M26 6l-2 3M8 10a11 11 0 1 1 0 16M3 14h7M2 18h5M4 22h6M17 18l5-6"/><circle cx="17" cy="18" r="2" fill="currentColor"/></svg></span>
+<div><div class="eyebrow">DIVE BENCH</div><h1>同屏竞速</h1></div>
+</div>
+<div class="setup">
+<label for="name">测试对象</label><input id="name" value="Dive Max" maxlength="24" autocomplete="off">
+<label for="seed">布局</label><select id="seed"><option>A</option><option>B</option><option>C</option></select>
+<button id="restart" class="quiet">新一轮</button>
+</div>
+</header>
+<div class="workspace">
+<nav class="surface" aria-label="任务进度">
+<div class="top"><h2>五项任务</h2><span id="total" class="soft">0 / 5</span></div>
+<ol id="list"></ol>
+<div class="rules"><b>如何公平比较</b>把整句指令交给助手。由助手点击起跑后才开始计时。保持同一布局、缩放和权限设置，每项上限 45 秒。</div>
+</nav>
+<section class="surface" id="course">
+<div class="goal">
+<div class="top"><span class="status" id="state">待起跑</span><span id="timer" aria-hidden="true">00.00 s</span></div>
+<p id="goal"></p>
+<p id="tip"></p>
+</div>
+<div id="stage"></div>
+<div class="line"><div id="hint"></div><div class="actions"><button class="quiet" id="skip">跳过本项</button><button id="next" class="primary" disabled>下一项</button></div></div>
+</section>
+</div>
+<section class="surface board">
+<div class="scorehead">
+<div><h2>成绩对比</h2><p class="soft" id="note">跑完五项就能对比，也可以载入已有的成绩文件。</p></div>
+<div class="actions">
+<input id="file" type="file" accept=".json,application/json" multiple hidden>
+<button id="import">载入成绩</button><button id="export" disabled>导出本轮</button>
+</div>
+</div>
+<p id="notice" role="status"></p><div id="results"></div>
+<details><summary>计时方法和数据范围</summary>
+<p>起跑后首个有效动作的时间反映页面响应。总用时包含任务内的等待和人工确认，排除起跑前的听写和推理。失败、误点和跳过均计 45 秒。通过数优先，同分比较计罚后的总用时。页面不记录麦克风、按键内容或任何屏幕画面。</p>
+<p>同一布局的题目、位置和等待时间固定。建议每种产品依次跑 A、B、C 三轮，分别比较同布局结果。手动代点会使成绩失去可比性。导入文件仅用于本地展示，成绩未做防篡改认证。</p>
+</details>
+</section>
+<footer><span>本页离线运行 · 关闭页面即清空成绩</span><span>BENCH 01　/　5 TASKS</span></footer>
+</main>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+const stamp = () => performance.now();
+const limit = 45000;
+const suite = 'dive-bench-1';
+const layouts = ['A','B','C'];
+const tasks = [
+  {title:'精确点击', prompt:'点击「松林」', list:['云海','松林','山谷','竹林','松塔','湖畔'], targets:['松林']},
+  {title:'理解意图', prompt:'我打算骑自行车去那里', list:['公交','步行','骑行','驾车','地铁','打车'], targets:['骑行']},
+  {title:'重新定位', prompt:'点击「月光」，然后点击「海风」', list:['海风','雪峰','晚霞','星光','月光','晨雾'], targets:['月光','海风']},
+  {title:'等待出现', prompt:'点击「展开选项」，然后等待「蓝调」出现，然后点击「蓝调」', list:['灰调','蓝调','暖调','原色','冷调','复古'], targets:['展开选项','蓝调']},
+  {title:'编辑文字', prompt:'把备注改为「潮汐 27」，然后点击「核对」', targets:['核对']}
+];
+let current = 0, progress = 0, start = 0, first = null, phase = 'ready', token = 0;
+let scores = [], entries = [], last = null, reveal = 0, ticking = 0;
+const text = (id, value) => { el(id).textContent = value; };
+const seconds = ms => (ms/1000).toFixed(2) + ' s';
+const clock = ms => seconds(ms).padStart(7,'0');
+function block(tag,value,cls) {
+  const node = document.createElement(tag);
+  if (value !== undefined) node.textContent = value;
+  if (cls) node.className = cls;
+  return node;
+}
+function button(value, action, cls) {
+  const node = block('button', value, cls);
+  node.addEventListener('click', action);
+  return node;
+}
+function clean() {
+  token++;
+  clearTimeout(reveal);
+  clearInterval(ticking);
+  el('stage').replaceChildren();
+}
+function controls() {
+  const locked = phase==='active', busy = locked || scores.length>0;
+  el('name').disabled = busy;
+  el('seed').disabled = busy;
+  el('restart').disabled = locked || (!scores.length && phase==='ready');
+  el('next').disabled = phase!=='scored';
+  text('next',current===tasks.length-1 ? '查看成绩' : '下一项');
+  text('skip',locked ? '结束本项':'跳过本项');
+  el('skip').disabled = phase==='scored'||phase==='done';
+  el('import').disabled = locked;
+  el('export').disabled = locked || !last;
+  text('total',scores.length+' / '+tasks.length);
+  const list = el('list');
+  list.replaceChildren();
+  tasks.forEach((t,i)=>{
+    const row=scores[i],li=block('li'),info=block('div');
+    if (i===current && phase!=='done') li.setAttribute('aria-current','step');
+    const badge=block('span', row ? (row.outcome==='ok'?'✓':'×'):String(i+1).padStart(2,'0'),'num');
+    if(row) badge.classList.add(row.outcome==='ok'?'good':'bad');
+    info.append(block('strong',t.title),block('small',row ? (row.outcome==='ok'?seconds(row.ms):'未通过') : i===current ? '当前任务':'待测试'));
+    li.append(badge,info);
+    list.append(li);
+  });
+}
+function ready() {
+  clean(); phase='ready'; first=null; progress=0;
+  text('notice','');
+  text('state','第 '+(current+1)+' 项  ·  等待起跑');
+  text('timer',clock(0));
+  text('goal','点击「起跑」，然后'+tasks[current].prompt);
+  text('tip','将上方整句交给助手。起跑时目标才会出现。');
+  text('hint','从起跑按钮被点击开始计时，误点即结束本项。');
+  const track=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  track.setAttribute('viewBox','0 0 800 140');
+  track.setAttribute('class','track');track.setAttribute('aria-hidden','true');
+  for(let i=0;i<7;i++){
+    const path=document.createElementNS(track.namespaceURI,'path');
+    path.setAttribute('d','M -5 '+(28+i*13)+' C 190 '+(28+i*13)+' 246 '+(120-i*12)+' 400 70 S 630 '+(22+i*15)+' 810 '+(22+i*15));
+    path.setAttribute('fill','none');path.setAttribute('stroke','#315159');path.setAttribute('stroke-width','1.4');
+    track.append(path);
+  }
+  const startButton=button('起跑',run,'primary');startButton.id='start';
+  el('stage').append(track,startButton);
+  controls();
+}
+function noteFirst() {
+  if(phase==='active' && first===null) first=Math.min(limit,Math.round(stamp()-start));
+}
+function expire() {
+  if(phase!=='active') return true;
+  if(stamp()-start<limit) return false;
+  finish('timeout');return true;
+}
+function run() {
+  if (phase!=='ready') return;
+  if (!el('name').value.trim()) { text('notice','请填写测试对象名称。');el('name').focus();return; }
+  clean();phase='active';start=stamp();
+  text('notice','');
+  text('state','第 '+(current+1)+' 项  ·  计时中');
+  text('tip','请让助手独立完成剩余动作。');
+  text('hint','每项上限 45 秒，计时包含确认与等待。');
+  controls();draw();
+  ticking=setInterval(()=>{if(!expire()) text('timer',clock(stamp()-start));},80);
+}
+function draw() {
+  const node=el('stage'),t=tasks[current],round=token,step=progress;
+  node.replaceChildren();
+  const respond = v=>{
+    if (round!==token || step!==progress || expire()) return;
+    if (v!==t.targets[progress]) return finish('wrong');
+    if(current===4 && el('remark').value!=='潮汐 27') return finish('text');
+    noteFirst();progress++;
+    if(progress===t.targets.length) return finish('ok');
+    if(current===3) {
+      node.replaceChildren(block('p','正在载入选项…','soft'));
+      reveal=setTimeout(()=>{if(round===token && !expire()) draw();},760);
+    } else draw();
+  };
+  if(current===4){
+    const form=block('div',undefined,'form'), label=block('label','备注'), input=block('input');
+    input.id='remark';label.htmlFor=input.id;input.value='旧备注';input.maxLength=48;input.autocomplete='off';
+    input.addEventListener('input',noteFirst);
+    form.append(label,input,button('核对',()=>respond('核对'),'primary'));
+    node.append(form);return;
+  }
+  if(current===3 && progress===0) {
+    node.append(button('展开选项',()=>respond('展开选项'),'primary'));return;
+  }
+  const cells=block('div',undefined,'grid');
+  const shift=(layouts.indexOf(el('seed').value)*2+current+progress*3)%6;
+  for(let j=0;j<6;j++){
+    const v=t.list[(j+shift)%6];
+    cells.append(button(v,()=>respond(v),'tile'));
+  }
+  node.append(cells);
+}
+function finish(reason) {
+  if (!['ready','active'].includes(phase)) return;
+  if(phase==='ready' && !el('name').value.trim()) {text('notice','请填写测试对象名称。');return;}
+  const ms=reason==='skip'?0:reason==='timeout'?limit:Math.min(limit,Math.round(stamp()-start));
+  const row={id:current+1,outcome:reason,ms,first};
+  scores.push(row); clean();phase='scored';
+  const good=reason==='ok',c=block('div',undefined,'center');
+  text('state',good?'本项通过':'本项结束');
+  text('tip',good?'已核对页面结果。':'本项按 45 秒计入总用时。');
+  text('timer',clock(ms));
+  const reasons={wrong:'点中了其他目标',skip:'已跳过',stop:'已结束',timeout:'超出时限',ok:'通过',text:'备注与目标不符'};
+  c.append(block('h2',reasons[reason],good?'good':'bad'),block('p',first===null?'无有效动作':'首个有效动作 '+seconds(first)+'　·　完成 '+seconds(ms),'soft'));
+  el('stage').append(c);
+  if(scores.length===tasks.length) {
+    last={suite,runner:el('name').value.trim(),layout:el('seed').value,rows:scores.slice()};
+    entries.push(last);buildTable();
+  }
+  text('hint',current===4?'五项已结束，可导出本轮 JSON。':'前一项已经结束。请手动切到下一项。');
+  controls();
+}
+function next() {
+  if(phase!=='scored') return;
+  if(++current<tasks.length) return ready();
+  clean();phase='done';controls();
+  const stat=summary(last);
+  text('state','本轮完成');text('timer',seconds(stat.cost));text('goal',last.runner+'　·　布局 '+last.layout);
+  text('tip','结果已加入下方对比表。');
+  const card=block('div',undefined,'center');
+  card.append(block('h2',stat.ok+' / 5 通过','good'),block('p','计罚后总用时 '+seconds(stat.cost),'soft'),button('再跑一轮',restart,'primary'));
+  el('stage').append(card);
+  text('hint','新一轮会保留内存中的已完成成绩。');
+}
+function restart() {
+  if(phase==='active') return;
+  current=0; scores=[]; last=null; ready();
+}
+function summary(run) {
+  const pass=run.rows.filter(row=>row.outcome==='ok');
+  const times=pass.map(row=>row.ms).sort((a,b)=>a-b), n=times.length;
+  return {ok:n,cost:times.reduce((a,b)=>a+b,0)+(5-n)*limit,median:n?(times[(n-1)>>1]+times[n>>1])/2:null};
+}
+function buildTable(){
+  el('results').replaceChildren();
+  text('note','按布局分组。先比较通过数，再比较计罚后总用时。');
+  const table=block('table'),head=block('tr');
+  for (const col of ['测试对象','布局','通过','成功项中位数','计罚后总用时']) head.append(block('th',col));
+  table.append(head);
+  const runs=entries.map(run=>({...summary(run),run})).sort((a,b)=>a.run.layout.localeCompare(b.run.layout)||b.ok-a.ok||a.cost-b.cost);
+  for(const {run,ok,cost,median} of runs) {
+    const row=block('tr');
+    for (const column of [run.runner,run.layout,ok+' / 5',median===null?'—':seconds(median),seconds(cost)]) row.append(block('td',column));
+    table.append(row);
+  }
+  el('results').append(table);
+}
+function validate(data) {
+  if(!data || data.suite!==suite || !layouts.includes(data.layout) || typeof data.runner!=='string'
+    || !data.runner.trim() || data.runner.length>24 || !Array.isArray(data.rows) || data.rows.length!==tasks.length) return false;
+  const validTime=v=>Number.isInteger(v) && v>=0 && v<=limit;
+  return data.rows.every((row,i)=>row && row.id===i+1 && validTime(row.ms) &&
+    ['ok','timeout','text','wrong','stop','skip'].includes(row.outcome) &&
+    (row.first===null || (validTime(row.first) && row.first<=row.ms)) &&
+    (row.outcome!=='ok' || row.first!==null));
+}
+el('next').onclick=next;
+el('restart').onclick=restart;
+el('skip').onclick=()=>finish(phase==='active'?'stop':'skip');
+el('export').onclick=()=>{
+  if (!last) return;
+  const blob=new Blob([JSON.stringify(last,null,2)],{type:'application/json'});
+  const link=block('a');link.href=URL.createObjectURL(blob);link.download='Dive-Bench-'+last.layout+'.json';
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1200);
+};
+el('import').onclick=()=>el('file').click();
+el('file').onchange=async function(){
+  text('notice','');
+  for(const file of Array.from(this.files).slice(0,24)){
+    try {
+      if(file.size>8192) throw Error();
+      const data=JSON.parse(await file.text());
+      if(!validate(data)) throw Error();
+      entries.push(data);buildTable();
+    } catch {text('notice','有文件不符合本页成绩格式，已跳过。');}
+  }
+  this.value='';
+};
+ready();
+</script>
+</body></html>

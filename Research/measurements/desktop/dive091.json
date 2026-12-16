@@ -1,0 +1,153 @@
+[
+  {
+    "id": "A1",
+    "dispatchCallMS": 9,
+    "reviewMS": null,
+    "receiptSHA256": "975578db4b8ae5942eb7f404fdeff9135712efac0e6143a9188606de45903bfd",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "A",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 1,
+        "trial": 1,
+        "uptime": -24083,
+        "wall": -24083
+      },
+      {
+        "choice": "松林",
+        "event": "button",
+        "hint": false,
+        "layout": "A",
+        "phase": "passed",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 1,
+        "trial": 1,
+        "uptime": 705,
+        "wall": 705
+      }
+    ]
+  },
+  {
+    "id": "A2",
+    "dispatchCallMS": 198,
+    "reviewMS": null,
+    "receiptSHA256": "7b940d7fb5f08a3d89b4971830b8e26e001b81e9f72795f5081d8f85a3a6268e",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "A",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 2,
+        "trial": 1,
+        "uptime": -5649,
+        "wall": -5649
+      }
+    ],
+    "note": "浮窗确认按钮未出现，确认超时。"
+  },
+  {
+    "id": "A3",
+    "dispatchCallMS": 9,
+    "reviewMS": null,
+    "receiptSHA256": "254f43432178e5f1659d2f09945567bfbf70c262840bb54bd9cce16ec3671fe8",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "A",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 3,
+        "trial": 1,
+        "uptime": -4929,
+        "wall": -4929
+      },
+      {
+        "choice": "月光",
+        "event": "button",
+        "hint": false,
+        "layout": "A",
+        "phase": "moved",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 3,
+        "trial": 1,
+        "uptime": 292,
+        "wall": 292
+      },
+      {
+        "choice": "海风",
+        "event": "button",
+        "hint": false,
+        "layout": "A",
+        "phase": "passed",
+        "seq": 3,
+        "suite": "desk-v1",
+        "task": 3,
+        "trial": 1,
+        "uptime": 376,
+        "wall": 376
+      }
+    ]
+  },
+  {
+    "id": "A4",
+    "dispatchCallMS": 9,
+    "reviewMS": null,
+    "receiptSHA256": "80906d4aef4acec5ac4a7177b7de8a4c8db4703a6a2b57e8c228faf256861b78",
+    "receipts": [
+      {
+        "choice": "",
+        "event": "ready",
+        "hint": false,
+        "layout": "A",
+        "phase": "ready",
+        "seq": 1,
+        "suite": "desk-v1",
+        "task": 4,
+        "trial": 1,
+        "uptime": -5610,
+        "wall": -5610
+      },
+      {
+        "choice": "展开选项",
+        "event": "button",
+        "hint": false,
+        "layout": "A",
+        "phase": "waiting",
+        "seq": 2,
+        "suite": "desk-v1",
+        "task": 4,
+        "trial": 1,
+        "uptime": 251,
+        "wall": 251
+      },
+      {
+        "choice": "",
+        "event": "reveal",
+        "hint": false,
+        "layout": "A",
+        "phase": "visible",
+        "seq": 3,
+        "suite": "desk-v1",
+        "task": 4,
+        "trial": 1,
+        "uptime": 1126,
+        "wall": 1126
+      }
+    ],
+    "note": "展开后在工作台切换期间中止。"
+  }
+]

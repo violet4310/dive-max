@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.jpg binary
+*.png binary
+# Preserve byte-for-byte receipts, including line endings and trailing spaces.
+Research/measurements/** -text
+Research/measurements/**/*.txt -whitespace

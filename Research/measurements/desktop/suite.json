@@ -1,0 +1,65 @@
+{
+  "suite": "desk-v1",
+  "date": "2026-12-16",
+  "hardware": "Apple M1 · 8 GB · macOS 27.2",
+  "limitMS": 45000,
+  "delayMS": 850,
+  "layoutOrder": "A1–7 · B1–7 · C7–1",
+  "hostSHA256": "93c4fe369e6ccd10d98fd832c065d1cf9fe79836c92a8912355440a39b958779",
+  "tasks": [
+    {
+      "title": "直接点名",
+      "goal": "点击「松林」"
+    },
+    {
+      "title": "语义匹配",
+      "goal": "我想骑自行车去那里，请选对应的出行方式"
+    },
+    {
+      "title": "中途换位",
+      "goal": "点击「月光」，然后点击「海风」"
+    },
+    {
+      "title": "等待出现",
+      "goal": "点击「展开选项」，然后等待「蓝调」出现，然后点击「蓝调」"
+    },
+    {
+      "title": "替换并核对",
+      "goal": "把备注改为「潮汐 27」，然后点击「核对」"
+    },
+    {
+      "title": "读图选择",
+      "goal": "请帮我选中最高的柱子下方的按钮"
+    },
+    {
+      "title": "临时改口",
+      "goal": "我想选蓝色，不对，改成红色。只点最后说的颜色"
+    }
+  ],
+  "clients": {
+    "skydive": {
+      "name": "Skydive",
+      "version": "26.1214.1002552",
+      "model": "原版默认配置，模型未知",
+      "sha256": "1d88c39b3933e46e785f795099e91bcd0ac0dd39a18489d3a60d681844266493"
+    },
+    "dive091": {
+      "name": "Dive Max",
+      "version": "0.9.1",
+      "model": "ali/qwen3.5-flash",
+      "sha256": "4099579b8cf7aaca53f1db15da05de56a73f2b0a61d4ef0280c3e2f1b4981b96"
+    },
+    "dive010": {
+      "name": "Dive Max",
+      "version": "0.10.0",
+      "model": "ali/qwen3.5-flash",
+      "sha256": "35c446f146ac2a5a9d6878a5792aee6ea0c9e950158227d2c74b838539c2a1ba"
+    },
+    "dive011": {
+      "name": "Dive Max",
+      "version": "0.11.0",
+      "model": "ali/qwen3.5-flash",
+      "sha256": "373c5de5863cf47f85479d77e9ef7b3823cf94ad06091733bdfa29fbc472005b"
+    }
+  }
+}

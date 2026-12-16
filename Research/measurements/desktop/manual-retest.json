@@ -1,0 +1,10 @@
+{
+  "client": "dive010",
+  "id": "B6",
+  "startKnown": false,
+  "reviewMS": 10990,
+  "event": "button",
+  "choice": "北区",
+  "phase": "passed",
+  "receiptSHA256": "8145dddd6b78a2d666893340d6c8ad9743a2950ec5681f8d4135ada24bd7c304"
+}

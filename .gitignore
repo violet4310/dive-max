@@ -1,0 +1,16 @@
+.build/
+.swiftpm/
+dist/
+*.xcuserstate
+*.log
+.DS_Store
+.local/
+__pycache__/
+*.py[cod]
+*.key
+*.pem
+*.p8
+*.p12
+.env
+.env.*
+node_modules/

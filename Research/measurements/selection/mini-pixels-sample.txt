@@ -1,0 +1,4 @@
+Synthetic response · TIDAL
+SSE bytedance/doubao-seed-2-0-mini first proposal -1 first action -1 total 1228 steps 0 模型未返回有效的单步指令，已停止
+1228 failed 模型未返回有效的单步指令，已停止
+云端流式任务未通过

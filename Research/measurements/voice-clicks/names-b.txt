@@ -1,0 +1,7 @@
+Seed cloud route names connected 565 frames 1 audio 104932 voiced 3081
+heard 请点击海岸，然后点击月亮。 proposed on 请点击海岸，然后点击月亮 transcript 1332 proposal 727
+after speech ms · dispatch 1340 verified [1341, 1341] complete 1341
+state 海岸 moon false steps 2 status 已核对 2 步
+1341 verified 点击 海岸 · 已选中
+1341 verified 点击 月亮 · 已关闭
+PASS · live final transcript → two verified controls

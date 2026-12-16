@@ -1,0 +1,78 @@
+2026-12-16 Apple M1 · Microseconds per scan, rotating order in six windows
+original = 0.9.1, three = merge geometry and enabled, five = also merge title and description
+SHA-256 (development harness) 4a4847d40fd58c511ced0298e7fee1ac141f0f9ec743a244f32559359c62eb6a
+
+window 1
+1 original 24277
+1 three 20111
+1 five 14435
+2 three 18935
+2 five 13700
+2 original 21809
+3 five 13376
+3 original 20129
+3 three 16306
+PASS · identical nodes 87 · protected and foreground preserved
+
+window 2
+1 five 20751
+1 three 22122
+1 original 21177
+2 three 18138
+2 original 22635
+2 five 13480
+3 original 19597
+3 five 18306
+3 three 17230
+PASS · identical nodes 87 · protected and foreground preserved
+
+window 3
+1 original 24301
+1 three 22339
+1 five 18484
+2 three 16397
+2 five 19082
+2 original 22586
+3 five 14608
+3 original 20212
+3 three 17417
+PASS · identical nodes 87 · protected and foreground preserved
+
+window 4
+1 five 16651
+1 three 19333
+1 original 29562
+2 three 22291
+2 original 18414
+2 five 12786
+3 original 22725
+3 five 15346
+3 three 17838
+PASS · identical nodes 87 · protected and foreground preserved
+
+window 5
+1 original 25998
+1 three 19810
+1 five 22360
+2 three 22251
+2 five 16178
+2 original 21431
+3 five 20552
+3 original 21830
+3 three 17144
+PASS · identical nodes 87 · protected and foreground preserved
+
+window 6
+1 five 16136
+1 three 20592
+1 original 28970
+2 three 21186
+2 original 21768
+2 five 22982
+3 original 20808
+3 five 14786
+3 three 17501
+PASS · identical nodes 87 · protected and foreground preserved
+original samples 18, median 21819.5, max 29562
+three samples 18, median 19134.0, max 22339
+five samples 18, median 16157.0, max 22982

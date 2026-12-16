@@ -1,0 +1,9 @@
+proposed on final refreshed false
+Seed Realtime setup 619 first transcript 1270 last voiced block 3021 end input 3222 audio bytes 103076 frames 1 ignored 0
+speech end to proposal none final transcript 1145 dispatch 2306 verified none complete 2306 ms
+transcribed 请在图片中圈出发光的圆盘。 status 已圈出画面位置，请核对  answer 
+2303 info 画面已复核 · 仅标注，无点击
+visual model ali/qwen3.5-flash lookup start 1147 overlapped false
+predicted box (657.6, 115.02000000000001, 136.31999999999994, 138.24) IoU 0.940 center error px 3.38
+spot-voice 2040 1448 (0.0, 0.0)
+PASS · visual object localized, original picture unchanged, zero inputs

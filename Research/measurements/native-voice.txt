@@ -1,0 +1,6 @@
+Seed Realtime setup 643 first transcript 1124 last voiced block 3404 audio bytes 112734 frames 2 ignored 0
+speech end to proposal 1036 final transcript 1406 dispatch 1407 verified 1407 complete 1884 ms
+transcribed 请把海报背景换成金黄色的沙漠。 status 模型已结束，请核对结果  answer 已将海报背景切换为金黄色的沙漠沙丘。
+1 verified 点击 #3 沙丘 · 已选中
+478 info 已将海报背景切换为金黄色的沙漠沙丘。
+PASS · cloud ASR → live tool → observed scene → reply

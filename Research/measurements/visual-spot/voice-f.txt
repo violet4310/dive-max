@@ -1,0 +1,10 @@
+image draft 请在图片中圈出发光的圆盘 at 3612 ms
+proposed on final refreshed false
+Seed Realtime setup 471 first transcript 1264 last voiced block 3020 end input 3224 audio bytes 103076 frames 1 ignored 0
+speech end to proposal none final transcript 1090 dispatch 1571 verified none complete 1571 ms
+transcribed 请在图片中圈出发光的圆盘。 status 已圈出画面位置，请核对  answer 
+1568 info 画面已复核 · 仅标注，无点击
+visual model ali/qwen3.5-flash lookup start 592 overlapped true
+predicted box (655.68, 113.4, 138.24, 134.46) IoU 0.968 center error px 1.94
+spot-voice 2040 1448 (0.0, 0.0)
+PASS · visual object localized, original picture unchanged, zero inputs

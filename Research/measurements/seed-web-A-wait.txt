@@ -1,0 +1,13 @@
+PAGE_SCORE {"id":2,"outcome":"ok","ms":490,"first":490}
+accessibility=true screenCapture=true microphone=true speech=false zhOnDevice=true
+FINAL 请点击起跑后选择骑自行车出行。
+test proposal 点击 #1 #1 起跑 at step 0
+test proposal 点击 #2 #2 骑行 at step 1
+Seed audio bytes 122394 frames 3 connect 449 first transcript 1042 end 3640 refreshed false
+after speech ms first tool 796 final text 805 dispatch 9261 second change 9813 complete 10312
+status 模型已结束，请核对结果 text completed -1
+isolated page 2 Seed live first 9261 total 10312 ms including 起跑 2 steps
+9331 observed 点击 #1 起跑 · 控件已更新
+9813 observed 点击 #2 骑行 · 控件已更新
+10310 info 已点击起跑并选择骑行，完成骑自行车出行的选择。
+PASS · foreground preserved

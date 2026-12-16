@@ -1,0 +1,8 @@
+Synthetic response · {"op":"click","value":"#3"}
+Synthetic response · {"op":"click","value":"#5"}
+Synthetic response · done
+SSE ali/qwen3.5-flash first proposal 836 first action 836 total 2465 steps 2 模型未返回有效的单步指令，已停止
+836 verified 点击 #3 沙丘 · 已选中
+1695 verified 点击 #5 月亮 · 已关闭
+2465 failed 模型未返回有效的单步指令，已停止
+云端流式任务未通过

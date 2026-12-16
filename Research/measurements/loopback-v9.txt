@@ -1,0 +1,20 @@
+回环验收。模拟服务先发送错误候选，完整定稿后才按控件名称执行。负数表示候选早于音频末尾，不能当作实际接口延迟。
+
+Seed loopback route names connected 143 frames 1 audio 104932 voiced 3080
+heard 请点击海岸，然后点击月亮。 proposed on 点击沙丘 transcript 206 proposal -2314
+after speech ms · dispatch 211 verified [212, 212] complete 212
+state 海岸 moon false steps 2 status 已核对 2 步
+212 verified 点击 海岸 · 已选中
+212 verified 点击 月亮 · 已关闭
+PASS · live final transcript → two verified controls
+Follow-up first 请把画面换成沙丘。 active true waiting true steps 0 dispatch -1 verified -1 elapsed 0
+Follow-up second 我想看看海边的风景。 onset to switch 104 ms new PCM 32000 ignored 1 dispatch 4 verified 4 elapsed 26 status 模型已结束，请核对结果
+PASS · consecutive cloud turns, same scope, pending speech cleared on stop
+Seed seed provisional true ignored 4 frames 2 steps 1 模型已结束，请核对结果
+Seed correction provisional true ignored 3 frames 1 steps 0 候选动作产生后，语音内容发生变化，已丢弃旧建议
+Seed refresh provisional true ignored 4 frames 2 steps 1 已回答
+OpenAI Realtime 我想看看海边的风景 connect 10 ms, PCM 121572 bytes, changed frames 3 ignored 3 first proposal 11 ms 模型已结束，请核对结果
+Gemini Live 我想看看海边的风景 connect 19 ms, PCM 81048 bytes, changed frames 3 ignored 3 first proposal 6 ms 模型已结束，请核对结果
+stop 0 ms, late replies applied 0
+PASS · bidirectional audio and frames, new scene, stale ticket, execution feedback and disconnect
+PASS · all nine connections closed · no key or remote service

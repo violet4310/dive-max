@@ -1,0 +1,20 @@
+Apple M1 · macOS 27.2 · 2026-12-16 · isolated non-key test panels
+SHA-256 DiveMax Debug 6d588ce62015c6bdc4dcaad829080f426c17a41fb58fa4d96d6e0e21eb1c8b32
+SHA-256 seed-web.aiff b195ec4dac684aefc364b20b5311176d567457a2c30f614683479260a899efda
+PAGE_SCORE {"id":2,"outcome":"ok","ms":422,"first":422}
+accessibility=true screenCapture=true microphone=true speech=false zhOnDevice=true
+initial data bytes 199
+FINAL 请点击起跑后选择骑自行车出行。
+tool arguments count 3 present ["ticket", "op", "value"] strings ["ticket", "op", "value"]
+test proposal 点击 #1 #1 起跑 at step 0
+tool arguments count 3 present ["ticket", "op", "value"] strings ["ticket", "op", "value"]
+test proposal 点击 #6 #6 骑行 at step 1
+tool arguments count 3 present ["ticket", "op", "value"] strings ["ticket", "op", "value"]
+Seed audio bytes 122394 frames 3 connect 568 first transcript 1039 end 3640 refreshed false
+after speech ms first tool 728 final text 721 dispatch 777 second change 1255 complete 1767
+status 模型已结束，请核对结果 text completed -1
+isolated page 2 Seed live first 772 total 1762 ms including 起跑 2 steps
+827 observed 点击 #1 起跑 · 控件已更新
+1250 observed 点击 #6 骑行 · 控件已更新
+1761 info 已点击起跑并选择骑行，完成骑自行车出行。
+PASS · foreground preserved

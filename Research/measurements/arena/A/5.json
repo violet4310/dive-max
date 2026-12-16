@@ -1,0 +1,20 @@
+{
+  "build": "020751eb11bc62431ae4e25e5f3fc28a44b5b3ae288f71935df6d040930d8eed",
+  "layout": "A",
+  "score": {
+    "id": 5,
+    "outcome": "ok",
+    "ms": 173,
+    "first": 136
+  },
+  "log": [
+    "PAGE_SCORE {\"id\":5,\"outcome\":\"ok\",\"ms\":173,\"first\":136}",
+    "accessibility=true screenCapture=true microphone=true speech=false zhOnDevice=true",
+    "test proposal 输入「潮汐 27」 #1 备注  ·  潮汐 27 at step 1",
+    "isolated page 5 本机 first 13 total 250 ms including 起跑 3 steps",
+    "63 observed 点击 起跑 · 控件已更新",
+    "163 verified 输入 5 个字符 · 文本已写入",
+    "250 observed 点击 核对 · 控件已更新",
+    "PASS · foreground preserved"
+  ]
+}

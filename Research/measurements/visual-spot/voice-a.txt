@@ -1,0 +1,6 @@
+proposed on 请圈出海报，天空中的发光 refreshed false
+Seed Realtime setup 443 first transcript 1240 last voiced block 3260 end input 3457 audio bytes 110506 frames 1 ignored 0
+speech end to proposal 603 final transcript 878 dispatch none verified none complete 881 ms
+transcribed 请圈出海豹天空中的发光圆盘。 status 候选动作产生后，语音内容发生变化，已丢弃旧建议  answer 
+877 failed 候选动作产生后，语音内容发生变化，已丢弃旧建议
+没有取得只读画面标注

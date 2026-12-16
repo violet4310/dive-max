@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Dive Max × Skydive · 同机输入测试</title>
+<style>
+:root{color-scheme:light;--ink:#142f37;--muted:#577077;--line:#d8e4e4;--teal:#056d60;--tealbar:#168b77;--blue:#465ca0;--bluebar:#8197da;--amber:#a14525;--paper:#f3f7f7;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit}button,select{cursor:pointer}button{border:none;background:none}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #df843b;outline-offset:3px}a{color:var(--teal);text-decoration:none;font-weight:600}a:hover{text-decoration:underline}h1,h2,h3,p{margin:0}small,.fine{font-size:13px;color:var(--muted)}.mono{font:12px/1.6 var(--mono);letter-spacing:.06em}header{background:#0d2a34;color:#fff;background-image:radial-gradient(ellipse at right top,#10464d 0,transparent 65%)}.wrap{max-width:1100px;padding:0 30px;margin:auto}
+nav,.spread,.options,.label,.stats,.actions,.casebar,.pair,.legend{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+nav{height:66px;border-bottom:1px solid #ffffff26}.brand{display:flex;align-items:center;gap:11px;font-weight:700;font-size:17px}.brand i{font:12px var(--mono);color:#8fe9d9;letter-spacing:.08em}.label,.actions,.legend{justify-content:flex-start}
+nav a{color:#9eeee0;font-size:13px}.heading{padding:28px 0 23px}.kicker{font-weight:500;font-size:13px;color:#a7c8cf;letter-spacing:1px}.heading h1{font-size:clamp(28px,4vw,43px);line-height:1.34;letter-spacing:-.035em;margin:8px 0 10px}.heading p{color:#c7dcde;font-size:14px}.heading select{border:1px solid #6c9d9e;border-radius:9px;padding:8px 30px 8px 12px;background:#123b44;color:#fff;font-weight:600}.stats{display:grid;grid-template-columns:1.22fr 1.2fr 1.13fr 1fr;gap:0;padding:7px 0 22px}.stat{padding:0 10px 0 28px;border-left:1px solid #ffffff30}.stat:first-child{padding-left:0;border:none}.stat b{font-size:clamp(31px,4vw,48px);font-weight:640;line-height:1.34;letter-spacing:-.035em}.stat em{font-size:16px;font-weight:500;font-style:normal;margin-left:6px}.stat p{font-size:13px;color:#c1d9df}.stat strong{font-weight:590;color:white}.mint{color:#72ecd0}.lavender{color:#bdccff}.foot{font-size:13px;border-top:1px solid #ffffff22;color:#bdd6dc;padding:14px 0 20px}.foot strong{color:#fff}
+main{padding-bottom:28px}section{margin:23px 0;background:white;border:1px solid var(--line);box-shadow:0 3px 7px #122f3704;border-radius:18px;padding:24px 27px}h2{font-size:22px;font-weight:655;letter-spacing:-.02em}h3{font-size:16px;font-weight:640}.options{margin-top:14px;margin-bottom:14px}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--tealbar);margin:0 6px 0 0}.sky{background:var(--bluebar)}.legend{gap:14px;font-size:13px;color:var(--muted)}
+.switch{display:flex;background:#ecf2f2;gap:3px;padding:4px;border-radius:10px}.switch button{min-width:44px;padding:6px 13px;font-size:13px;line-height:1.4;font-weight:570;color:var(--muted);border-radius:7px}
+.switch [aria-pressed="true"]{color:#114d49;background:white;box-shadow:0 1px 4px #16323920}
+.check{font-size:13px;display:flex;align-items:center;gap:4px;color:#35535a;cursor:pointer}.check input{accent-color:var(--teal);width:16px;height:16px}.line{display:grid;grid-template-columns:157px minmax(100px,1fr) 83px 85px 91px;gap:14px;align-items:center}
+.thead{color:var(--muted);font-size:12px;text-align:right;padding:6px 10px 8px}.thead span:first-child{text-align:left}.row{width:100%;padding:12px 10px;border-top:1px solid #edf1f1;text-align:right;font-weight:560}.row:hover,.row.chosen{background:#f1f9f7;border-radius:9px}.row.chosen{box-shadow:inset 3px 0 var(--tealbar)}
+.row .name{display:flex;align-items:center;gap:12px;text-align:left;font-size:15px}.name small{font:12px var(--mono);color:#769397}.num{font-feature-settings:"tnum";font-size:15px}.ours{color:var(--teal)}.other{color:var(--blue)}.more{color:var(--amber)}.diff{font-size:13px;padding:3px 0;font-weight:530}
+.plot{position:relative;height:21px;display:flex;flex-direction:column;justify-content:space-between;background:repeating-linear-gradient(90deg,#dae7e7 0 1px,transparent 1px 25%);border-right:1px solid #dae7e7}.bar{height:8px;border-radius:1px 4px 4px 1px;transition:width .18s ease;background:var(--tealbar)}.bar.ref{background:var(--bluebar)}.note{background:#f3f7f7;color:#425e67;padding:13px 15px;font-size:13px;border-radius:10px;margin:12px 0 2px}.casebar{margin:17px 0;align-items:stretch;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.casebar button{border:1px solid var(--line);border-radius:10px;text-align:left;padding:11px 14px;background:#fff}.casebar [aria-pressed=true]{border-color:var(--teal);background:#f0faf7;box-shadow:inset 0 0 0 .5px var(--teal)}.casebar strong{display:block;font-size:15px;margin-bottom:2px}.casebar small{font-size:12px}.casebar button:hover{border-color:#55978d}
+#detail{scroll-margin-top:13px}.prompt{margin-top:10px;font-size:17px;font-weight:550}.relative{min-height:22px;margin:3px 0 0}.tray{border:1px solid var(--line);border-radius:12px;overflow:hidden}.track{padding:17px 18px 10px}.track+.track{border-top:1px solid var(--line)}.pair{font-weight:620;font-size:15px;gap:6px}.pair span{display:inline-flex;align-items:center}.timing{height:9px;margin:18px 0 12px;position:relative;background:#eff3f4;border-radius:4px}.progress{height:100%;border-radius:4px}.pin{display:block;position:absolute;top:-3px;width:6px;height:15px;border-radius:2px;box-shadow:0 0 0 1px #fff;transform:translateX(-50%);z-index:1}.pin.bad{background:var(--amber)}.pin.faint{background:#a5b5b9}
+.chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:10px 0}.chip{display:inline-block;background:#f1f5f6;border-radius:6px;padding:4px 9px;font-size:13px;color:#38505c}.chip.bad{background:#fff1ea;color:var(--amber)}.chip.done{font-weight:560}.chip span{font:11.5px var(--mono);color:#687c83;margin-right:6px}
+.reference{margin-top:15px;overflow-wrap:break-word}.reference p,.reference li{font-size:14px;color:#3e5b64}.reference li{margin:7px 0}.reference ul{padding-left:20px}.reference p{margin:12px 0}.reference code{font:12px var(--mono);overflow-wrap:anywhere}details{margin-top:12px;padding-top:14px;border-top:1px solid var(--line)}summary{cursor:pointer;font-weight:610;color:var(--teal)}.links{gap:17px;display:flex;flex-wrap:wrap;font-size:14px;margin:17px 0 0}footer{color:var(--muted);font-size:13px;padding:0 4px 30px}
+@media(max-width:780px){.wrap{padding:0 17px}section{padding:18px 16px}.stats{grid-template-columns:1fr 1fr;row-gap:22px}.stat{padding:0 0 0 20px}.stat:nth-child(odd){padding:0;border:none}.stat b{font-size:36px}.line{grid-template-columns:118px 1fr 65px 65px 66px;gap:7px}.row .name{gap:6px}.heading{gap:12px}.brand i{display:none}.casebar{gap:6px}.casebar button{padding:10px}.casebar small{font-size:11px}}
+@media(max-width:620px){.wrap{padding:0 13px}nav{height:56px}.brand{font-size:16px;gap:7px}.heading{padding:21px 0 16px}.heading select{font-size:13px}.kicker{font-size:12px}.stat b{font-size:33px}.stat p{font-size:12px}.stats{padding-top:0}.options{gap:10px}section{padding:18px 12px;margin:16px 0;border-radius:14px}.line{grid-template-columns:minmax(90px,1fr) 54px 54px 58px;gap:6px}.thead{font-size:11px;padding:2px 5px 6px}.thead .plotheading{display:none}.row{padding:9px 5px}.row .name{font-size:13px;gap:4px}.name small{font-size:10px}.plot{grid-row:2;grid-column:1/-1;height:12px}.bar{height:5px}.num{font-size:13px}.diff{font-size:11px}.casebar{grid-template-columns:1fr;gap:6px}.casebar button{padding:8px 11px;display:flex;align-items:center;justify-content:space-between}.casebar small{font-size:12px}h2{font-size:20px}.switch button{padding:6px 11px;min-width:40px}.track{padding:13px 11px 8px}.pair{font-size:14px}.legend{gap:10px}.fine{font-size:12px}.check{font-size:12px}.prompt{font-size:15px}.actions{gap:8px}.reference{padding:0 3px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{body{background:white}.wrap{max-width:none}header{print-color-adjust:exact;-webkit-print-color-adjust:exact}nav a,.check,.links{display:none}.row,.track{break-inside:avoid}section{box-shadow:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<nav><div class="brand"><svg width="28" height="26" viewBox="0 0 28 26" fill="none" aria-hidden="true"><path d="M2 4 14 19 26 4M5 2l9 10 9-10" stroke="#8CE7D0" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 23h20" stroke="#517B84" stroke-width="2" stroke-linecap="round"/></svg>Dive Max <i>／ BENCH</i></div><a href="#method">计时方法与局限 ↓</a></nav>
+<div class="heading spread"><div><div class="kicker">同一台 Mac　·　同一组桌面指令　·　独立窗口判分</div><h1>从按下回车到完成操作</h1><p>7 类任务 × 3 种布局。计入模型请求、界面等待、确认和同一指令内的重试。</p></div>
+<select id="version" aria-label="对照版本"><option value="dive011">Dive Max 0.11.0</option><option value="dive010">Dive Max 0.10.0</option></select></div>
+<div class="stats" aria-live="polite">
+<div class="stat"><p id="oursLabel">Dive Max</p><b id="ours" class="mint"></b><em>ms</em><p id="oursPass"></p></div>
+<div class="stat"><p>Skydive · 完成中位数</p><b id="theirs" class="lavender"></b><em>ms</em><p id="theirPass"></p></div>
+<div class="stat"><p id="gainLabel">完成中位数缩短</p><b id="gain"></b><p id="pairCount"></p></div>
+<div class="stat"><p>较快的配对</p><b id="wins"></b><em id="outof"></em><p id="loss"></p></div></div>
+<div class="foot" id="headline"></div>
+</div></header>
+<main class="wrap">
+<section id="chart">
+<div class="spread"><h2>逐类比较</h2><div class="legend"><span><i class="dot"></i>Dive Max</span><span><i class="dot sky"></i>Skydive</span><span>越短越快</span></div></div>
+<div class="options"><div class="switch" id="layouts" aria-label="选择布局"><button data-layout="all" aria-pressed="true">配对中位数</button><button data-layout="A" aria-pressed="false">A</button><button data-layout="B" aria-pressed="false">B</button><button data-layout="C" aria-pressed="false">C</button></div>
+<label class="check"><input type="checkbox" id="adjust">试算扣除 Dive Max 确认等待</label></div>
+<div class="line thead"><span>任务</span><span class="plotheading">完成时间 · 毫秒</span><span>Max</span><span>Skydive</span><span>相差</span></div>
+<div id="chartRows"></div>
+<p class="note" id="chartNote"></p>
+</section>
+<section id="detail">
+<div class="spread"><h2 id="detailTitle"></h2><select id="task" aria-label="查看任务时序"></select></div>
+<p id="goal" class="prompt"></p>
+<div id="cases" class="casebar" aria-label="查看对应布局的事件"></div>
+<div class="tray" id="tracks"></div>
+<p class="fine reference" id="trail"></p>
+<p class="note" id="caseNote"></p>
+</section>
+<section id="method"><h2>如何解读</h2>
+<div class="reference">
+<p id="machine"></p>
+<ul>
+<li>提交时刻取自控制工具发出回车前的本机时钟，结束取测试应用收到最后一个正确按钮动作的时刻。填表题在核对时检查完整文本。工具调用也会耗时，未扣除回车开销。两款客户端都已打开并完成设置。</li>
+<li>测试窗只记录自身事件。空白处点击单列，无法判断来源。写入正文不落盘，部分系统写入不会触发编辑事件，因此不把首次编辑作为跨客户端速度指标。</li>
+<li>同一题要求在 45 秒内完成。首轮通过要求没有点错选项，也没有重置。同一条指令内由助手自行重试的总时长，从首次提交算起。外部重开题目单列，失败没有补值。</li>
+<li>两边客户端分批运行，先测原版，随后根据暴露的问题修改 Dive Max。题目重复，结果可能受针对性优化、网络、缓存和服务波动影响。三套布局不能代表真实应用的总体表现。</li>
+<li>这是打字操作测试。未比较真人语音、持续对话、物理显示延迟、跨应用长任务或人工判断时间。完整实测保留通过界面确认的等待时间。</li>
+</ul>
+<details><summary>运行设置与程序指纹</summary><div id="config"></div></details>
+<details><summary>完整性、失败记录与早期版本</summary><div id="failures"></div></details>
+<div class="links"><a href="同机逐项.csv" download>下载逐项 CSV ↗</a><a href="../Benchmarks/README.md">复测说明 ↗</a><a href="../Research/measurements/desktop/SHA256SUMS">数据校验值 ↗</a><a href="实测对比.html">Opensky 客户端对照 ↗</a></div>
+</div></section>
+<footer>Dive Max　／　Desk v1　·　离线读取内嵌数据，页面不联网。</footer>
+</main>
+<script type="application/json" id="raw">__DESK_TRIALS__</script>
+<script>
+'use strict'
+const q=id=>document.getElementById(id)
+const {runs,suite,retest}=JSON.parse(q('raw').textContent)
+const layouts=['A','B','C'], base=runs.skydive, ids=Object.keys(base)
+const fmt=n=>n==null?'—':n.toLocaleString('en-US',{maximumFractionDigits:1})
+const time=n=>n==null?'未完成':fmt(n)+' ms'
+const med=values=>{
+  const a=values.slice().sort((x,y)=>x-y), h=Math.floor(a.length/2)
+  return !a.length?null:a.length%2?a[h]:(a[h-1]+a[h])/2
+}
+const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const version=()=>q('version').value, source=()=>runs[version()]
+const state={layout:'all',task:3,example:'B'}
+function picture(){
+  const pairs=ids.filter(k=>source()[k].completeMS!=null&&base[k].completeMS!=null)
+  const get=r=>med(pairs.map(k=>r[k].completeMS))
+  const a=get(source()),b=get(base)
+  const faster=pairs.filter(k=>source()[k].completeMS<base[k].completeMS).length
+  const tie=pairs.filter(k=>source()[k].completeMS===base[k].completeMS).length
+  const first=set=>ids.filter(k=>set[k].result==='pass').length
+  const done=set=>ids.filter(k=>set[k].completeMS!=null).length
+  q('oursLabel').textContent='Dive Max · 完成中位数'
+  q('ours').textContent=fmt(a)
+  q('theirs').textContent=fmt(b)
+  q('oursPass').textContent='首轮 '+first(source())+'/21　最终 '+done(source())+'/21'
+  q('theirPass').textContent='首轮 '+first(base)+'/21　最终 '+done(base)+'/21'
+  q('gain').textContent=(Math.abs(a/b-1)*100).toFixed(1)+'%'
+  q('gainLabel').textContent=a<=b?'完成中位数缩短':'完成中位数增加'
+  q('pairCount').textContent='基于 '+pairs.length+' 对均完成的任务'
+  q('wins').textContent=faster
+  q('outof').textContent='/ '+pairs.length
+  q('loss').textContent='较慢 '+(pairs.length-faster-tie)+' 对　未配对 '+(21-pairs.length)+' 项'
+  const waiting=Object.values(source()).filter(r=>r.reviewed)
+  const tail=set=>time(pairs.map(k=>set[k].completeMS).sort((x,y)=>x-y)[Math.ceil(pairs.length*.9)-1])
+  q('headline').innerHTML='完成时间 P90　<strong>'+tail(source())+' / '+tail(base)+'</strong>（Max / 原版）　 ·　'+waiting.length+' 次界面确认，等待中位数 '+time(med(waiting.map(r=>r.reviewMS)))+'。'+(pairs.length<21?'B6 未完成，已单列。':'原版有两次误点后自行重试。')
+}
+function draw(){
+  const adjusted=q('adjust').checked, view=state.layout
+  q('layouts').querySelectorAll('button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.layout===view))
+  const values=suite.tasks.map((entry,i)=>{
+    const keys=(view==='all'?layouts:[view]).map(l=>l+(i+1))
+    const complete=keys.filter(k=>source()[k].completeMS!=null&&base[k].completeMS!=null)
+    const ours=med(complete.map(k=>source()[k].completeMS-(adjusted?(source()[k].reviewMS||0):0)))
+    const other=med((view==='all'?complete:keys).map(k=>base[k].completeMS))
+    return {id:i+1,title:entry.title,ours,other,count:complete.length}
+  })
+  const longest=Math.max(...values.flatMap(v=>[v.ours||0,v.other||0]))
+  const width=v=>((v||0)/longest*100).toFixed(3)+'%'
+  q('chartRows').innerHTML=values.map(({id,title,ours,other,count})=>{
+    const d=ours==null?null:ours-other, gain=d<0
+    const label=(!count?'未完成':d===0?'持平':(gain?'快 ':'慢 ')+fmt(Math.abs(d)))
+    return `<button data-id="${id}" class="row line ${id===state.task?'chosen':''}" aria-pressed="${id===state.task}">
+      <span class="name"><small>0${id}</small>${safe(title)}</span>
+      <span class="plot" aria-hidden="true"><span class="bar" style="width:${width(ours)}"></span><span class="bar ref" style="width:${width(other)}"></span></span>
+      <span class="num ours">${fmt(ours)}</span><span class="num other">${fmt(other)}</span>
+      <span class="diff ${gain?'ours':'more'}">${label}</span></button>`
+  }).join('')
+  const wins=values.filter(v=>v.ours!=null&&v.ours<v.other).length
+  const n=values.filter(v=>v.count>0).length
+  q('chartNote').textContent=(adjusted?'仅此图扣除了本端确认等待，属于试算。顶部与逐项时序保留实测。':'含确认及原版自动重试时间。')+
+    (view==='all'?`${wins}/${n} 类的配对中位数更短。`:`布局 ${view} 有 ${wins}/${n} 对更快。`)+
+    (version()==='dive010'&&view==='all'?'读图只比较 A、C 两对。':'')+'点击任一行查看原始时序。'
+}
+function track(run, ours, max){
+  const name=ours?'Dive Max '+suite.clients[version()].version:'Skydive'
+  const status={pass:'通过',recovered:'重试通过',wrong:'误点',incomplete:'未完成'}[run.result]
+  const desc=e=>e.label||({edited:'收到编辑',background:'空白处点击',retry:'重开同题',reveal:'选项出现',late:'过晚动作'}[e.event]||e.event)
+  const offset=ms=>100*ms/max+'%'
+  const tint=ours?'var(--tealbar)':'var(--bluebar)'
+  const pins=run.events.map(e=>`<i class="pin ${e.phase==='failed'?'bad':e.event!=='button'?'faint':''}" style="left:${offset(e.ms)};${e.phase==='failed'||e.event!=='button'?'':'background:'+tint}" title="${safe(desc(e))} · ${time(e.ms)}"></i>`).join('')
+  const events=run.events.map(e=>`<div class="chip ${e.phase==='failed'?'bad':e.phase==='passed'?'done':''}"><span>+${fmt(e.ms)} ms</span>${safe(desc(e))}${e.phase==='failed'?' · 误点':''}</div>`).join('')
+  const timing=run.completeMS==null?status:time(run.completeMS)+' · '+status
+  return `<div class="track"><div class="pair"><span><i class="dot ${ours?'':'sky'}"></i>${safe(name)}</span><strong class="${ours?'ours':'other'}">${timing}</strong></div>
+    <div class="timing"><div class="progress" style="background:${tint};opacity:.38;width:${offset(run.completeMS||0)}"></div>${pins}</div>
+    <div class="chips">${events||'<span class="fine">没有按钮动作</span>'}</div>
+    <small>回车调用 ${time(run.dispatchCallMS)}${run.reviewMS!=null?'　·　确认等待 '+time(run.reviewMS)+'（已含在总时长内）':''}</small></div>`
+}
+function detail(){
+  const task=state.task, id=state.example+task
+  q('task').value=String(task)
+  q('detailTitle').textContent=id+'　'+suite.tasks[task-1].title
+  q('goal').textContent='“'+suite.tasks[task-1].goal+'”'
+  q('cases').innerHTML=layouts.map(layout=>{
+    const key=layout+task,a=source()[key],b=base[key]
+    return `<button data-case="${layout}" aria-pressed="${state.example===layout}"><strong>布局 ${layout}</strong><small>Max ${time(a.completeMS)}　/　原版 ${time(b.completeMS)}</small></button>`
+  }).join('')
+  const a=source()[id], b=base[id]
+  const end=Math.max(1,...a.events.map(e=>e.ms),...b.events.map(e=>e.ms))
+  q('tracks').innerHTML=track(a,true,end)+track(b,false,end)
+  q('trail').textContent='同一时间轴，零点为提交回车。只有测试窗口能观察到的事件会标在轴上。'
+  const notes=[a.note,b.note].filter(Boolean)
+  const message=a.completeMS==null?'此题未配对。':a.completeMS===b.completeMS?'本题持平。':'Dive Max '+(a.completeMS<b.completeMS?'快 ':'慢 ')+time(Math.abs(a.completeMS-b.completeMS))+'。'
+  q('caseNote').textContent=message+notes.join('')+(task===4?'展开后至少等待 850 毫秒，待选按钮才会出现。':'')
+}
+function refresh(){picture();draw();detail()}
+function choose(id,scroll){
+  state.task=Number(id)
+  if(state.layout!=='all')state.example=state.layout
+  draw();detail()
+  if(scroll)q('detail').scrollIntoView({block:'start'})
+}
+q('task').innerHTML=suite.tasks.map((v,i)=>`<option value="${i+1}">0${i+1} · ${safe(v.title)}</option>`).join('')
+q('task').onchange=e=>choose(e.target.value,false)
+q('version').onchange=refresh
+q('adjust').onchange=draw
+q('chartRows').onclick=e=>{const b=e.target.closest('button');if(b)choose(b.dataset.id,true)}
+q('cases').onclick=e=>{const b=e.target.closest('button');if(b){state.example=b.dataset.case;detail()}}
+q('layouts').onclick=e=>{
+  const b=e.target.closest('button')
+  if(!b)return
+  state.layout=b.dataset.layout
+  if(state.layout!=='all')state.example=state.layout
+  draw();detail()
+}
+q('machine').textContent=suite.date+'　·　'+suite.hardware+'。顺序为 '+suite.layoutOrder+'。原版与两个完整版本使用相同的目标应用、指令和按钮布局。'
+q('config').innerHTML='<p>Skydive 通过正常界面提交，模型与内部传输细节未知。Dive Max 使用极速、执行模式和限定到同机实测的图像授权。0.11 的语义题调用千问，其余六类由明确指令、可见控件或柱高比较处理。模型提议、图表、改口和文字替换均保留单次确认，由测试工具核对限于本窗口的动作后点选。</p>'+
+  Object.values(suite.clients).map(c=>`<p>${safe(c.name)} ${safe(c.version)}　·　${safe(c.model)}<br><code>${safe(c.sha256)}</code></p>`).join('')+
+  `<p>同机实测应用 SHA-256<br><code>${safe(suite.hostSHA256)}</code></p>`
+q('failures').innerHTML='<p>0.9.1 仅试跑前四题，确认面板和中途切换有问题，未纳入整组比较。以下是四条原始状态。</p>'+
+  Object.entries(runs.dive091).map(([k,r])=>`<p>${k}　${time(r.completeMS)}　${safe(r.note)}</p>`).join('')+
+  `<p>0.10 的 ${retest.id} 首次无法定位窗口。人工重开后选对${safe(retest.choice)}，缺少提交时刻，未纳入成绩。0.11 的 21 项另起一轮全部重跑。</p>
+  <p>本页由独立判分器从 67 条平移时钟后的记录重新生成。原始墙钟与单调时钟已去除绝对原点。P90 使用最近秩法，配对较快次数按两端均完成的任务计算。</p>`
+refresh()
+</script>
+</body>
+</html>

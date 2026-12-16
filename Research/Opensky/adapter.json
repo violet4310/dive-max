@@ -1,0 +1,19 @@
+{
+  "sha": "240d406e90fb819e9612e1f90a62f24d7d65193c",
+  "blobs": {
+    "vercel.js": "91116ae5d5fa7b605269f1160c4146a538062edb",
+    "chat-completions.js": "91aa893717debe379accd29aed47cdf063a6e356",
+    "conversation.js": "727773f770a4911b3c5fbe4033350813b0d856fc",
+    "speech.js": "999f241f5237486f9855df9f819a04bc6e166ace",
+    "chat-stream.js": "acd24500f294de2c8553ee35ecddf88504c48cce",
+    "realtime.js": "617098bd63dc257bffc8e95a5ecbae6d25b88748",
+    "commands.js": "0889f36cc2418ae94cb9a4ed3cc6ec8c2ccf0d53",
+    "local-services.js": "4d786704d2cefb0cc655d5dd81343b34379af18f",
+    "gateway-url.js": "888d0a90a9519b9dd2be026eedad8c461cb5d3a8",
+    "languages.js": "4be6a2057a5553fc7ff64bfb09042064eeb750c6",
+    "shortcuts.js": "678b53773dfafe09829da9a7cb0008de626630fd",
+    "windows-apps.js": "3df6998fa77617a3d3f036d964c1a9704e59ad36",
+    "i18n.js": "85c925ab9c76055ce74ad35f0f376a2597376488",
+    "phrases.json": "8834017b75729ef9d0975c8861358f34e8706459"
+  }
+}

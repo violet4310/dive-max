@@ -1,0 +1,9 @@
+PAGE_SCORE {"id":2,"outcome":"ok","ms":848,"first":848}
+accessibility=true screenCapture=true microphone=true speech=false zhOnDevice=true
+test proposal 点击 #1 #1 起跑 at step 0
+test proposal 点击 #6 #6 骑行 at step 1
+isolated page 2 ali/qwen3.5-flash first 899 total 2680 ms including 起跑 2 steps
+960 observed 点击 #1 起跑 · 控件已更新
+1805 observed 点击 #6 骑行 · 控件已更新
+2680 info 已点击「起跑」并选择「骑行」，任务完成。
+PASS · foreground preserved
