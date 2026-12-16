@@ -104,6 +104,11 @@ final class Desktop: Surface {
         try await observe(vision: .none, image: true, retry: false, streaming: true)
     }
 
+    func currentFrame() throws -> Frame {
+        guard let frame = feed?.latest else { throw DiveError(feed?.error ?? "未收到有效画面") }
+        return frame
+    }
+
     private func observe(vision: TextScan, image: Bool, retry: Bool, streaming: Bool = false) async throws -> Scene {
         try Task.checkCancellation()
         guard let app else { return Scene(scope: "launch", nodes: []) }
@@ -143,7 +148,7 @@ final class Desktop: Surface {
             }
         }
         try ready(app, front: !preview)
-        guard let frame = feed?.latest else { throw DiveError(feed?.error ?? "未收到有效画面") }
+        let frame = try currentFrame()
         #if DEBUG
         if fixture != nil {
             print("frame", frame.number, frame.image.width, frame.image.height, "px", probeClock.ms, "ms")
@@ -190,7 +195,8 @@ final class Desktop: Surface {
         guard current.scope == fresh.scope, CFEqual(current.window, fresh.window) else {
             throw DiveError("识别期间窗口已变化，请重新定位")
         }
-        if !streaming && feed?.latest?.digest != frame.digest {
+        let latest = try currentFrame()
+        if !streaming && latest.digest != frame.digest {
             // Retry observation once after a redraw. No action may be repeated.
             guard retry else { throw DiveError("画面持续变化，请等待界面稳定后重试") }
             return try await observe(vision: vision, image: image, retry: false)

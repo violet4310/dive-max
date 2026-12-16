@@ -98,12 +98,14 @@ enum BarSelection {
         func measure(center x: Int, top: Int, width: Int, height: Int) -> Bar? {
             let outer = width * 47 / 100, inner = max(2, width / 16)
             guard outer > inner, x - outer >= 0, x + outer < w, top >= 12, top <= h else { return nil }
+            func interior(_ p: Int) -> Bool {
+                difference(p - outer, p + outer) < 36 && difference(p, p - outer) > 58
+                    && difference(p, p + outer) > 58 && difference(p, p - inner) < 28 && difference(p, p + inner) < 28
+            }
             var base: Int?
             for y in stride(from: top - 1, through: 0, by: -1) {
                 let p = y * w + x
-                let solid =
-                    difference(p - outer, p + outer) < 36 && difference(p, p - outer) > 58
-                    && difference(p, p + outer) > 58 && difference(p, p - inner) < 28 && difference(p, p + inner) < 28
+                let solid = interior(p)
                 if solid, base == nil, top - y <= height {
                     base = y
                     continue
@@ -112,15 +114,14 @@ enum BarSelection {
                     if top - y > height { break }
                     continue
                 }
-                if solid && difference(p, b * w + x) < 44 { continue }
-                // Resampling can produce a single blended pixel at the base.
-                // Advance to the interior, without loosening the contrast test.
-                if solid && b - y == 1 && top - y <= height {
-                    base = y
-                    continue
-                }
                 let length = b - y
-                guard y > 0, length >= max(12, height / 5) else { return nil }
+                // A compressed edge can blend several rows. Require the
+                // same contrast at every row, sampling color inside the bar.
+                if solid && (length <= 3 || difference(p, (b - 3) * w + x) < 44) { continue }
+                // A color break inside a stacked bar is not its top.
+                guard y >= 4, length >= max(12, height / 5),
+                    !(interior(p - 3 * w) && interior(p - 4 * w))
+                else { return nil }
                 var widths = [Int]()
                 for fraction in 1...3 {
                     let middle = (b - length * fraction / 4) * w + x

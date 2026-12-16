@@ -1,43 +1,11 @@
 import ScreenCaptureKit
-import CoreImage
+import CoreVideo
 import Vision
 import CoreML
 import ImageIO
 import UniformTypeIdentifiers
 
-struct Frame: @unchecked Sendable {
-    let image: CGImage
-    let number: Int
-    let stamp: UInt64
-    let digest: Int
-
-    static func fingerprint(_ image: CGImage) -> Int {
-        // Use every visible pixel. A blinking text field or a one-character
-        // change must not reuse a recognition result for an older frame.
-        var hash = Hasher()
-        hash.combine(image.width)
-        hash.combine(image.height)
-        let used = (image.width * image.bitsPerPixel + 7) / 8
-        guard let data = image.dataProvider?.data, let base = CFDataGetBytePtr(data),
-            used <= image.bytesPerRow, CFDataGetLength(data) >= image.bytesPerRow * image.height
-        else {
-            return Int.random(in: Int.min...Int.max)
-        }
-        for y in 0..<image.height {
-            hash.combine(bytes: UnsafeRawBufferPointer(start: base.advanced(by: y * image.bytesPerRow), count: used))
-        }
-        return hash.finalize()
-    }
-
-    func jpeg() -> Data? {
-        let data = NSMutableData()
-        guard let out = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else {
-            return nil
-        }
-        CGImageDestinationAddImage(out, image, [kCGImageDestinationLossyCompressionQuality: 0.68] as CFDictionary)
-        return CGImageDestinationFinalize(out) ? data as Data : nil
-    }
-
+extension Frame {
     func recognize(in bounds: CGRect, fast: Bool) throws -> [Node] {
         let req = VNRecognizeTextRequest()
         req.recognitionLevel = fast ? .fast : .accurate
@@ -134,13 +102,11 @@ enum WindowLookup {
 /// and input dispatch. The consumer skips directly to the newest frame.
 final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     private let queue = DispatchQueue(label: "local.divemax.frames", qos: .userInitiated)
-    private let ci = CIContext(options: [.cacheIntermediates: false])
     private let lock = NSLock()
     private var frame: Frame?
     private var failure: String?
     private var ended = false
     private var stream: SCStream?
-    private var number = 0
 
     var latest: Frame? { lock.withLock { frame } }
     var error: String? { lock.withLock { failure } }
@@ -161,7 +127,8 @@ final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked S
                 }
                 let filter = SCContentFilter(desktopIndependentWindow: window)
                 let cfg = SCStreamConfiguration()
-                let ratio = min(CGFloat(filter.pointPixelScale), 1600 / max(bounds.width, bounds.height))
+                let ratio = min(
+                    CGFloat(filter.pointPixelScale), CGFloat(Frame.maxEdge) / max(bounds.width, bounds.height))
                 cfg.width = max(2, Int(bounds.width * ratio) / 2 * 2)
                 cfg.height = max(2, Int(bounds.height * ratio) / 2 * 2)
                 cfg.minimumFrameInterval = CMTime(value: 1, timescale: 12)
@@ -175,12 +142,12 @@ final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked S
                 try Task.checkCancellation()
                 try await stream.startCapture()
                 let discard = self.lock.withLock {
-                    if self.ended { return true }
+                    if self.ended || self.failure != nil { return true }
                     self.stream = stream
                     return false
                 }
                 if discard { try? await stream.stopCapture() }
-            } catch { self.lock.withLock { self.failure = error.localizedDescription } }
+            } catch { self.interrupt(error) }
         }
         let watch = Stopwatch()
         do {
@@ -208,26 +175,51 @@ final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked S
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {
+        interrupt(error)
+    }
+
+    private func interrupt(_ error: Error) {
         lock.withLock {
             failure = error.localizedDescription
             frame = nil
         }
     }
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
-        guard type == .screen, sampleBuffer.isValid,
+        guard type == .screen else { return }
+        guard sampleBuffer.isValid,
             let attrs = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false)
                 as? [[SCStreamFrameInfo: Any]],
-            let status = attrs.first?[.status] as? Int, SCFrameStatus(rawValue: status) == .complete,
-            let buffer = sampleBuffer.imageBuffer
+            let value = attrs.first?[.status] as? Int
+        else {
+            receive(nil, buffer: nil)
+            return
+        }
+        autoreleasepool { receive(SCFrameStatus(rawValue: value), buffer: sampleBuffer.imageBuffer) }
+    }
+
+    /// Only an idle sample confirms that the previous complete frame still
+    /// applies. After a gap, start a new task instead of reviving old evidence.
+    func receive(_ status: SCFrameStatus?, buffer: CVPixelBuffer?) {
+        if status == .idle { return }
+        guard
+            let number = lock.withLock({
+                !ended && failure == nil ? (frame?.number ?? 0) + 1 : nil
+            })
         else { return }
-        autoreleasepool {
-            let ciImage = CIImage(cvPixelBuffer: buffer)
-            guard let image = ci.createCGImage(ciImage, from: ciImage.extent) else { return }
-            number += 1
-            let new = Frame(
-                image: image, number: number, stamp: DispatchTime.now().uptimeNanoseconds,
-                digest: Frame.fingerprint(image))
-            lock.withLock { if !ended { frame = new } }
+        guard status == .complete, let buffer,
+            let next = Frame.snapshot(buffer, number: number)
+        else {
+            lock.withLock {
+                if frame != nil || status == .stopped {
+                    failure = "窗口采集中断，请重新定位"
+                }
+                frame = nil
+            }
+            return
+        }
+        lock.withLock {
+            guard !ended, failure == nil else { return }
+            frame = next
         }
     }
 }

@@ -59,6 +59,9 @@ final class LivePicture {
     #if DEBUG
     var testFrame: Frame? { desktop?.testFrame }
     #endif
+    func requireActiveCapture() throws {
+        if let desktop { _ = try desktop.currentFrame() }
+    }
     func stop() { desktop?.finish(keepMarks: false) }
 }
 
@@ -212,6 +215,9 @@ final class LiveTurn: Planner {
                     }
                     guard self?.open == true else { return }
                     try Task.checkCancellation()
+                    // A window may have stopped sharing while a frame was
+                    // being encoded or waiting behind audio in this queue.
+                    if packet.frame != nil { try self?.picture?.requireActiveCapture() }
                     try await socket.send(.string(packet.json))
                     // A frame waiting behind audio in the queue cannot be
                     // the source of a visual answer we already received.

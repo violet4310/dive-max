@@ -164,7 +164,9 @@ final class Probe {
             DispatchQueue.main.asyncAfter(deadline: .now() + 65) { exit(0) }
             return
         }
-        if ProcessInfo.processInfo.environment["DIVE_TEST_CONTROLS"] == "1" {
+        if let layout = ProcessInfo.processInfo.environment["DIVE_TEST_CHART"] {
+            FrameProbe.populate(window, layout: layout)
+        } else if ProcessInfo.processInfo.environment["DIVE_TEST_CONTROLS"] == "1" {
             controlsFixture()
         } else {
             standardFixture()
@@ -386,7 +388,8 @@ final class Probe {
     static func run(vision: Bool, edit: Bool) async throws {
         let access = Access()
         print(access.summary)
-        guard access.accessibility && (!vision || access.screen) else {
+        let chart = CommandLine.arguments.contains("--chart")
+        guard access.accessibility && (!(vision || chart) || access.screen) else {
             throw DiveError("Missing permissions, no probe launched")
         }
         let original = NSWorkspace.shared.frontmostApplication?.processIdentifier
@@ -407,6 +410,12 @@ final class Probe {
         environment["DIVE_TEST_ARENA"] = arena.map(String.init)
         environment["DIVE_TEST_LAYOUT"] =
             CommandLine.arguments.first { $0.hasPrefix("--layout=") }.map { String($0.dropFirst(9)) } ?? "A"
+        guard
+            !chart
+                || (!mixed && !controls && !vision && !edit && arena == nil
+                    && !CommandLine.arguments.contains("--spoken"))
+        else { throw DiveError("Run --chart on its own") }
+        environment["DIVE_TEST_CHART"] = chart ? environment["DIVE_TEST_LAYOUT"] : nil
         child.environment = environment
         try child.run()
         defer {
@@ -436,6 +445,15 @@ final class Probe {
             onStop: { pilot.cancel() })
         defer { pilot.cancel() }
         try desktop.bindTestProcess(child)
+        if chart {
+            defer { desktop.finish(keepMarks: false) }
+            try await FrameProbe.check(desktop, child: child, layout: environment["DIVE_TEST_LAYOUT"] ?? "A")
+            guard original == NSWorkspace.shared.frontmostApplication?.processIdentifier, !target.isActive else {
+                throw DiveError("foreground changed")
+            }
+            print("PASS · foreground preserved")
+            return
+        }
         if controls {
             guard arena == nil, !vision, !edit else { throw DiveError("Choose one fixture at a time") }
             try checkControls(child, target)

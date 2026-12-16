@@ -1,4 +1,4 @@
-# Dive Max 0.11.0 使用指南
+# Dive Max 0.11.1 使用指南
 
 [项目首页](README.md)　[同机测试方法与成绩](Benchmarks/README.md)　桌面时序报告（`dist/原版同机对比.html`）　[Opensky 对照](Research/Opensky/README.md)
 

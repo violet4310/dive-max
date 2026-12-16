@@ -10,6 +10,8 @@ A native macOS assistant with streaming voice and vision, reviewable actions and
 
 在画布上试一句「切换到海岸，然后把标题改成『去看海』」。在真实应用里试「显示编号」或「点击『展开选项』，然后等待『蓝调』出现，然后点击『蓝调』」。目标移动时，程序会重新读取控件。没有证据证明下一步仍然有效时，流程会停下。
 
+[下载 0.11.0 的两份离线报告和 CSV](https://github.com/violet4310/dive-max/releases/download/v0.11.0/dive-max-0.11.0-benchmarks.zip)　·　[对应版本的源码](https://github.com/violet4310/dive-max/tree/v0.11.0)
+
 ## 从源码运行
 
 需要 macOS、Swift 6、macOS 26 或更新的 SDK，以及 Python 3。部署目标是 macOS 14。实测环境为 Apple M1 和 macOS 27.2，其他系统版本、Intel Mac 尚未验证。
@@ -50,6 +52,8 @@ open "dist/Dive Max.app"
 
 ## 复核和开发
 
+主分支的 0.11.1 改进了窗口取帧和压缩图表处理。共享中断后会丢弃旧画面。上表保留 0.11.0 的桌面实测，新版的[离线像素对照](Research/verification.md)只测单帧处理。
+
 ```sh
 # 只用 Python 复算桌面数据并生成离线报告与 CSV
 python3 -IB Scripts/desktop-report.py
@@ -57,6 +61,7 @@ open "dist/原版同机对比.html"
 
 # 在 Mac 上运行离线回归和独立窗口判分器
 ./Scripts/check.sh
+./Scripts/replay-frames.sh
 ./Scripts/build-bench.sh
 open "dist/同机实测.app"
 ```

@@ -1,0 +1,7 @@
+name sRGB sRGB delta (0.0, 0) jpeg delta (0.0, 0) CI init us 92813 median us 6353 4596
+ci [6516, 6290, 6118, 6298, 7194, 7794, 6428, 6353, 6082] direct [5040, 4654, 4596, 4505, 4641, 4564, 4685, 4584, 4565]
+name DisplayP3 sRGB delta (0.030498263888888887, 1) jpeg delta (0.5848086805555556, 20) CI init us 9905 median us 6357 4530
+ci [6481, 5954, 7057, 6530, 6339, 6280, 6357, 6031, 7492] direct [4594, 4520, 4456, 4718, 4484, 4622, 4530, 4574, 4498]
+name paddedRows sRGB delta (0.0, 0) jpeg delta (0.0, 0) CI init us 10103 median us 5377 3794
+ci [5607, 5471, 5377, 5459, 5124, 5374, 5030, 5171, 6868] direct [3959, 3842, 3822, 3734, 3794, 3695, 3747, 3674, 3928]
+PASS · three synthetic surfaces, visible colors, JPEG and repeatable fingerprints

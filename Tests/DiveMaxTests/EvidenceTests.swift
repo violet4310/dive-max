@@ -53,7 +53,9 @@ import Testing
 
 /// Build labelled bars from pixels alone. Offset display, different hues,
 /// both themes, arbitrary order, thumbnail resampling and JPEG quantization.
-private func plot(_ lengths: [Int], scale: Int = 1, light: Bool = false, uneven: Bool = false) throws -> Scene {
+func plot(_ lengths: [Int], scale: Int = 1, light: Bool = false, uneven: Bool = false, stacked: Bool = false) throws
+    -> Scene
+{
     let width = lengths.count * 90 + 50, height = 360
     let stride = width * scale * 4
     let ctx = try #require(
@@ -74,6 +76,10 @@ private func plot(_ lengths: [Int], scale: Int = 1, light: Bool = false, uneven:
                 roundedRect: CGRect(x: center - 17, y: uneven && i == 0 ? 114 : 88, width: 34, height: length),
                 cornerWidth: 4, cornerHeight: 4, transform: nil))
         ctx.fillPath()
+        if stacked, i == 0 {
+            ctx.setFillColor(red: 0.94, green: 0.32, blue: 0.17, alpha: 1)
+            ctx.fill(CGRect(x: center - 17, y: 88 + length / 2, width: 34, height: length / 2))
+        }
         let box = CGRect(x: center - 37, y: height - 78, width: 74, height: 40)
         nodes.append(
             Node(
@@ -97,6 +103,14 @@ private func plot(_ lengths: [Int], scale: Int = 1, light: Bool = false, uneven:
             #expect(high?.step == Intent(.click, "#\(index + 11)"))
             #expect(low?.step == Intent(.click, "#\((index+1)%count + 11)"))
         }
+    }
+}
+
+@Test func stackedBarsCannotBeMeasuredAsTheirBottomSegment() throws {
+    for scale in 1...3 {
+        let scene = try plot([210, 165, 125], scale: scale, light: scale == 2, stacked: true)
+        #expect(try BarSelection.find(in: scene, tallest: true) == nil)
+        #expect(try BarSelection.find(in: scene, tallest: false) == nil)
     }
 }
 

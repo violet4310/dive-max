@@ -28,12 +28,15 @@ Try a built-in command such as `点击「海岸」` in the poster workspace. Thi
 python3 -IB Benchmarks/test_score.py
 python3 -IB Scripts/desktop-report.py
 ./Scripts/check.sh
+./Scripts/replay-frames.sh
 ./Scripts/build-bench.sh
 ```
 
 The first two commands work with Python 3.9+ and no credentials. They regenerate a self-contained report at `dist/原版同机对比.html` and a CSV of all 67 timed submissions. The remaining commands require macOS. Optional tests of external services may incur charges.
 
-One same-machine run used seven typed tasks in three layouts. Dive Max 0.11 completed 21 on its first attempt. Skydive completed 19 initially and recovered the remaining two within the same instructions. Median time from dispatching Return to the last correct button event was 861 ms versus 2,412 ms. Dive Max was faster in 17 pairs. Skydive had the better median on chart selection. Review time from 12 tool-operated confirmations is included.
+[Download the offline reports and CSV](https://github.com/violet4310/dive-max/releases/download/v0.11.0/dive-max-0.11.0-benchmarks.zip). The results below refer to [v0.11.0](https://github.com/violet4310/dive-max/tree/v0.11.0). The follow-up code in 0.11.1 drops interrupted captures and handles resampled chart edges. The separate `replay-frames.sh` benchmark uses only synthetic pixel buffers and compares frame processing in isolation.
+
+One same-machine run used seven typed tasks in three layouts. Dive Max 0.11.0 completed 21 on its first attempt. Skydive completed 19 initially and recovered the remaining two within the same instructions. Median time from dispatching Return to the last correct button event was 861 ms versus 2,412 ms. Dive Max was faster in 17 pairs. Skydive had the better median on chart selection. Review time from 12 tool-operated confirmations is included.
 
 The suite was known during development. The clients ran sequentially, and Dive Max was tuned before its final run. This is a small, non-blind test of typed actions on a synthetic window. It cannot establish a general advantage or predict speech latency, human approval delays or performance on new apps. [Method and all results](../Benchmarks/README.md) · [Public receipts](../Research/measurements/desktop)
 
