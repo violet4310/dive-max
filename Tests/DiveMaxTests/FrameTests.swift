@@ -146,3 +146,72 @@ private func draw(_ image: CGImage, on surface: CVPixelBuffer) throws {
             bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue))
     context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
 }
+
+@Test func oneSuspensionRequiresNewPixelsAndANewRevision() async throws {
+    let pixels = try buffer()
+    try paint(pixels)
+    let feed = WindowFeed(allowOnePause: true)
+    feed.receive(.complete, buffer: pixels)
+    let original = try await feed.observation()
+    feed.receive(.suspended, buffer: nil)
+    #expect(feed.latest == nil && feed.error == nil)
+    feed.receive(.idle, buffer: nil)
+    #expect(feed.latest == nil)
+    let waiting = Task { try await feed.observation() }
+    try await sleepMS(15)
+    feed.receive(.complete, buffer: pixels)
+    let restored = try await waiting.value
+    #expect(original.jpeg() == restored.jpeg() && restored.number > original.number)
+    #expect(restored.digest != original.digest && restored.resumed && !original.resumed)
+    feed.receive(.suspended, buffer: nil)
+    feed.receive(.complete, buffer: pixels)
+    #expect(feed.latest == nil && feed.error != nil)
+    await #expect(throws: DiveError.self) { try await feed.observation() }
+}
+
+@Test func slowConsumersCannotExtendTheCaptureDeadline() async throws {
+    let pixels = try buffer()
+    try paint(pixels)
+    for delay in [165, 166, 750] {
+        let feed = WindowFeed(allowOnePause: true)
+        let start = ContinuousClock.now
+        feed.receive(.complete, buffer: pixels, at: start)
+        feed.receive(.suspended, buffer: nil, at: start)
+        feed.receive(.complete, buffer: pixels, at: start.advanced(by: .milliseconds(delay)))
+        if delay < 166 {
+            let frame = try await feed.observation()
+            #expect(frame.resumed && frame.number == 2)
+        } else {
+            #expect(feed.latest == nil && feed.error != nil)
+            feed.receive(.complete, buffer: pixels, at: start.advanced(by: .seconds(1)))
+            #expect(feed.latest == nil)
+            await #expect(throws: DiveError.self) { try await feed.observation() }
+        }
+    }
+}
+
+@Test func aPausedReadHonorsStopTimeoutAndTerminalFrames() async throws {
+    let pixels = try buffer()
+    try paint(pixels)
+    func paused() -> WindowFeed {
+        let feed = WindowFeed(allowOnePause: true)
+        feed.receive(.complete, buffer: pixels)
+        feed.receive(.suspended, buffer: nil)
+        return feed
+    }
+    let feed = paused()
+    let waiting = Task { try await feed.observation() }
+    waiting.cancel()
+    await #expect(throws: CancellationError.self) { try await waiting.value }
+    feed.stop()
+    feed.receive(.complete, buffer: pixels)
+    #expect(feed.latest == nil)
+    let held = paused()
+    await #expect(throws: DiveError.self) { try await held.observation() }
+    for status in [SCFrameStatus.blank, .stopped, .started, .complete] {
+        let lost = paused()
+        lost.receive(status, buffer: nil)
+        lost.receive(.complete, buffer: pixels)
+        #expect(lost.latest == nil && lost.error != nil)
+    }
+}

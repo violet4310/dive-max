@@ -107,9 +107,33 @@ final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked S
     private var failure: String?
     private var ended = false
     private var stream: SCStream?
+    private let allowOnePause: Bool
+    // Set exactly once. Keep the deadline after recovery so identical
+    // pixels never revive a pre-pause approval, even for slow OCR clients.
+    private var pauseDeadline: ContinuousClock.Instant?
+    private var sequence = 0
+
+    init(allowOnePause: Bool = false) {
+        self.allowOnePause = allowOnePause
+        super.init()
+    }
 
     var latest: Frame? { lock.withLock { frame } }
     var error: String? { lock.withLock { failure } }
+
+    /// A window being brought on-screen can briefly pause after its first
+    /// frame. Wait at most two sampling intervals for a new complete frame.
+    /// Never use this path to resume a live upload.
+    func observation() async throws -> Frame {
+        while true {
+            try Task.checkCancellation()
+            let (item, issue, deadline) = lock.withLock { (frame, failure, ended ? nil : pauseDeadline) }
+            if let issue { throw DiveError(issue) }
+            if let item { return item }
+            guard let deadline, ContinuousClock.now < deadline else { throw DiveError("窗口暂时不可见，请重新定位") }
+            try await sleepMS(8)
+        }
+    }
 
     func start(pid: pid_t, bounds: CGRect, validate: @escaping @MainActor () throws -> Void) async throws {
         guard CGPreflightScreenCaptureAccess() else { throw DiveError("请在设置中授权屏幕录制，或关闭窗口识别") }
@@ -197,20 +221,27 @@ final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked S
         autoreleasepool { receive(SCFrameStatus(rawValue: value), buffer: sampleBuffer.imageBuffer) }
     }
 
-    /// Only an idle sample confirms that the previous complete frame still
-    /// applies. After a gap, start a new task instead of reviving old evidence.
-    func receive(_ status: SCFrameStatus?, buffer: CVPixelBuffer?) {
+    /// Only an idle sample can retain the preceding evidence. Even a
+    /// recoverable pause discards the image and changes its revision.
+    func receive(_ status: SCFrameStatus?, buffer: CVPixelBuffer?, at now: ContinuousClock.Instant = .now) {
         if status == .idle { return }
         guard
-            let number = lock.withLock({
-                !ended && failure == nil ? (frame?.number ?? 0) + 1 : nil
+            let (number, recovered) = lock.withLock({
+                guard !ended, failure == nil else { return nil as (Int, Bool)? }
+                if let pauseDeadline, frame == nil, now >= pauseDeadline {
+                    failure = "窗口暂时不可见，请重新定位"
+                    return nil
+                }
+                return (sequence + 1, pauseDeadline != nil)
             })
         else { return }
         guard status == .complete, let buffer,
-            let next = Frame.snapshot(buffer, number: number)
+            let next = Frame.snapshot(buffer, number: number, resumed: recovered)
         else {
             lock.withLock {
-                if frame != nil || status == .stopped {
+                if status == .suspended && allowOnePause && frame != nil && pauseDeadline == nil {
+                    pauseDeadline = now.advanced(by: .milliseconds(166))
+                } else if sequence > 0 || status == .stopped {
                     failure = "窗口采集中断，请重新定位"
                 }
                 frame = nil
@@ -218,7 +249,8 @@ final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked S
             return
         }
         lock.withLock {
-            guard !ended, failure == nil else { return }
+            guard !ended, failure == nil, recovered == (pauseDeadline != nil) else { return }
+            sequence = number
             frame = next
         }
     }

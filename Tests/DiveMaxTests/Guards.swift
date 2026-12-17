@@ -101,12 +101,14 @@ private final class FakeWindow: Surface {
     var actions = [Intent]()
     var evidence = ResultCheck.verified("ok")
     var scenes = 0
+    var samples = [Scene]()
     var finished = false
     var marks = [Int]()
     var background = false
     func start() async throws {}
     func observe(vision: TextScan, image: Bool) async throws -> Scene {
         scenes += 1
+        if !samples.isEmpty { return samples.removeFirst() }
         return Scene(scope: scope, nodes: nodes)
     }
     func mark(_ items: [Node], numbered: Bool) throws {
@@ -395,5 +397,52 @@ private struct SlowMarkPlanner: Planner {
         #expect(pilot.receipts.first?.text == "目标不在前台")
         #expect(pilot.receipts.last?.level == (phrase == "点击发布" ? .pending : .failed))
         #expect(window.marks.isEmpty && window.actions.isEmpty)
+    }
+}
+
+@MainActor @Test func interruptedChartMayBeMeasuredAgainOnlyBeforeApproval() async throws {
+    var initial = try plot([70, 185, 110])
+    initial.revision = "first"
+    var resumed = initial
+    resumed.captureResumed = true
+    resumed.revision = "new"
+    let planner = HTTPPlanner(options: ModelOptions(endpoint: "invalid", shareImage: true))
+    let goal = "请帮我选中最高的柱子下方的按钮"
+    let j = Intent(.click, "#12")
+
+    for pauseBeforeReview in [false, true] {
+        let p = Pilot(), w = FakeWindow()
+        w.nodes = initial.nodes
+        w.samples = [initial, pauseBeforeReview ? resumed : initial, resumed]
+        p.submit(goal, to: w, options: .init(pace: .fast, planner: planner))
+        try await waitUntil { p.approval != nil || !p.active }
+        let review = try #require(p.approval)
+        #expect(w.actions.isEmpty && review.details.hasPrefix("#12"))
+        p.accept(review.id)
+        try await waitUntil { !p.active }
+        #expect(w.actions == (pauseBeforeReview ? [j] : []))
+        #expect(p.steps == (pauseBeforeReview ? 1 : 0))
+    }
+
+    #expect(try !BarSelection.remeasured("#11", tallest: true, before: initial, current: resumed))
+    for i in 0..<5 {
+        var changed = resumed
+        switch i {
+        case 0:
+            changed = Scene(
+                scope: "another", nodes: resumed.nodes, revision: resumed.revision, captureResumed: true,
+                image: resumed.image, bounds: resumed.bounds)
+        case 1: changed.nodes[0].frame.origin.x += 1
+        case 2: changed.image = try plot([180, 85, 110]).image
+        case 3: changed.truncated = true
+        default: changed.captureResumed = false
+        }
+        let p = Pilot(), w = FakeWindow()
+        w.nodes = initial.nodes
+        w.samples = [initial, changed]
+        p.submit(goal, to: w, options: .init(pace: .fast, planner: planner))
+        try await waitUntil { p.approval != nil || !p.active }
+        #expect(p.approval == nil && p.steps == 0 && w.actions.isEmpty)
+        p.cancel()
     }
 }

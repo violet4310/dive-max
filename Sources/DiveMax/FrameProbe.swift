@@ -48,12 +48,18 @@ enum FrameProbe {
         else { throw DiveError("Chart maximum mismatch") }
         let decision = clock.ms
         let latest = try await desktop.observe(vision: .none, image: true)
-        guard latest.scope == scene.scope, latest.nodes == scene.nodes, latest.revision == scene.revision,
+        if latest.revision != scene.revision {
+            guard try BarSelection.remeasured("#\(high.id)", tallest: true, before: scene, current: latest)
+            else { throw DiveError("Re-measurement failed") }
+        }
+        guard latest.scope == scene.scope, latest.nodes == scene.nodes,
             latest.image == scene.image, scene.image != nil,
             let low = try BarSelection.find(in: latest, tallest: false),
             let j = labels.firstIndex(of: low.label), heights[j] == heights.min()
         else { throw DiveError("Chart recheck or minimum mismatch") }
-        print("PASS · chart", layout, "capture", capture, "max", decision, "recheck and min", clock.ms, "ms")
+        print(
+            "PASS · chart", layout, "capture", capture, "max", decision, "recheck and min", clock.ms, "ms",
+            "resumed", latest.captureResumed)
     }
 }
 #endif

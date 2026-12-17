@@ -312,11 +312,17 @@ final class Pilot: ObservableObject {
                     throw DiveError(overlay ? "画面已经变化，未显示旧标注" : "选项画面已变化，已丢弃旧建议")
                 }
                 guard latest.scope == scene.scope else { throw DiveError("等待建议时窗口已切换，请重新发起") }
-                if oneChoice
-                    && (latest.nodes != scene.nodes || scene.truncated || latest.truncated
-                        || (reference != nil && latest.revision != scene.revision))
-                {
-                    throw DiveError("等待建议时选项已变化或不完整，请重新选择")
+                if oneChoice {
+                    guard latest.nodes == scene.nodes, !scene.truncated, !latest.truncated else {
+                        throw DiveError("等待建议时选项已变化或不完整，请重新选择")
+                    }
+                    if reference != nil
+                        && (latest.revision != scene.revision || latest.captureResumed != scene.captureResumed)
+                    {
+                        guard case .bars(let tallest) = evidence, evidenceReason != nil, step.op == .click,
+                            try BarSelection.remeasured(step.value, tallest: tallest, before: scene, current: latest)
+                        else { throw DiveError("等待建议时选项已变化或不完整，请重新选择") }
+                    }
                 }
                 if step.targeted {
                     let original = try scene.resolve(step.value, for: step.op)
@@ -446,7 +452,8 @@ final class Pilot: ObservableObject {
                 let fresh = try await world.observe(vision: scan, image: scene.image != nil)
                 try Task.checkCancellation()
                 guard !fresh.truncated, fresh.scope == scene.scope, fresh.nodes == scene.nodes,
-                    fresh.revision == scene.revision, fresh.image == scene.image
+                    fresh.captureResumed == scene.captureResumed, fresh.revision == scene.revision,
+                    fresh.image == scene.image
                 else {
                     throw DiveError("确认期间选项发生变化，请重新选择")
                 }

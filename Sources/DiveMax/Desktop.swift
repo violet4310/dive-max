@@ -136,7 +136,7 @@ final class Desktop: Surface {
         guard !fresh.privateFields else { throw DiveError("窗口含有受保护输入框，已停用采集") }
         if image && fresh.truncated { throw DiveError("无法完整核对窗口，已取消发送图像。可切到仅控件文本模式。") }
         if feed == nil {
-            let provider = WindowFeed()
+            let provider = WindowFeed(allowOnePause: !streaming)
             feed = provider
             try await provider.start(pid: pid, bounds: fresh.bounds) { [weak self] in
                 guard let self else { throw CancellationError() }
@@ -148,7 +148,10 @@ final class Desktop: Surface {
             }
         }
         try ready(app, front: !preview)
-        let frame = try currentFrame()
+        guard let provider = feed else { throw DiveError("窗口采集已停止") }
+        let frame = try await provider.observation()
+        try ready(app, front: !preview)
+        guard provider === feed else { throw DiveError("窗口采集已更换") }
         #if DEBUG
         if fixture != nil {
             print("frame", frame.number, frame.image.width, frame.image.height, "px", probeClock.ms, "ms")
@@ -157,6 +160,7 @@ final class Desktop: Surface {
         #endif
         lastFrame = frame
         scene.revision = String(frame.digest)
+        scene.captureResumed = frame.resumed
         if scan != .none {
             if cachedWords?.digest != frame.digest || cachedWords?.mode != scan {
                 let words = try await frame.readText(in: fresh.bounds, mode: scan)
@@ -184,19 +188,24 @@ final class Desktop: Surface {
         try Task.checkCancellation()
         try ready(app, front: !preview)
         let current: AXPage
-        if scene.image != nil {
+        if scene.image != nil || frame.resumed {
             current = try await Task.detached(priority: .userInitiated) { try AXReader.scan(pid) }.value
             try Task.checkCancellation()
             try ready(app, front: !preview)
             guard !current.privateFields, !current.truncated else { throw DiveError("共享期间出现受保护的控件，已终止发送") }
+            if frame.resumed && current.nodes != fresh.nodes {
+                throw DiveError("恢复采集期间控件已变化，请重新定位")
+            }
         } else {
             current = try AXReader.root(pid)
         }
         guard current.scope == fresh.scope, CFEqual(current.window, fresh.window) else {
             throw DiveError("识别期间窗口已变化，请重新定位")
         }
-        let latest = try currentFrame()
-        if !streaming && latest.digest != frame.digest {
+        let latest = try await provider.observation()
+        try ready(app, front: !preview)
+        guard provider === feed else { throw DiveError("窗口采集已更换") }
+        if !streaming && (latest.digest != frame.digest || latest.resumed != frame.resumed) {
             // Retry observation once after a redraw. No action may be repeated.
             guard retry else { throw DiveError("画面持续变化，请等待界面稳定后重试") }
             return try await observe(vision: vision, image: image, retry: false)
@@ -238,6 +247,11 @@ final class Desktop: Surface {
 
     func mark(_ items: [Node], numbered: Bool) throws {
         showingNumbers = numbered
+        if items.contains(where: { $0.kind == .vision }) {
+            guard let lastFrame, let frame = feed?.latest, lastFrame.digest == frame.digest,
+                lastFrame.resumed == frame.resumed
+            else { throw DiveError("文字所在画面已变化，请重新识别") }
+        }
         #if DEBUG
         if fixture != nil { return }
         #endif
@@ -317,7 +331,9 @@ final class Desktop: Surface {
         priorFocus = current.focused
         expectedValue = nil
         if target?.kind == .vision || scene.image != nil {
-            guard let frame = feed?.latest, frame.number == lastFrame?.number || frame.digest == lastFrame?.digest
+            guard let frame = feed?.latest, frame.resumed == scene.captureResumed,
+                scene.revision == String(frame.digest),
+                frame.number == lastFrame?.number || frame.digest == lastFrame?.digest
             else {
                 throw DiveError("识别画面已变化，需重新定位")
             }

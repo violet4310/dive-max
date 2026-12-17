@@ -53,7 +53,10 @@ import Testing
 
 /// Build labelled bars from pixels alone. Offset display, different hues,
 /// both themes, arbitrary order, thumbnail resampling and JPEG quantization.
-func plot(_ lengths: [Int], scale: Int = 1, light: Bool = false, uneven: Bool = false, stacked: Bool = false) throws
+func plot(
+    _ lengths: [Int], scale: Int = 1, light: Bool = false, uneven: Bool = false, stacked: Bool = false,
+    blush: CGFloat? = nil
+) throws
     -> Scene
 {
     let width = lengths.count * 90 + 50, height = 360
@@ -64,13 +67,16 @@ func plot(_ lengths: [Int], scale: Int = 1, light: Bool = false, uneven: Bool = 
             bitsPerComponent: 8, bytesPerRow: stride, space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
     ctx.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
-    ctx.setFillColor(gray: light ? 0.95 : 0.05, alpha: 1)
+    ctx.setFillColor(gray: blush != nil ? 1 : (light ? 0.95 : 0.05), alpha: 1)
     ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
     let bounds = CGRect(x: -1400, y: 91, width: width, height: height)
     var nodes: [Node] = []
     for (i, length) in lengths.enumerated() {
         let center = 70 + i * 90
         ctx.setFillColor(red: i % 2 == 0 ? 0.05 : 0.91, green: 0.55, blue: 0.77, alpha: 1)
+        if let blush {
+            ctx.setFillColor(red: 1 - blush * 0.12, green: 1 - blush * 0.85, blue: 1 - blush, alpha: 1)
+        }
         ctx.addPath(
             CGPath(
                 roundedRect: CGRect(x: center - 17, y: uneven && i == 0 ? 114 : 88, width: 34, height: length),
@@ -154,4 +160,27 @@ func plot(_ lengths: [Int], scale: Int = 1, light: Bool = false, uneven: Bool = 
         }
     }
     #expect(reads == 1)
+}
+
+@Test func largeJPEGRankingResistsSmallColorDifferencesAndTies() throws {
+    for count in [5, 8] {
+        let scale = count == 5 ? 3 : 2
+        for i in 0..<count {
+            var heights = (0..<count).map { 90 + 7 * $0 }
+            heights[i] = 202
+            heights[(i + 2) % count] = 42
+            let scene = try plot(heights, scale: scale, blush: 0.25)
+            #expect(try BarSelection.find(in: scene, tallest: true)?.id == i + 11)
+            #expect(try BarSelection.find(in: scene, tallest: false)?.id == (i + 2) % count + 11)
+        }
+    }
+    let faint = try plot([105, 200, 62, 101, 76], scale: 3, blush: 0.12)
+    #expect(try BarSelection.find(in: faint, tallest: true) == nil)
+    var tiny = try plot([105, 200, 62, 101, 76], scale: 3)
+    tiny.nodes[2].frame.size = CGSize(width: 10, height: 7)
+    #expect(try BarSelection.find(in: tiny, tallest: true) == nil)
+    for pair in [[175, 176, 132, 59, 104], [218, 218, 92, 65, 141]] {
+        let tied = try plot(pair, scale: 3)
+        #expect(throws: DiveError.self) { try BarSelection.find(in: tied, tallest: true) }
+    }
 }

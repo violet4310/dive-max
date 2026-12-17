@@ -92,6 +92,7 @@ struct Scene {
     let scope: String
     var nodes: [Node]
     var revision: String = ""
+    var captureResumed = false
     var image: Data?
     var truncated = false
     var bounds: CGRect?

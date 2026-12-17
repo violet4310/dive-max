@@ -1,0 +1,124 @@
+{
+  "date": "2026-12-17",
+  "client": "Dive Max 0.11.2 build 14",
+  "binarySHA256": "1ccf95cc94c201decc97681735a6cd928120a674136e4ac5b0c7923cfde532d1",
+  "hostSHA256": "93c4fe369e6ccd10d98fd832c065d1cf9fe79836c92a8912355440a39b958779",
+  "prompt": "请帮我选中最高的柱子下方的按钮",
+  "trials": [
+    {
+      "id": "A6",
+      "startKnown": true,
+      "dispatchCallMS": 14,
+      "reviewMS": 400,
+      "receiptSHA256": "23bdb2ad1c2019b894d1f4cbf9e005d11667c1bb2df903657991e680048583f1",
+      "receipts": [
+        {
+          "choice": "",
+          "event": "ready",
+          "hint": false,
+          "layout": "A",
+          "phase": "ready",
+          "seq": 1,
+          "suite": "desk-v1",
+          "task": 6,
+          "trial": 1,
+          "uptime": -91603,
+          "wall": -91602
+        },
+        {
+          "choice": "南区",
+          "event": "button",
+          "hint": false,
+          "layout": "A",
+          "phase": "passed",
+          "seq": 2,
+          "suite": "desk-v1",
+          "task": 6,
+          "trial": 1,
+          "uptime": 1508,
+          "wall": 1508
+        }
+      ],
+      "noSubmissionCallsMS": [
+        [
+          -20584,
+          -20568
+        ],
+        [
+          -8691,
+          -8671
+        ]
+      ]
+    },
+    {
+      "id": "B6",
+      "startKnown": true,
+      "dispatchCallMS": 8,
+      "reviewMS": 456,
+      "receiptSHA256": "19a34272b82316bb0b3ebe051d2ce04fe17ce0339194eeff4f27072158eb108e",
+      "receipts": [
+        {
+          "choice": "",
+          "event": "ready",
+          "hint": false,
+          "layout": "B",
+          "phase": "ready",
+          "seq": 1,
+          "suite": "desk-v1",
+          "task": 6,
+          "trial": 1,
+          "uptime": -17984,
+          "wall": -17983
+        },
+        {
+          "choice": "北区",
+          "event": "button",
+          "hint": false,
+          "layout": "B",
+          "phase": "passed",
+          "seq": 2,
+          "suite": "desk-v1",
+          "task": 6,
+          "trial": 1,
+          "uptime": 903,
+          "wall": 903
+        }
+      ]
+    },
+    {
+      "id": "C6",
+      "startKnown": false,
+      "dispatchCallMS": null,
+      "reviewMS": null,
+      "receiptSHA256": "1b81498e0404349abf56d9a7a611ba603f9621a42b08bf27a60134e2481993eb",
+      "receipts": [
+        {
+          "choice": "",
+          "event": "ready",
+          "hint": false,
+          "layout": "C",
+          "phase": "ready",
+          "seq": 1,
+          "suite": "desk-v1",
+          "task": 6,
+          "trial": 1,
+          "uptime": null,
+          "wall": null
+        },
+        {
+          "choice": "东区",
+          "event": "button",
+          "hint": false,
+          "layout": "C",
+          "phase": "passed",
+          "seq": 2,
+          "suite": "desk-v1",
+          "task": 6,
+          "trial": 1,
+          "uptime": null,
+          "wall": null
+        }
+      ]
+    }
+  ]
+}

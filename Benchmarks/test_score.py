@@ -3,6 +3,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from statistics import median
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from score import score
@@ -72,6 +73,52 @@ class Judge(unittest.TestCase):
         for item in data:
             item["layout"] = "B"
         self.assertEqual(judge(data)["result"], "pass")
+
+
+class ChartFollowUp(unittest.TestCase):
+    root = Path(__file__).resolve().parents[1] / "Research/measurements"
+
+    def test_chart_submissions(self):
+        data = json.loads((self.root / "chart-desk-0.11.2.json").read_text())
+        a, b, c = data["trials"]
+        for item, layout, total, review in [(a, "A", 1508, 400), (b, "B", 903, 456)]:
+            self.assertTrue(item["startKnown"])
+            result = score(map(json.dumps, item["receipts"]), 0, item["dispatchCallMS"], review_ms=item["reviewMS"])
+            self.assertEqual((result["task"], result["layout"], result["result"]), (6, layout, "pass"))
+            self.assertEqual((result["completeMS"], result["reviewMS"]), (total, review))
+        self.assertEqual(a["receipts"][-1]["wall"] - a["noSubmissionCallsMS"][0][0], 22092)
+        self.assertFalse(c["startKnown"])
+        self.assertIsNone(c["dispatchCallMS"])
+        self.assertIsNone(c["reviewMS"])
+        first, last = c["receipts"]
+        self.assertEqual((first["event"], last["event"], last["layout"], last["task"]), ("ready", "button", "C", 6))
+        self.assertEqual((last["choice"], last["phase"]), ("东区", "passed"))
+        self.assertTrue(all(r["wall"] is None and r["uptime"] is None for r in (first, last)))
+
+    def test_background_pairs(self):
+        data = json.loads((self.root / "chart-pairs-0.11.2.json").read_text())
+        rows = data["rows"]
+        self.assertEqual(len(rows), 54)
+        groups = {}
+        for i in range(27):
+            a, b = rows[i*2:i*2+2]
+            self.assertEqual(a[:2], b[:2])
+            self.assertEqual(a[0], i + 1)
+            old, new = (a, b) if i % 2 == 0 else (b, a)
+            self.assertEqual(old[2], "base")
+            for r in (old, new):
+                if r[-1] == "interruption":
+                    self.assertEqual(r, [3, "C", "0.11.1", None, None, None, None, "interruption"])
+                else:
+                    self.assertEqual(r[-1], "pass")
+                    self.assertTrue(0 < r[3] <= r[4] <= r[5])
+            groups.setdefault(new[2], []).append((old, new))
+        self.assertEqual([len(groups[name]) for name in ("0.11.1", "pause", "decode", "build15")], [3, 6, 12, 6])
+        self.assertEqual(sum(r[-1] == "interruption" for r in rows), 1)
+        for name, wins, baseline, updated in [("decode", 11, 353, 279.5), ("build15", 5, 332.5, 262)]:
+            pairs = groups[name]
+            self.assertEqual(sum(y[5] < x[5] for x, y in pairs), wins)
+            self.assertEqual([median(r[j][5] for r in pairs) for j in (0, 1)], [baseline, updated])
 
 
 if __name__ == "__main__":

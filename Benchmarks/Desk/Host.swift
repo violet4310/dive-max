@@ -293,8 +293,30 @@ import AppKit
 
 @main
 struct DiveBench {
+    // Independent of the input driver. The default interactive session
+    // stays open, but a timed session must not silently become unlimited.
+    private static func timeLimit(_ arguments: [String]) -> Int? {
+        let options = arguments.filter { $0.hasPrefix("--exit-after") }
+        if options.isEmpty { return 0 }
+        let prefix = "--exit-after="
+        guard options.count == 1, let option = options.first, option.hasPrefix(prefix),
+            let seconds = Int(option.dropFirst(prefix.count)), (1...3600).contains(seconds)
+        else { return nil }
+        return seconds
+    }
+
     @MainActor static func main() {
+        guard let limit = timeLimit(Array(CommandLine.arguments.dropFirst())) else {
+            FileHandle.standardError.write(Data("Expected --exit-after=1…3600 (seconds)\n".utf8))
+            exit(2)
+        }
         if CommandLine.arguments.contains("--self-test") {
+            precondition(timeLimit([]) == 0)
+            precondition(timeLimit(["--exit-after=180"]) == 180)
+            precondition(timeLimit(["--exit-after=10", "--exit-after=20"]) == nil)
+            for invalid in ["", "=", "=0", "=1.5", "=-1", "=3601", "=off"] {
+                precondition(timeLimit(["--exit-after" + invalid]) == nil)
+            }
             for t in 1...Trial.prompts.count {
                 var locations = Set<Int>()
                 for l in Trial.layouts.indices {
@@ -334,6 +356,9 @@ struct DiveBench {
         }
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
+        if limit > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(limit)) { NSApp.terminate(nil) }
+        }
         let host = Host()
         app.delegate = host
         withExtendedLifetime(host) { app.run() }

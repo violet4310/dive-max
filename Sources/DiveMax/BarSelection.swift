@@ -5,6 +5,21 @@ import ImageIO
 /// Accept only a single row of real buttons with a bar centred above every
 /// button. Geometry is evidence for a proposal, never an input coordinate.
 enum BarSelection {
+    /// Before showing a proposal, a resumed capture must independently
+    /// produce the same control from identical visual and native inputs.
+    /// This check never authorizes an action or a post-confirmation retry.
+    static func remeasured(
+        _ id: String, tallest: Bool, before: Scene, current: Scene
+    ) throws -> Bool {
+        guard !before.captureResumed, current.captureResumed, before.revision != current.revision,
+            !before.truncated, !current.truncated, before.scope == current.scope,
+            before.bounds == current.bounds, before.nodes == current.nodes,
+            before.image != nil, before.image == current.image,
+            let target = try find(in: current, tallest: tallest)
+        else { return false }
+        return id == "#\(target.id)"
+    }
+
     static func find(in scene: Scene, tallest: Bool) throws -> Node? {
         let buttons = scene.nodes.filter { $0.kind == .button || $0.kind == .toggle }.sorted {
             $0.frame.midX < $1.frame.midX
@@ -16,7 +31,7 @@ enum BarSelection {
                     && abs($0.frame.midY - first.frame.midY) < 3
             }),
             zip(buttons, buttons.dropFirst()).allSatisfy({ $0.frame.maxX <= $1.frame.minX }),
-            let data = scene.image, let pixels = Raster(data),
+            let data = scene.image, let pixels = Raster(data, buttons: buttons, bounds: bounds),
             abs(CGFloat(pixels.w) / CGFloat(pixels.h) * bounds.height - bounds.width) < max(5, bounds.width * 0.01)
         else { return nil }
         let sx = CGFloat(pixels.w) / bounds.width, sy = CGFloat(pixels.h) / bounds.height
@@ -57,23 +72,42 @@ enum BarSelection {
         let h: Int
         let bytes: [UInt8]
 
-        init?(_ data: Data) {
-            let options: [CFString: Any] = [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceThumbnailMaxPixelSize: 1200,
-            ]
+        init?(_ data: Data, buttons: [Node], bounds: CGRect) {
             guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-                let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+                let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                let sw = info[kCGImagePropertyPixelWidth] as? Int,
+                let sh = info[kCGImagePropertyPixelHeight] as? Int, sw > 0, sh > 0
             else { return nil }
+            let image: CGImage?
+            if max(sw, sh) <= Frame.maxEdge {
+                // Ask the JPEG decoder itself to subsample dense images. Keep
+                // native resolution for small controls and tightly spaced bars.
+                let half =
+                    max(sw, sh) > 1200
+                    && buttons.allSatisfy {
+                        $0.frame.width * CGFloat(sw) / bounds.width >= 80
+                            && $0.frame.height * CGFloat(sh) / bounds.height >= 32
+                    }
+                let options: [CFString: Any] = half ? [kCGImageSourceSubsampleFactor: 2] : [:]
+                image = CGImageSourceCreateImageAtIndex(source, 0, options as CFDictionary)
+            } else {
+                let options: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 1200,
+                ]
+                image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+            }
+            guard let image else { return nil }
             let width = image.width, height = image.height
-            guard width > 0, height > 0, max(width, height) <= 1200 else { return nil }
+            guard width > 0, height > 0, max(width, height) <= Frame.maxEdge else { return nil }
             var pixels = [UInt8](repeating: 0, count: width * height * 4)
             let ok = pixels.withUnsafeMutableBytes { memory -> Bool in
                 guard
                     let context = CGContext(
                         data: memory.baseAddress, width: width, height: height, bitsPerComponent: 8,
                         bytesPerRow: width * 4,
-                        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                        space: CGColorSpaceCreateDeviceRGB(),
+                        bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue
+                            | CGImageAlphaInfo.premultipliedFirst.rawValue
                     )
                 else { return false }
                 context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
@@ -98,11 +132,13 @@ enum BarSelection {
         func measure(center x: Int, top: Int, width: Int, height: Int) -> Bar? {
             let outer = width * 47 / 100, inner = max(2, width / 16)
             guard outer > inner, x - outer >= 0, x + outer < w, top >= 12, top <= h else { return nil }
-            func interior(_ p: Int) -> Bool {
-                difference(p - outer, p + outer) < 36 && difference(p, p - outer) > 58
-                    && difference(p, p + outer) > 58 && difference(p, p - inner) < 28 && difference(p, p + inner) < 28
+            func interior(_ p: Int, limit: Int = 58) -> Bool {
+                difference(p - outer, p + outer) < 36 && difference(p, p - outer) > limit
+                    && difference(p, p + outer) > limit && difference(p, p - inner) < 28
+                    && difference(p, p + inner) < 28
             }
             var base: Int?
+            var softRows = 0
             for y in stride(from: top - 1, through: 0, by: -1) {
                 let p = y * w + x
                 let solid = interior(p)
@@ -115,11 +151,17 @@ enum BarSelection {
                     continue
                 }
                 let length = b - y
-                // A compressed edge can blend several rows. Require the
-                // same contrast at every row, sampling color inside the bar.
+                // A compressed edge can blend several rows. Sample color
+                // inside the bar, away from the transition at its base.
                 if solid && (length <= 3 || difference(p, (b - 3) * w + x) < 44) { continue }
+                // A few JPEG rows may have slightly lower contrast. They
+                // cannot start a bar or account for more than 1/8 of it.
+                if !solid && interior(p, limit: 54) && (length <= 3 || difference(p, (b - 3) * w + x) < 8) {
+                    softRows += 1
+                    continue
+                }
                 // A color break inside a stacked bar is not its top.
-                guard y >= 4, length >= max(12, height / 5),
+                guard y >= 4, length >= max(12, height / 5), softRows * 8 <= length,
                     !(interior(p - 3 * w) && interior(p - 4 * w))
                 else { return nil }
                 var widths = [Int]()

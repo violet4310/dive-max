@@ -10,10 +10,11 @@ struct Frame: @unchecked Sendable {
     let number: Int
     let stamp: UInt64
     let digest: Int
+    var resumed = false
 
     /// Detach the selected window from ScreenCaptureKit's short-lived buffer
     /// pool. A retained observation must not stall or alias a later frame.
-    static func snapshot(_ buffer: CVPixelBuffer, number: Int) -> Frame? {
+    static func snapshot(_ buffer: CVPixelBuffer, number: Int, resumed: Bool = false) -> Frame? {
         guard CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
             CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess
         else { return nil }
@@ -43,12 +44,15 @@ struct Frame: @unchecked Sendable {
         hash.combine(width)
         hash.combine(height)
         hash.combine(space.name as String?)
+        // A new complete frame after a pause cannot validate a past approval,
+        // even when its pixels happen to be identical.
+        hash.combine(resumed)
         for y in 0..<height {
             hash.combine(bytes: UnsafeRawBufferPointer(start: pixels.advanced(by: y * row), count: width * 4))
         }
         return Frame(
             image: image, number: number, stamp: DispatchTime.now().uptimeNanoseconds,
-            digest: hash.finalize())
+            digest: hash.finalize(), resumed: resumed)
     }
 
     func jpeg() -> Data? {
