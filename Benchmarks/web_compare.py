@@ -148,18 +148,30 @@ def episode(task):
                     proc.kill()
 
 
-def own(page, live):
+def own(page, live, *, binary=None):
     # Enforce the same upstream provider, request budget and image allowlist
     # as the other clients, even for verification calls and retries.
     with R["service"](live) as (config, frames, stats, port):
         page.allowed = frames
         frames.update(page.admissible)
-        raw = P["transact"](page, True, "web-pair", paired=(config,port))
+        raw = P["transact"](page, True, "web-pair", binary=binary, paired=(config,port))
         result = raw["result"]
         if result:
             check(result.get("model")==R["MODEL"],"Unexpected model switch")
+        # Retain numeric milestones and a coarse reason only. No raw
+        # transcriptions, free-form output, questions or credentials.
+        details = {}
+        if result:
+            status = result.get("status","")
+            labels = (("已核对","verified"), ("无法比较","order"), ("核对未通过","read"),
+                      ("表格证据不足","insufficient"), ("表格单元格","disagreement"),
+                      ("两次理解","disagreement"), ("复核没有覆盖","incomplete"),
+                      ("尚不能确定最后一步","destination"), ("无法核实","verification"))
+            details = dict(elapsed=result["elapsed"], replans=result["replans"],
+                           approvals=result["approvals"], verified=result["verified"],
+                           category=next((label for text,label in labels if status.startswith(text)),"other"))
         return dict(reason=raw["issue"] or ("verified" if result.get("verified") else "unverified"),
-                    missed=0, **stats)
+                    missed=0, details=details, **stats)
 
 
 def run(task, agent, index):

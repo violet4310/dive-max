@@ -93,8 +93,8 @@ final class Voice: ObservableObject {
         audio = engine
         node.installTap(
             onBus: 0, bufferSize: duplex == nil ? 1536 : AVAudioFrameCount(format.sampleRate / 50), format: format
-        ) { [weak self] buffer, _ in
-            stream.feed(buffer)
+        ) { [weak self] buffer, when in
+            stream.feed(buffer, at: when)
             guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
             var peak: Float = 0
             for i in stride(from: 0, to: Int(buffer.frameLength), by: 12) { peak = max(peak, abs(channel[i])) }

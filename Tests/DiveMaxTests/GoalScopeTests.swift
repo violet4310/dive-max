@@ -78,6 +78,9 @@ import Testing
 @Test func imperativeWithDataAndRelativeClausesRetainsItsScope() {
     for command in [
         "Please move what I selected to the right pane.",
+        "Leave what we wrote intact, then fill in the next field.",
+        "Keep what I already picked and add two other entries.",
+        "Please preserve what they chose. Now select another date.",
         "Change of plan. Replace what you chose with a different color.",
         "Use the latest records to fill all missing fields. What is the tax? Enter it in USD. Do not edit existing notes.",
         "Update the event dates. Which training starts on Friday? Set its time to 8 am. Preserve everything else.",
@@ -86,6 +89,13 @@ import Testing
     }
     for question in [
         "Please tell me what I selected.",
+        "Keep what you just edited.",
+        "Keep what I selected and tell me which items still need review.",
+        "Preserve what you chose, and describe how to select the rest.",
+        "Tell me what you just changed and what to select next.",
+        "Keep what I entered and select a date if it is free.",
+        "Keep what I chose and write the note?",
+        "Keep what I chose. The sign says ‘then select all’.",
         "Replace what I selected with what?",
         "If I move what I chose will it be saved?",
         "Explain how to set what I entered.",

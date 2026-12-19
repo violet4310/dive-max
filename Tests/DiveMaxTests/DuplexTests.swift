@@ -1,4 +1,5 @@
 import AVFoundation
+import os
 import Foundation
 import Testing
 @testable import DiveMax
@@ -537,4 +538,91 @@ private func microphoneBuffer(milliseconds: Int, voiced: Bool = true) throws -> 
     #expect(outbox.pop(videoAllowed: false) == .audio(audioPacket))
     #expect(outbox.audioBytes == 0)
     #expect(outbox.pop(videoAllowed: true) == .image(Data([8])))
+}
+
+@Test func realMicDecisionUsesCaptureTimeInsteadOfArrival() {
+    let now = ContinuousClock.now
+    let start = AVAudioTime.hostTime(forSeconds: 0.1), host = AVAudioTime.hostTime(forSeconds: 0.2)
+    let end = DuplexInput.capturedThrough(start: start, duration: 0.02, host: host, now: now)
+    #expect(end.duration(to: now) > .milliseconds(79))
+    #expect(end.duration(to: now) < .milliseconds(81))
+    #expect(DuplexInput.capturedThrough(start: host, duration: 0.2, host: host, now: now) == now)
+}
+
+@MainActor @Test func realMicDecisionRejectsStaleQuietAndEmptyBuffers() async throws {
+    let mic = MicrophoneCapture()
+    mic.startTap()
+    let decision = ContinuousClock.now
+    _ = mic.receive(Data(count: 640))
+    mic.finishBuffer(through: decision.advanced(by: .milliseconds(-8)))
+    // A callback with no converted frames cannot refresh the evidence.
+    mic.finishBuffer(through: .now)
+    await MicrophoneCapture.$current.withValue(mic.turn) {
+        await #expect(throws: MicrophoneCapture.Interrupted.self) {
+            try await MicrophoneCapture.waitForOnset(since: decision)
+        }
+    }
+}
+
+@MainActor @Test func realMicDecisionWaitsForSpeechCapturedAfterAcceptance() async throws {
+    let desk = Workbench(), window = FakeWindow()
+    desk.mode = .cloud
+    desk.cloud.token = "fixture"
+    desk.cloud.shareAudio = true
+    let session = try desk.makeDuplex()
+    defer { desk.stop() }
+    let input = DuplexInput(session: session) { Issue.record("unexpected overflow") }
+    desk.voice.attachTestStream(input)
+    let quiet = try microphoneBuffer(milliseconds: 80, voiced: false)
+    let newInstruction = try microphoneBuffer(milliseconds: 125)
+    desk.pilot.submit("点击发布", to: window, options: .init(pace: .fast))
+    try await waitUntil { desk.pilot.approval != nil }
+    input.feed(quiet)
+    desk.pilot.accept(try #require(desk.pilot.approval?.id))
+    // Let the main actor dispatch if it erroneously accepts the old PCM.
+    try await Task.sleep(for: .milliseconds(25))
+    #expect(desk.pilot.active && window.actions.isEmpty)
+    input.feed(newInstruction)
+    try await waitUntil { !desk.pilot.active }
+    #expect(window.actions.isEmpty)
+}
+
+@MainActor @Test func realMicDecisionAdvancesWithQuietAndStopsOnAnUnconfirmedBurst() async throws {
+    let mic = MicrophoneCapture()
+    mic.startTap()
+    let decision = ContinuousClock.now
+    let feed = Task { @MainActor in
+        _ = mic.receive(Data(count: 640))
+        mic.finishBuffer(through: .now)
+    }
+    try await MicrophoneCapture.$current.withValue(mic.turn) {
+        try await MicrophoneCapture.waitForOnset(since: decision)
+        try MicrophoneCapture.checkInput()
+        _ = mic.receive(audioPacket)
+        #expect(throws: MicrophoneCapture.Interrupted.self) { try MicrophoneCapture.checkInput() }
+    }
+    await feed.value
+}
+
+@Test func delayedDeviceBatchPreservesCaptureOrderAcrossMultiplePackets() throws {
+    let stamps = OSAllocatedUnfairLock(initialState: [(Int, ContinuousClock.Instant)]())
+    let converter = LivePCM(rate: 16_000) { packet, stamp in stamps.withLock { $0.append((packet.count, stamp)) } }
+    let end = ContinuousClock.now.advanced(by: .milliseconds(-150))
+    let buffer = try microphoneBuffer(milliseconds: 120)
+    converter.feed(buffer, through: end)
+    let firstEnd = try #require(converter.emittedThrough)
+    let received = stamps.withLock { $0 }
+    #expect((5...7).contains(received.count))
+    let first = try #require(received.first).1
+    #expect(abs(120 - Int(first.duration(to: end).components.attoseconds / 1_000_000_000_000_000)) <= 1)
+    let span = Duration.seconds(Double(received.reduce(0) { $0 + $1.0 }) / 32000)
+    let tolerance = Duration.microseconds(-1)...Duration.microseconds(1)
+    #expect(tolerance.contains(first.duration(to: firstEnd) - span))
+    for (a, b) in zip(received, received.dropFirst()) {
+        #expect(a.1.duration(to: b.1) >= .milliseconds(19) && a.1.duration(to: b.1) <= .milliseconds(21))
+    }
+    #expect(firstEnd <= end)
+    converter.feed(buffer, through: end.advanced(by: .milliseconds(120)))
+    let secondStart = try #require(stamps.withLock { $0.dropFirst(received.count).first }).1
+    #expect(tolerance.contains(firstEnd.duration(to: secondStart)))
 }

@@ -42,6 +42,19 @@ enum GoalScope {
         let action =
             #"(?:move|replace|update|edit|insert|fill|write|enter|type|set|select|choose|copy|add|enable|disable|restore|uncheck|mark)"#
         if !text.contains("?") && !text.contains("？") && !ModelIntent.negative(text) {
+            // Preserving a previous result grants no authority by itself.
+            // Require an independent imperative immediately after the
+            // completed relative clause. Never search quoted prose for it.
+            let preserve = #"(?:keep|preserve|leave)\s+(?:what|whichever)\s+(?:I|we|you|they)\s+"#
+            let past =
+                #"(?:(?:just|already|previously|last)\s+)?(?:[\p{L}]{1,24}ed|chose|wrote|set|did|made|put|took|drew)\b"#
+            let boundary =
+                #"(?:\s+(?:unchanged|intact|alone|as\s+is))?(?:\s*[,;.]\s*|\s+(?=and\b|then\b))(?:(?:and|then|now|please|next)\s+)*"#
+            if text.range(of: prefix + preserve + past + boundary + action + #"\s+\S"#, options: .regularExpression)
+                != nil
+            {
+                return true
+            }
             return text.range(
                 of: prefix + action + #"\s+(?:what|whichever)\s+(?:I|we|you|they)\s+\w+"#, options: .regularExpression)
                 != nil

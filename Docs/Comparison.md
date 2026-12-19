@@ -177,6 +177,34 @@ AU 用了宽表候选集最后六张表。Dive Max 有五次未操作，Opensky 
 
 [AU 开发回放](../Research/measurements/agent-012/study-au.json)对已知六项重新运行。新增带统一单位的数值比较和失败类别反馈后，六项网页结果和点击序列都达标。但第 5 项的复核有问题。原条件选出多个不同结果。模型重试时改为只查其中一条，碰巧得到参考值。这种改写不能证明整条条件成立。原始试验依然只计 1/6。这组开发数据不能用于估计新题成绩。随后禁止在结果不唯一时重写查询。单独复测第 5 项，客户端发出两个并行请求，未执行点击，提示澄清范围。
 
+## 版本与开源循环的新表对照
+
+新增两批试验，保留原有严格标准、计时方式、模型和执行限制。原版 Skydive 未参加。[版本对照程序](../Benchmarks/revisions.py)按来源路径的 SHA-256 顺序处理公开测试集。跳过前 240 张表，在后 80 张中筛选尺寸适合、表头唯一、答案能从原始列中找到且有足够候选的表。新[候选清单](../Benchmarks/revision-pool.json)有 22 张表、1126 道题对。外部题目由人编写，清单操作和可见范围由实验程序设计。无法排除模型曾在训练中见过公开数据。
+
+[BA 回执](../Research/measurements/agent-012/revisions-ba.json)固定构建 18、19 和两套开源循环。按四题一组平衡顺序，保证每方轮流先跑，也平衡谁跟在谁之后。八张表中，第 2 题的清单名称含撇号，后面紧跟十六进制字符。固定的 TodoMVC 页面在转义时缺少终止符，网页初始标签与请求不符。启动失败发生在第一位参测者收到输入之前。保留原题、顺序与启动凭据，整组 4 个位置记缺测，未补抽。其余七题共 28 次运行，顺序不再完全平衡。
+
+| BA | 构建 18 | 构建 19 | Freefall | Opensky |
+| --- | ---: | ---: | ---: | ---: |
+| 严格通过 | 5/7 | 4/7 | 4/7 | 2/7 |
+| 最终正确 | 5/7 | 4/7 | 4/7 | 3/7 |
+| 请求数 | 20 | 22 | 93 | 21 |
+| 上游失败 / 本地拒绝 | 1 / 0 | 1 / 0 | 3 / 4 | 1 / 0 |
+| 排除任一方请求异常的整题后，严格通过 | 2/3 | 1/3 | 2/3 | 1/3 |
+| 四方共同严格通过的第 6 题，末次输入用时 | 3.148 秒 | 2.862 秒 | 4.445 秒 | 2.925 秒 |
+
+构建 19 的三道失败题另作开发回放。引入按原表相邻行读取的规则后，构建 20 通过其中两题。剩余一题中两道查询指向同一项，程序暂停。这里不能用后续结果改写 BA。
+
+[BB 回执](../Research/measurements/agent-012/revisions-bb.json)排除 BA 全部八张表后，另抽八张。构建 18 与 20 两两对照，每两题换一次先后。开测前以离屏窗口核对全部初始标签。每题每版只试一次，五题双方都通过，三题双方都未派发点击。
+
+| BB | 构建 18 | 构建 20 |
+| --- | ---: | ---: |
+| 严格通过 / 最终正确 | 5/8 · 5/8 | 5/8 · 5/8 |
+| 请求数，其中上游失败 | 24，2 次失败 | 20，1 次失败 |
+| 排除第 2 题双方的请求异常后 | 5/7 | 5/7 |
+| 共同通过的 5 题，末次输入中位数 | 3.839 秒 | 4.055 秒 |
+
+新版少发四个请求。五道共同通过的题里，它有两道更早派发完最后一次点击。样本很小，客户端对任务的核对时长另计，不能宣称整体加速或理解能力提升。两批均已按相同原始表格、可见控件和页面状态回放。离线报告第八节可切换完整标准、最终状态与排除请求异常的统计。
+
 ## 对照范围
 
 AA、AB 用同一台 Mac、同一版 SwiftUI 窗口渲染器、同样的用户指令、同一个胜算云模型和独立裁判对照。测试单位是规划、执行反馈和复核组成的循环。每个程序都从空会话开始。桌面、声音和账户均未接入。不能从这组结果推断原版 Skydive 的表现，也不能给三款完整产品排名。
@@ -250,6 +278,16 @@ python3 -IB Benchmarks/checklists.py Research/measurements/agent-012/checklist-a
 python3 -IB Benchmarks/checklists.py Research/measurements/agent-012/checklist-at.json --replay
 python3 -IB Benchmarks/checklists.py Research/measurements/agent-012/checklist-au.json --replay
 ```
+
+复核 BA 和 BB 时先完成上方源码与网页准备。新表集合另由 `revisions.py` 加载。下面的重放不发出模型请求，BA 还有一项需要重现网页初始化失败。
+
+```sh
+python3.12 -IB Benchmarks/revisions.py local --prepare
+CU_EVAL_TASK=paired-replay python3.12 -IB Benchmarks/revisions.py Research/measurements/agent-012/revisions-ba.json --replay
+CU_EVAL_TASK=paired-replay python3.12 -IB Benchmarks/revisions.py Research/measurements/agent-012/revisions-bb.json --replay
+```
+
+另做版本对照时，先将旧版的调试可执行文件留在 `.build/baseline/DiveMax`，当前版本放在 `.build/debug/DiveMax`。从各自的源码编译，不能用相同二进制文件代替。准备上游客户端和模型后，`python3.12 -IB Benchmarks/revisions.py sample --freeze` 冻结四方对照。只比较本地两版时追加 `--pair`。可用 `--exclude` 指定先前同类试验结果以剔除原表。开测前会核对初始标签。保留失败题与原顺序。`--next` 调用付费服务，每次跑一方。完成后用 `--report` 汇总。BA、BB 使用过的表均属开发资料。
 
 准备好上游客户端和胜算云凭据后，下方示例排除 AS 和 AT，使用 AU 的六张表重抽题对和初始状态。宽表候选集已用完。复用表格只适合开发回归，不计入首次接触的任务。`--freeze` 只抽样和记录版本。下方 `--next` 每次启动一名参与者，会产生费用，检查一次再执行下一次。收齐 18 份才能使用 `--report`。已开始而中断的记录不可原地重跑。
 

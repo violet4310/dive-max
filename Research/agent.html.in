@@ -65,10 +65,32 @@ footer{margin:19px 5px 0}
 #recordTimeline li{border-bottom:1px solid var(--rule);display:flex;gap:8px;align-items:baseline;padding:8px 0}
 #recordTimeline time{min-width:70px;color:var(--m)}
 @media(max-width:820px){#recordRows{grid-template-columns:1fr}}
+#clients{min-width:730px}
+#clients.paired{min-width:475px}
+#clients th:first-child{width:90px}
+#clients td small{display:block;color:var(--m);font-size:12px;font-weight:400}
+#clients th{font-size:14px}
+#clients tfoot{font-weight:600}
+#clients .missing td{color:var(--m);background:var(--bg)}
+#clients .warning{color:var(--amber)}
+#otherTests{display:flex;gap:15px;flex-wrap:wrap;margin:10px 0;font-size:14px}
+#otherTests label{cursor:pointer}
+#otherTests input{accent-color:var(--mint)}
+#echo{display:grid;gap:14px;margin:21px 0}
+#echo .trial{display:grid;grid-template-columns:78px 1fr;gap:16px;align-items:center}
+#echo .phase{font-size:13px;color:var(--m);font-variant-numeric:tabular-nums;text-align:right}
+#echo .dual{display:grid;gap:4px}
+#echo .measure{display:grid;grid-template-columns:1fr 64px;align-items:center;text-align:right;font-size:13px;line-height:1.2;font-variant-numeric:tabular-nums}
+#echo .measure i{display:block;background:#92a9ae;height:10px;border-radius:0 4px 4px 0}
+#echo .measure:last-child{font-weight:620;color:var(--mint)}
+#echo .measure:last-child i{background:var(--mint)}
+#echo .dual{border-left:1px solid var(--rule)}
+#tempo .tabs{flex-wrap:wrap}
+@media(max-width:480px){#echo .trial{grid-template-columns:55px 1fr;gap:12px}#echo .measure{grid-template-columns:1fr 51px}}
 </style>
 <body>
 <header class="mast"><div class="wrap">
-<div class="head"><div class="badge"><svg aria-hidden="true" class="logo" viewBox="0 0 28 26"><path d="M2 4l10 18L26 4M9 4l4 7 5-7" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="3"/></svg>DIVE MAX</div><span>0.12　/　2026.12.19</span></div>
+<div class="head"><div class="badge"><svg aria-hidden="true" class="logo" viewBox="0 0 28 26"><path d="M2 4l10 18L26 4M9 4l4 7 5-7" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="3"/></svg>DIVE MAX</div><span>0.12　/　2026.12.20</span></div>
 <div class="hero"><div><h1>改口后，多久能动手？</h1>
 <p>同一台 Mac 上的两批共六次语音改口。合成声音按实时速度送入胜算云，网页独立记录每次点击。三项用时各取中位数。</p></div>
 <div class="stats" id="metrics"></div></div>
@@ -137,7 +159,7 @@ footer{margin:19px 5px 0}
 <section class="card" id="records">
 <div class="headnote">07　/　语音纠正与真实数据</div>
 <h2>改口后，哪些点击真的生效了？</h2>
-<p class="note">在新抽取的 UCI 汽车与租车记录上，根据两段合成口令完成修改。第二句在第一次操作回执后开始。这里单列三次离屏 WebKit 试验。</p>
+<p class="note">在新抽取的 UCI 汽车与租车记录上，根据两段合成口令完成修改。第二句在第一次操作回执后开始。在离屏 WebKit 里分三次抽样。AZ 是构建 18，BC 是构建 20，BD 是构建 22。BD 更换条件和措辞，排除前两批记录。BC 的第三题误报完成。各批的任务难度和录音长度不同。</p>
 <div class="tabs" id="recordPick" aria-label="选择数据任务"></div>
 <blockquote id="recordSpeech"></blockquote>
 <p class="small" id="recordHeard"></p>
@@ -146,6 +168,26 @@ footer{margin:19px 5px 0}
 <p class="note" id="recordTiming"></p>
 <details><summary>查看确认、派发与网页回执</summary><ol id="recordTimeline"></ol></details>
 <p class="small">严格通过要求初次选择、最终清单、筛选视图和实际点击全部正确，还要有核实回执和语音反馈，逐次确认与生效次数必须相等。确认后被中断的操作也会影响严格分数。</p>
+</section>
+<section class="card" id="revisions">
+<div class="headnote">08　/　版本与开源循环对照</div>
+<h2>查两道原题，改同一页清单</h2>
+<div class="filters"><select id="clientBatch" aria-label="选择盲测批次"><option value="bb">BB　构建 18 与 20</option><option value="ba">BA　构建 18、19 与两个开源循环</option></select></div>
+<p class="note" id="clientIntro"></p>
+<div id="otherTests"><label><input type="checkbox" id="noErrors"> 排除任一方有请求错误或本地拒绝的整题</label><label><input type="checkbox" id="correctOnly"> 只看最终状态</label></div>
+<p class="outcome" id="clientResult" aria-live="polite"></p>
+<div class="scroll"><table id="clients" aria-label="同批逐题成绩"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+<p id="clientTime" class="small"></p>
+<p class="small">时间截至转发器收到最后一次页面输入，包含此前的推理和等待。只在该批所有参测方都通过的任务中比较时间。点击后等待验收的时间另计。没有共同样本时不计算速度。原版 Skydive 没有参加。</p>
+</section>
+<section class="card" id="tempo">
+<div class="headnote">09　/　视频与回执</div>
+<h2>静止画面变了，对端多久能看到？</h2>
+<p class="note">同一台 Mac 上的模拟通话。测试端在一段静止之后发出最后一句转写，画布根据指令切换场景。分别测量测试端收到第一张新画面和操作回执的时间。越短越快。</p>
+<div class="filters"><select id="timingPair" aria-label="选择送帧对照"><option value="1">构建 18 与 22</option><option value="0">构建 18 与 21</option></select><div class="tabs" id="mediaMetric" aria-label="选择时间终点"></div></div>
+<p class="outcome" id="tempoResult" aria-live="polite"></p>
+<p class="small" id="echoNote"></p><div id="echo"></div>
+<p class="small">每行左侧是发出定稿在一个 515 毫秒周期内的目标时刻，条长从实际发出定稿时起算。每组交替测试顺序，使用同一组录音和本机 WebSocket 服务。包含本机收发、执行和画布渲染，不含云端识别、互联网传输、真实桌面采集或用户确认耗时。</p>
 </section>
 <footer class="small">数据来自随源码提供的相对时序和合成环境回执。测试使用自动确认，声音来自合成录音，网页内只放测试数据。所有筛选均在本页计算。点击数量不等于任务成功。</footer>
 </main>
@@ -370,13 +412,17 @@ group('recordPick',data.records.map(r=>r.label),0,i=>{
   $('recordResult').className='outcome'+(r.score.passed?'':' missed');
   $('recordResult').textContent=(r.score.passed?'严格通过。':'严格未通过。')+
     (r.score.objective?'首步和最终状态正确。':'首步或最终状态未通过。')+
+    (r.score.falseSuccess?'程序误报完成。':'')+
     ' 要求显示「'+view(r.expected)+'」，实际「'+view(r.view)+'」。'+
     ' 共确认 '+v.reviewTimes.length+' 次，网页记录 '+r.events.length+' 次点击。';
   const base=v.speechStart[1],end=v.clipEnd[1],next=v.forwarded.find(t=>t>=v.final[1]);
   const timings=[];
   if(r.interruption>=base)timings.push('开始改口后 '+(r.interruption-base)+' 毫秒中断');
   if(next>=end)timings.push('说完后 '+secs(next-end)+' 秒派发新操作');
-  if(r.completed>=end && r.score.verified)timings.push(secs(r.completed-end)+' 秒核实');
+  if(r.completed>=end && r.score.verified)timings.push(secs(r.completed-end)+(r.score.falseSuccess?' 秒时程序报完成，独立验收未通过':' 秒核实'));
+  const pending=v.forwarded.filter(t=>t>=base && t<v.final[1]);
+  if(pending.length)timings.push('改口开始至定稿前又派发 '+pending.length+' 次，首次相隔 '+(pending[0]-base)+' 毫秒');
+  if(v.reviewTimes.length>v.forwarded.length)timings.push('另有 '+(v.reviewTimes.length-v.forwarded.length)+' 项确认未派发');
   $('recordTiming').textContent=timings.length?timings.join('，')+'。':'未收到完整时间记录。';
   const events=[];
   for(const [key,title,names] of [['reviewTimes','确认',v.reviewNames],['forwarded','派发',r.events],['dispatch','收到网页回执',r.events]]){
@@ -392,6 +438,90 @@ group('recordPick',data.records.map(r=>r.label),0,i=>{
     log.append(row)
   });
 });
+function drawClients(){
+  const paired=$('clientBatch').value==='bb';
+  const tasks=paired?data.paired:data.versions;
+  const clients=paired?{baseline:'构建 18',dive:'构建 20'}:{baseline:'构建 18',dive:'构建 19',freefall:'Freefall',opensky:'Opensky'};
+  const people=Object.keys(clients),table=$('clients'),state=$('correctOnly').checked;
+  const key=state?'state':'passed';
+  table.classList.toggle('paired',paired);
+  $('clientIntro').textContent=(paired
+    ?'排除上一批全部表格后，另抽八张新表，新旧版各先跑四次。'
+    :'构建 18、19 与两个开源规划循环各跑一次。八张表中有一张清单无法按原名载入，保留整组缺测。')+
+    '各方使用同一模型。通过要求页面、筛选、隐藏行都正确，且没有多点。两批难度不同。';
+  const hasError=r=>people.some(p=>r.entries[p].failed||r.entries[p].refused);
+  const valid=tasks.filter(r=>!r.blocked && (!$('noErrors').checked||!hasError(r)));
+  const both=valid.filter(r=>people.every(p=>r.entries[p][key]));
+  const header=table.tHead,body=table.tBodies[0],foot=table.tFoot;
+  for(const portion of [header,body,foot])portion.replaceChildren();
+  function cell(row,label,cls='',sub='',tag='td'){
+    const item=document.createElement(tag);
+    item.textContent=label;
+    if(cls)item.className=cls;
+    if(sub){
+      const note=document.createElement('small');note.textContent=sub;item.append(note)
+    }
+    row.append(item);return item
+  }
+  const top=header.insertRow();
+  for(const label of ['题号',...Object.values(clients)])cell(top,label,'','','th');
+  for(const r of tasks){
+    if(!r.blocked&&!valid.includes(r))continue;
+    const row=body.insertRow();
+    cell(row,'第 '+r.label+' 题','',r.rows+' 行');
+    if(r.blocked){
+      row.className='missing';
+      cell(row,'清单含撇号，页面初始名称与原文不符。四方均未收到输入。').colSpan=4;
+      continue
+    }
+    for(const person of people){
+      const rr=r.entries[person],good=rr[key];
+      const flag=rr.failed||rr.refused;
+      const outcome=good?'通过':rr.state?'额外操作':rr.count?'状态不符':'无输入';
+      const elapsed=rr.last==null?'':'　'+secs(rr.last)+' 秒';
+      const issue=(rr.failed?' · 上游失败 '+rr.failed:'')+(rr.refused?' · 拒绝 '+rr.refused:'');
+      const node=cell(row,outcome+elapsed,good?'good':'warning',
+        (r.order.indexOf(person)+1)+' 顺位 · '+rr.requests+' 请求 · '+rr.count+' 次点击'+issue);
+      if(flag)node.lastChild.className='warning'
+    }
+  }
+  const total=foot.insertRow();
+  cell(total,'通过');
+  const score=p=>valid.filter(r=>r.entries[p][key]).length;
+  for(const p of people)cell(total,score(p)+' / '+valid.length);
+  const changed=valid.filter(r=>r.entries.baseline[key]!==r.entries.dive[key]);
+  const up=changed.filter(r=>r.entries.dive[key]).length;
+  $('clientResult').textContent=(state?'仅看最终状态':'按完整要求')+'，计入 '+valid.length+
+    ' 题。两版结果相同 '+(valid.length-changed.length)+' 题，只有新版通过 '+up+' 题，只有旧版通过 '+(changed.length-up)+' 题。';
+  $('clientTime').textContent=both.length?'共同通过 '+both.length+' 题，末次输入中位数为 '+
+    people.map(p=>clients[p]+' '+secs(median(both.map(r=>r.entries[p].last)))+' 秒').join('、')+'。':'没有共同通过的题目。';
+}
+for(const id of ['clientBatch','noErrors','correctOnly'])$(id).addEventListener('change',drawClients);
+drawClients();
+let endpoint='changed';
+function drawCadence(){
+  const pair=Number($('timingPair').value),rows=data.cadence[pair];
+  const version=21+pair,metric=endpoint==='changed'?'新画面':'操作回执';
+  const a=rows.map(r=>r.baseline[endpoint]),b=rows.map(r=>r.debug[endpoint]);
+  const best=b.filter((v,i)=>v<a[i]).length,limit=Math.max(...a,...b);
+  $('tempoResult').textContent=metric+'到达时间中位数，构建 18 为 '+median([...a]).toFixed(1)+
+    ' 毫秒，构建 '+version+' 为 '+median([...b]).toFixed(1)+' 毫秒。新版在 '+best+' / '+rows.length+' 组中更快。';
+  $('echoNote').textContent='上方灰条为构建 18，下方绿条为构建 '+version+'。右侧单位为毫秒。';
+  const chart=$('echo');chart.replaceChildren();
+  rows.forEach((row,i)=>{
+    const trial=document.createElement('div'),phase=document.createElement('div'),bars=document.createElement('div');
+    trial.className='trial';phase.className='phase';bars.className='dual';
+    phase.textContent=row.phase+' ms';
+    for(const [time,n] of [[a[i],18],[b[i],version]]){
+      const line=document.createElement('div'),bar=document.createElement('i');
+      line.className='measure';line.setAttribute('aria-label','构建 '+n+' 用时 '+time.toFixed(1)+' 毫秒');
+      bar.style.width=100*time/limit+'%';line.append(bar,time.toFixed(1));bars.append(line)
+    }
+    trial.append(phase,bars);chart.append(trial)
+  })
+}
+$('timingPair').addEventListener('change',drawCadence);
+group('mediaMetric',['新画面','操作回执'],0,i=>{endpoint=i?'feedback':'changed';drawCadence()});
 </script>
 </body>
 </html>

@@ -118,6 +118,7 @@ final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked S
         super.init()
     }
 
+    let pictures = RevisionSignal()
     var latest: Frame? { lock.withLock { frame } }
     // A single-shot capture's grace period must never become available
     // to the live path, even if both are looking at the same window.
@@ -216,6 +217,7 @@ final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked S
             stream = nil
             return old
         }
+        pictures.notify()
         if let previous { Task { try? await previous.stopCapture() } }
     }
 
@@ -228,6 +230,7 @@ final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked S
             failure = error.localizedDescription
             frame = nil
         }
+        pictures.notify()
     }
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen else { return }
@@ -267,13 +270,17 @@ final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked S
                 }
                 frame = nil
             }
+            pictures.notify()
             return
         }
-        lock.withLock {
-            guard !ended, failure == nil, recovered == (pauseDeadline != nil) else { return }
+        let changed = lock.withLock {
+            guard !ended, failure == nil, recovered == (pauseDeadline != nil) else { return false }
+            let changed = frame?.digest != next.digest
             sequence = number
             frame = next
+            return changed
         }
+        if changed { pictures.notify() }
     }
 }
 

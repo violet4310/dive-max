@@ -111,10 +111,30 @@ def speech(batch):
     return data
 
 
-def record_trials():
-    bundle=read("run-web-records-az")
-    AUDIT["regrade"]("web-records-az",bundle)
-    titles={"weight-cut":"车重与马力","daily-groups":"按日期分组","rental-mix":"两类租车量"}
+def versions(batch):
+    h=runpy.run_path(str(ROOT/"Benchmarks/revisions.py"))
+    series=read("revisions-"+batch)
+    h["verify"](series)
+    data=[]
+    for i,task in enumerate(series["tasks"]):
+        slots={}
+        for entry in (r for r in series["records"] if r["index"]==i):
+            events=entry["inputMS"]
+            slots[entry["agent"]]=dict(passed=entry["grade"]["passed"],state=entry["grade"]["objective"],
+                requests=entry["requests"],count=len(events),last=events[-1] if events else None,
+                failed=entry["failed"],refused=entry["refused"],missed=entry["missed"],
+                details=entry.get("details",{}))
+        blocked=i==series.get("blocked",{}).get("index")
+        assert set(slots)==(set() if blocked else set(h["roster"](series["lock"])))
+        data.append(dict(rows=h["tables"][task["table"]]["rows"],order=task["order"],
+                         label=str(i+1),blocked=blocked,entries=slots))
+    return data
+
+
+def record_trials(batch):
+    bundle=read("run-web-records-"+batch)
+    AUDIT["regrade"]("web-records-"+batch,bundle)
+    titles={"carry":"保留后换列","strata":"重新分组","aggregate":"相加后排序","weight-cut":"车重与马力","daily-groups":"按日期分组","rental-mix":"两类租车量"}
     data=[]
     for task,(_,receipt) in zip(bundle["packet"]["tasks"],bundle["receipts"]):
         trial=task["trial"]
@@ -130,7 +150,7 @@ def record_trials():
         # Do not infer an earlier click from a granted confirmation.
         # Only the independent page log can establish which inputs landed.
         chosen=[rows.index(name) for name,checked in state.get("rows",[]) if checked]
-        data.append(dict(label=titles[task["id"]],goal=trial["goal"],change=trial["correction"],
+        data.append(dict(label=batch.upper()+" · "+titles[task["id"]],goal=trial["goal"],change=trial["correction"],
             initial=trial["initial"]["completed"],wanted=[rows.index(x) for x in task["oracle"]["final"]],
             rows=rows,chosen=chosen,view=state.get("filter"),expected=task["oracle"]["view"],
             score=receipt["score"],issue=receipt["issue"],events=events,
@@ -177,7 +197,8 @@ def main():
             for t in read("timed-pictures")["attempts"]]
     pairs=AUDIT["frame_pairs"]()
     marks=AUDIT["bookmark_comparisons"]()
-    data=dict(waves=waves,turns=series,frames=stamps,desk=desk_trials(),records=record_trials(),pairs=pairs,marks=marks,
+    data=dict(waves=waves,turns=series,frames=stamps,desk=desk_trials(),records=record_trials("az")+record_trials("bc")+record_trials("bd"),
+              versions=versions("ba"),paired=versions("bb"),cadence=AUDIT["cadence"](),pairs=pairs,marks=marks,
               metrics={k:median(v[k] for v in series) for k in ("cancel","asr","action","done")})
     packed=json.dumps(data,ensure_ascii=False,separators=(",",":")).replace("<",r"\u003c")
     doc=(ROOT/"Research"/"agent.html.in").read_text(encoding="utf-8")
@@ -186,7 +207,7 @@ def main():
     output.parent.mkdir(exist_ok=True)
     output.write_text(doc.replace("__RESULTS__",packed),encoding="utf-8")
     print(f"PASS · {sum(len(cases)*len(AGENTS) for cases in waves)} comparison records, "
-          f"{len(series)} spoken corrections, 3 unseen record sets, {len(stamps)} timeline replays, {len(data['desk'])} page traces")
+          f"{len(series)} spoken corrections, 9 record trials, 44 client runs, 24 loopback timing runs, {len(stamps)} timeline replays, {len(data['desk'])} page traces")
 
 
 if __name__=="__main__":

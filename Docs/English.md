@@ -38,6 +38,10 @@ The optional **自动 · 分歧时深入复核** setting requests a limited reas
 
 [A separate speech experiment](Validation.md#在真实数据上改口重新筛选) drew car and bike records after the build was frozen. Two of three tasks reached the right page state. One met every requirement. Another had an extra confirmation that was cancelled before dispatch. A third stopped when the independent checks disagreed. These tests used synthesized speech, the capture queue, live cloud connections and an isolated offscreen WebKit page. They did not use a physical microphone or the macOS desktop input path.
 
+[Two further batches](Validation.md#换数据和改口方式后再测) exposed an incorrect success report in build 20 and a premature stop in build 22. On the last three tasks, with 18 new records, build 22 passed two. Median cancellation took 87 ms. On the two successes, the first new action was dispatched a median 4.169 seconds after the correction ended. In two development replays of the failed task, build 23 reached the correct page with the minimum number of clicks. The final reviewer still disagreed. Both remain strict failures.
+
+In a [separate timing experiment](Validation.md#画面更新与动作回执的分开计时) on a local WebSocket server, the median time from a simulated final transcript to the first changed picture fell from 398.2 ms to 47.3 ms across six pairs. Control feedback rose from 18.5 to 24.3 ms. These measurements compare builds 18 and 22 on a synthetic canvas. Real microphone, desktop and network latency remain unmeasured in this experiment.
+
 **Use selected text from another app.** In Cloud API mode, stop the voice session, choose the destination, then select 引用文字. Pick a different source and review its static text or switch labels locally. Choose up to 32 lines or 2,400 characters, enter the request in the same sheet and submit. The selected lines and optional calculations are sent for this task only. The source is a snapshot and receives no actions. Preview and execution are separate requests. Execution requires confirmation at each step. The task does not share memory with other turns.
 
 [Matched planner comparison](Comparison.md) runs the upstream Freefall and Opensky loops on the same question, rendered screen and cloud model as Dive Max. These are small, adapter-based experiments with no voice input or live Skydive run.
@@ -51,7 +55,7 @@ python3 -IB Benchmarks/audit-workflows.py
 python3 -IB Scripts/agent-report.py
 ```
 
-Open `dist/实时智能体验证.html` locally to explore twelve matched batches (216 attempts), filter by joint success, and inspect the timing of each spoken correction. The report is in Chinese and makes no network requests.
+Open `dist/实时智能体验证.html` locally to explore twelve matched three-way batches (216 attempts), two [version comparisons](Comparison.md#版本与开源循环的新表对照) with 44 scored attempts, nine spoken correction tasks on public records and twelve local timing pairs. You can filter by joint success, and inspect the timing of each spoken correction. The report is in Chinese and makes no network requests.
 
 The [two additional web batches](Comparison.md#表单与模拟收件箱) exposed a hit-testing issue with nested controls and a missing slider input. After fixing the test interface and drawing fresh instances, Dive Max and Opensky scored 6/6 each, Freefall 4/6. One Freefall request was rejected by the local broker. The four shared successes were all single-step tasks. Median completion time was 3.01 seconds for Dive Max, 2.66 for Opensky and 4.55 for Freefall.
 

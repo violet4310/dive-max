@@ -40,6 +40,8 @@ final class Desktop: Surface {
     private var feed: WindowFeed?
     private let shared: WindowCaptureLease?
 
+    var pictureSignal: RevisionSignal? { feed?.pictures }
+
     var liveProducer: WindowCaptureLease? {
         guard shared == nil, let page, let feed else { return nil }
         return WindowCaptureLease(feed, for: page)
@@ -128,7 +130,7 @@ final class Desktop: Surface {
     func activate(_ target: NSRunningApplication) async throws {
         guard Self.allowed(target) else { throw DiveError("目标应用受到保护") }
         if !target.isActive {
-            try MicrophoneCapture.check()
+            try MicrophoneCapture.checkInput()
             _ = target.activate(options: [])
             let timer = Stopwatch()
             var requestedOpen = false
@@ -140,7 +142,7 @@ final class Desktop: Surface {
                     let config = NSWorkspace.OpenConfiguration()
                     config.activates = true
                     config.createsNewApplicationInstance = false
-                    try MicrophoneCapture.check()
+                    try MicrophoneCapture.checkInput()
                     let broughtForward = try await NSWorkspace.shared.openApplication(
                         at: bundleURL, configuration: config)
                     guard broughtForward.processIdentifier == target.processIdentifier else {
@@ -449,7 +451,7 @@ final class Desktop: Surface {
         resetObservation()
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
-        try MicrophoneCapture.check()
+        try MicrophoneCapture.checkInput()
         let target = try await NSWorkspace.shared.openApplication(at: url, configuration: config)
         try Task.checkCancellation()
         guard target.bundleIdentifier?.lowercased() == bundle.lowercased() else { throw DiveError("应用标识不匹配") }
@@ -498,7 +500,7 @@ final class Desktop: Surface {
         // Slider increments may be non-unit ticks or percentages. Send
         // one absolute value, never repeated gestures or a corrective write.
         guard target.sliderRange == nil, relative, AXReader.useUnitSteps(from: start, to: amount) else {
-            try MicrophoneCapture.check()
+            try MicrophoneCapture.checkInput()
             guard
                 AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, NSNumber(value: amount))
                     == .success
@@ -519,7 +521,7 @@ final class Desktop: Surface {
             guard !AXReader.secure(element), AXReader.number(element) == value else {
                 throw DiveError("当前控件无法继续调整，请核对数值")
             }
-            try MicrophoneCapture.check()
+            try MicrophoneCapture.checkInput()
             guard AXUIElementPerformAction(element, action as CFString) == .success
             else { throw DiveError("当前控件无法继续调整，请核对数值") }
             let wait = Stopwatch()
@@ -579,7 +581,7 @@ final class Desktop: Surface {
             }
         }
         try ready(app)
-        try MicrophoneCapture.check()
+        try MicrophoneCapture.checkInput()
         switch step.op {
         case .adjust:
             guard let element, let target, target.kind == .number, let amount = step.amount else {
@@ -669,7 +671,7 @@ final class Desktop: Surface {
                         with: step.value) == expectedValue
                 else { throw DiveError("选区或目标已变化，未执行") }
             }
-            try MicrophoneCapture.check()
+            try MicrophoneCapture.checkInput()
             let attribute = whole ? kAXValueAttribute : kAXSelectedTextAttribute
             guard AXUIElementSetAttributeValue(element, attribute as CFString, step.value as CFString) == .success
             else {

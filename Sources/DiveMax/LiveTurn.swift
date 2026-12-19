@@ -34,6 +34,13 @@ final class LivePicture {
         desktop = Desktop(target: application, marks: Marks(), preview: true, reviewing: { false }, onStop: {})
     }
 
+    var signal: RevisionSignal? {
+        #if DEBUG
+        if let panel { return panel.pictures }
+        #endif
+        return studio?.pictures ?? desktop?.pictureSignal
+    }
+
     func changed() async throws -> Data? {
         let image: Data
         if let studio {

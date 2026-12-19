@@ -288,15 +288,74 @@ def switch_reviews():
     return rows
 
 
+def cadence():
+    # One timestamp source per run. Do not mix clocks from different
+    # processes or count audio time before the final was released.
+    result = []
+    baseline, previous, audio = None, None, None
+    for filename in ("duplex-cadence.json","duplex-cadence-22.json"):
+        detail = json.loads((DATA/filename).read_bytes())
+        check(detail["test"] == sha256((ROOT/"Scripts/check-live.py").read_bytes()).hexdigest(), "Changed timing fixture")
+        check(audio in (None,detail["audio"]),"Changed source clips")
+        audio = detail["audio"]
+        table = []
+        records = detail["records"]
+        check(len(records) == 12 and len(set(detail["audio"])) == 2,"Missing audio or timing data")
+        for i,phase in enumerate([43,129,215,300,386,472]):
+            runs = records[2*i:2*i+2]
+            clients = ["baseline","debug"]
+            if (i+len(result))%2: clients.reverse()
+            check([r["client"] for r in runs] == clients, "Unbalanced timing order")
+            row = dict(phase=phase)
+            for r in runs:
+                t = r["offsetUS"]
+                check(r["phaseMS"] == phase and t["initial"]==0 and
+                      0<t["final"]<min(t["changed"],t["feedback"]) and
+                      abs(t["final"]%515000 - phase*1000)<30000, "Wrong interval")
+                row[r["client"]] = {k:(t[k]-t["final"])/1000 for k in ["feedback","changed"]}
+            table.append(row)
+        result.append(table)
+        check(len({r["binary"] for r in records}) == 2, "Identical binaries")
+        for name in ("baseline","debug"):
+            binaries = {r["binary"] for r in records if r["client"]==name}
+            check(len(binaries)==1 and len(next(iter(binaries)))==64, "Build changed during timing")
+            if name == "baseline":
+                check(baseline in (None,binaries), "Baseline mismatch")
+                baseline = binaries
+            else:
+                check(previous != binaries, "Repeated candidate")
+                previous = binaries
+        print(filename,[(k, [statistics.median(d[n][k] for d in table) for n in ("baseline","debug")])
+                        for k in ("feedback","changed")])
+    return result
+
+
 if __name__ == "__main__":
+    cadence()
     timed_pictures()
     frame_pairs()
     bookmark_comparisons()
     switch_reviews()
+    versions = runpy.run_path(str(ROOT/"Benchmarks/revisions.py"))
+    trial = json.loads((DATA/"revisions-ba.json").read_bytes())
+    versions["verify"](trial)
+    versions["C"]["report"](trial["records"],versions["agents"])
+    paired = json.loads((DATA/"revisions-bb.json").read_bytes())
+    versions["verify"](paired)
+    check(paired["lock"]["pair"] and paired["lock"]["exclude"] == sorted(t["table"] for t in trial["tasks"]),
+          "Do not reuse development tables in the later comparison")
+    pins, new = (b["lock"]["candidate"] for b in (trial,paired))
+    check(pins["baseline"] == new["baseline"] and pins["binary"] != new["binary"],
+          "Different baseline or unchanged candidate")
+    versions["C"]["report"](paired["records"],versions["roster"](paired["lock"]))
     files = sorted(DATA.glob("run-*.json"))
     check(len(files) >= 2, "missing campaigns")
     for file in files:
         regrade(file.stem, json.loads(file.read_text(encoding="utf-8")))
+    development = suite["review_development"](DATA/"study-voice.json")
+    check([item[0] for item in development] == ["rank", "repair", "repair", "agreement", "proof-keys"],
+          "Incomplete speech development log")
+    print("Speech development only", development)
     panels = runpy.run_path(str(ROOT/"Benchmarks/panels.py"))
     for file in sorted(DATA.glob("panels-*.json")):
         bundle = json.loads(file.read_text(encoding="utf-8"))

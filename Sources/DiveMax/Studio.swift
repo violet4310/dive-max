@@ -28,7 +28,15 @@ final class Studio: ObservableObject, Surface {
     ]
     let sandbox: Bool
     init(sandbox: Bool = true) { self.sandbox = sandbox }
-    @Published var poster = Poster() { didSet { if poster != oldValue { spot = nil } } }
+    let pictures = RevisionSignal()
+    @Published var poster = Poster() {
+        didSet {
+            if poster != oldValue {
+                spot = nil
+                pictures.notify()
+            }
+        }
+    }
     @Published private(set) var spot: Spot?
     @Published private(set) var caption = ""
     @Published private(set) var draftCaption = false

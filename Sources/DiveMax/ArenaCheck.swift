@@ -232,14 +232,39 @@ import AVFoundation
                     turn.click();
                     if(!$('words').textContent || !$('end').textContent || $('track').children.length!==4)return false
                   }
-                  if ($('recordPick').children.length!==3) return false;
+                  if ($('recordPick').children.length!==9) return false;
                   for(const b of $('recordPick').children) {
                     b.click();
                     if(!$('recordSpeech').textContent || !$('recordResult').textContent
                        || $('recordRows').children.length!==6 || !$('recordTimeline').children.length
                        || /NaN|undefined/.test($('records').textContent)) return false;
                   }
+                  $('recordPick').children[5].click();
+                  if(!$('recordResult').textContent.includes('误报完成') ||
+                     !$('recordTiming').textContent.includes('独立验收未通过'))return false;
                   $('recordPick').children[0].click();
+                  for (const [value,n,missing] of [['bb',3,0],['ba',5,1],['bb',3,0]]){
+                    $('clientBatch').value=value;
+                    $('clientBatch').dispatchEvent(new Event('change'));
+                    for(const id of ['correctOnly','noErrors','correctOnly','noErrors']){
+                      $(id).click();
+                      if($('clients').tBodies[0].rows.length<2 ||
+                          $('clients').tFoot.rows[0].cells.length!==n || !$('clientTime').textContent ||
+                          /undefined|NaN/.test($('revisions').textContent))return false;
+                    }
+                    if($('clients').tBodies[0].rows.length!==8 ||
+                        $('clients').querySelectorAll('.missing').length!==missing)return false;
+                  }
+                  for(const pair of ['0','1']){
+                    $('timingPair').value=pair;$('timingPair').dispatchEvent(new Event('change'));
+                    for(const metric of $('mediaMetric').children){
+                      metric.click();
+                      if($('echo').children.length!==6 || $('echo').querySelectorAll('.measure').length!==12
+                        || !$('tempoResult').textContent.includes('中位数') || /undefined|NaN/.test($('tempo').textContent))
+                        return false;
+                    }
+                  }
+                  $('mediaMetric').children[0].click();
                   const deskCounts=[];
                   for (const task of $('deskPick').children){
                     task.click();deskCounts.push($('deskSteps').children.length);

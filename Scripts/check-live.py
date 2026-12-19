@@ -13,6 +13,16 @@ from pathlib import Path
 
 passed = set()
 follow_tickets = []
+# The optional timing mode moves the same final transcript through one
+# polling period. Measure from its release, never include the test delay.
+phase = None
+measure = {}
+if sys.argv[1:2] == ["--duplex-timing"]:
+    if len(sys.argv) != 4 or sys.argv[2] not in ("debug","baseline"):
+        raise SystemExit("Usage: --duplex-timing debug|baseline 0..514")
+    phase = int(sys.argv[3])
+    if not 0 <= phase < 515:
+        raise SystemExit("Use a phase within the 515 ms sampling period")
 
 
 class Live(BaseHTTPRequestHandler):
@@ -94,8 +104,12 @@ class Live(BaseHTTPRequestHandler):
             if kind == "input_image_buffer.append":
                 frame = base64.b64decode(item["image"])
                 assert len(frame) < 100000 and frame.startswith(bytes([255,216]))
+                if phase is not None:
+                    measure["changed" if frames else "initial"] = time.monotonic_ns()
                 frames.append(sha256(frame).hexdigest())
             if kind == "conversation.item.create":
+                if phase is not None:
+                    measure["feedback"] = time.monotonic_ns()
                 feedback += 1
                 assert item["items"][0]["call_id"] == "feedback"
                 assert "沙丘" in json.loads(item["items"][0]["content"][0]["text"])["播报文本"]
@@ -160,6 +174,12 @@ class Live(BaseHTTPRequestHandler):
                     call = {"type":"response.function_call_arguments.done",
                             "items":[{"call_id":"feedback","name":"task_status","arguments":"{}"}]}
                     self.send(call)
+                    if phase is not None:
+                        # Only the mock recognizer knows the phase. Neither
+                        # encoder nor player receives the baseline timestamp.
+                        delta = time.monotonic_ns() - measure["initial"]
+                        time.sleep(((phase*1_000_000-delta) % 515_000_000) / 1_000_000_000)
+                        measure["final"] = time.monotonic_ns()
                     self.send({"type":asr+"completed","item_id":"2","transcript":"点击沙丘"})
                     self.send(call)
                     self.send({"type":asr+"completed","item_id":"2","transcript":"点击还原"})
@@ -443,7 +463,18 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Live) as server:
     worker.start()
     try:
         exe = Path(__file__).resolve().parents[1] / ".build/debug/DiveMax"
+        if phase is not None:
+            exe = exe.parents[1]/sys.argv[2]/"DiveMax"
+            before = sha256(exe.read_bytes()).hexdigest()
         subprocess.run([exe, "--duplex-check", str(server.server_port)], check=True, timeout=40)
+        if phase is not None:
+            assert before == sha256(exe.read_bytes()).hexdigest() and passed == {"duplex"}
+            assert set(measure) == {"initial","final","feedback","changed"}
+            origin = measure["initial"]
+            offsets = {k:(t-origin)//1000 for k,t in measure.items()}
+            assert 0 < offsets["final"] < min(offsets["feedback"],offsets["changed"])
+            print("TIMING",json.dumps(dict(client=sys.argv[2],binary=before,phaseMS=phase,offsetUS=offsets)))
+            raise SystemExit(0)
         if sys.argv[1:] == ["--duplex-only"]:
             assert passed == {"duplex"}, passed
             raise SystemExit(0)

@@ -31,7 +31,10 @@ import SwiftUI
         let revision: Int
     }
 
-    private(set) var view = Scene(scope: "isolated-panel", nodes: [])
+    let pictures = RevisionSignal()
+    private(set) var view = Scene(scope: "isolated-panel", nodes: []) {
+        didSet { if view.revision != oldValue.revision { pictures.notify() } }
+    }
     private var instruction: String?
     private var reference: ReferenceText?
     private var pixels = false
@@ -162,7 +165,7 @@ import SwiftUI
             "revision": revision,
         ]
         let encoded = try HTTPPlanner.json(request)
-        try MicrophoneCapture.check()
+        try MicrophoneCapture.checkInput()
         if spoken { didDispatch?() }
         print("INPUT", encoded)
         fflush(stdout)

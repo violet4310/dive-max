@@ -779,3 +779,75 @@ private final class RecoverTableRead: AgentModel, @unchecked Sendable {
     // No retry can choose a convenient member of the unresolved set.
     #expect(!model.purposes.contains("reconcile"))
 }
+
+@Test func rankingHintsUseExactlyTheRecomputedMeasurements() throws {
+    let grid = try #require(
+        ReferenceGrid([
+            "Lab|Volume|Share|Note", "East|0.9 mL|N/A|Phase 2012", "West|.3 mL|28%|Phase 2010",
+            "South|.30 mL|—|Phase 2012", "Other|N/A|7%|Phase 2011",
+        ]))
+    let columns = try #require(grid.index()?["columns"] as? [[String: Any]])
+    let reader = try #require(TableRead(grid))
+    #expect(columns[1]["ascendingNumbers"] as? [[Int]] == [[3, 4], [2]])
+    #expect(columns[1]["unit"] as? String == "mL")
+    #expect(columns[1]["lowerHigher"] == nil)
+    #expect(columns[2]["ascendingNumbers"] as? [[Int]] == [[5], [3]])
+    #expect(columns[2]["lowerHigher"] == nil)
+    #expect(columns[3]["ascendingYears"] as? [[Int]] == [[3], [5], [2, 4]])
+    #expect(try reader.evaluate(["read": "Lab", "minimum": "Share"]) == "Other")
+    #expect(try reader.evaluate(["read": "Lab", "maximum": "Volume"]) == "East")
+    #expect(throws: DiveError.self) { try reader.evaluate(["read": "Lab", "minimum": "Volume"]) }
+    #expect(throws: DiveError.self) { try reader.evaluate(["read": "Lab", "maximum": "Note"]) }
+}
+
+@Test func missingFieldsCannotCountAsASharedValue() throws {
+    let grid = try #require(ReferenceGrid(["ID|Before|After", "1|N/A|N/A", "2|—|—", "3|A|A"]))
+    let columns = try #require(grid.index()?["columns"] as? [[String: Any]])
+    #expect(columns[1]["same"] == nil)
+    #expect(grid.counts["D2"] == nil && grid.counts["D2&3"] == nil)
+    let reader = try #require(TableRead(grid))
+    #expect(throws: DiveError.self) { try reader.evaluate(["read": "*", "same": ["Before", "After"]]) }
+    #expect(try reader.evaluate(["read": "*", "distinct": "Before"]) == "1")
+}
+
+@Test func adjacentReadUsesTheUnfilteredSourceAndOneUniqueAnchor() throws {
+    let table = try checkedRead([
+        "Site|Region|Load", "Alpha|East|92", "Bravo|West|51", "Charlie|East|80",
+        "Delta|West|96", "Echo|East|92", "Foxtrot|South|32",
+    ])
+    func read(_ anchor: [String: Any], _ n: Int) throws -> String {
+        try table.evaluate(["read": "Site", "relativeTo": anchor, "offset": n])
+    }
+    #expect(try read(["where": ["Region": "West"], "minimum": "Load"], 1) == "Charlie")
+    #expect(try read(["where": ["Region": "West"], "maximum": "Load"], -2) == "Bravo")
+    #expect(try read(["where": ["Site": "Delta"]], 1) == "Echo")
+    #expect(try read(["where": ["Region": "East"], "position": "last"], -1) == "Delta")
+    var failure: TableRead.Issue?
+    #expect(throws: DiveError.self) {
+        try table.evaluate([
+            "read": "Region", "relativeTo": ["where": ["Region": "East"], "maximum": "Load"], "offset": 1,
+        ]) { failure = $0 }
+    }
+    #expect(failure == .multiple)
+    #expect(throws: DiveError.self) {
+        try table.evaluate(["read": "Region", "relativeTo": ["minimum": "Load"], "offset": 1]) { failure = $0 }
+    }
+    #expect(failure == .outside)
+}
+
+@Test func relativeScopeNeverSilentlyAbsorbsAnExtraOperation() throws {
+    let table = try checkedRead(["Site|Load", "A|10", "B|20", "C|30"])
+    let anchor = ["minimum": "Load"]
+    let requests: [[String: Any]] = [
+        ["read": "Site", "relativeTo": anchor, "offset": 0],
+        ["read": "Site", "relativeTo": anchor, "offset": true],
+        ["read": "Site", "relativeTo": anchor, "offset": 1.5],
+        ["read": "Site", "relativeTo": anchor, "offset": 1, "where": ["Site": "B"]],
+        ["read": "Site", "relativeTo": ["offset": 1, "relativeTo": anchor], "offset": 1],
+        ["read": "Site", "relativeTo": ["read": "Load", "minimum": "Load"], "offset": 1],
+        ["read": "Site", "relativeTo": ["minimum": "Load", "position": "last"], "offset": 1],
+        ["read": "Site", "relativeTo": ["query": "load"], "offset": 1],
+        ["read": "*", "relativeTo": anchor, "offset": 1],
+    ]
+    for request in requests { #expect(throws: DiveError.self) { try table.evaluate(request) } }
+}

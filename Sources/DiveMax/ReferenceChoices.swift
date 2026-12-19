@@ -185,13 +185,13 @@ struct ReferenceChoices {
         }
         // The binding and final-view contracts are the same as for any
         // switch set. A factual extraction never supplies submit consent.
-        guard var result = try StateGoals(HTTPPlanner.json(key), scene: scene) else { throw AgentRecord.invalid }
         if let view = values["shown"] {
             guard query != nil, let state = view as? String, ["", "on", "off"].contains(state),
-                state.isEmpty || result.destination != nil
+                state.isEmpty || key["after"] != nil
             else { throw AgentRecord.invalid }
-            if !state.isEmpty { result.shown = state }
+            key["shown"] = state
         }
+        guard let result = try StateGoals(HTTPPlanner.json(key), scene: scene) else { throw AgentRecord.invalid }
         return result
     }
 }

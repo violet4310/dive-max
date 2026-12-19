@@ -341,3 +341,58 @@ private func draw(_ image: CGImage, on surface: CVPixelBuffer) throws {
     #expect(history.departures(in: scene).isEmpty)
     #expect(history.departures(in: Scene(scope: "other", nodes: [], image: image)).isEmpty)
 }
+
+@Test func idleStreamOnlyWakesForDifferentPixelsOrLossOfCapture() async throws {
+    let surface = try buffer()
+    try paint(surface)
+    let feed = WindowFeed()
+    feed.receive(.complete, buffer: surface)
+    let before = feed.pictures.revision
+    feed.receive(.idle, buffer: nil)
+    feed.receive(.complete, buffer: surface)
+    #expect(feed.pictures.revision == before)
+    try paint(surface, change: true)
+    feed.receive(.complete, buffer: surface)
+    #expect(feed.pictures.revision != before)
+    // Changes during encoding must be seen even before wait is registered.
+    try await feed.pictures.wait(after: before, until: .now.advanced(by: .seconds(1)))
+    let stamp = feed.pictures.revision
+    feed.receive(.suspended, buffer: nil)
+    #expect(feed.pictures.revision != stamp && feed.latest == nil)
+}
+
+@Test func cancelledAndTimedOutWatchesDoNotConsumeTheNextWake() async throws {
+    let signal = RevisionSignal()
+    let deadline = ContinuousClock.now.advanced(by: .milliseconds(12))
+    try await signal.wait(after: signal.revision, until: deadline)
+    #expect(ContinuousClock.now >= deadline)
+    let stamp = signal.revision
+    let first = Task { try await signal.wait(after: stamp, until: .now.advanced(by: .seconds(2))) }
+    let second = Task { try await signal.wait(after: stamp, until: .now.advanced(by: .seconds(2))) }
+    try await Task.sleep(for: .milliseconds(8))
+    first.cancel()
+    await #expect(throws: CancellationError.self) { try await first.value }
+    signal.notify()
+    try await second.value
+    #expect(signal.revision == stamp + 1)
+}
+
+@MainActor @Test func waitingForPictureRefreshReadsTheLatestSceneOnly() async throws {
+    let studio = Studio()
+    let picture = LivePicture(studio: studio)
+    let signal = try #require(picture.signal)
+    let original = try #require(try await picture.changed())
+    let stamp = signal.revision
+    #expect(try await picture.changed() == nil)
+    let change = Task { @MainActor in
+        studio.poster.place = .dune
+        studio.poster.place = .sea
+    }
+    try await signal.wait(after: stamp, until: .now.advanced(by: .seconds(1)))
+    await change.value
+    #expect(signal.revision == stamp + 2)
+    let latest = try #require(try await picture.changed())
+    #expect(original != latest)
+    #expect(try await picture.changed() == nil)
+    #expect(picture.selectedNames.contains(Poster.Place.sea.rawValue))
+}

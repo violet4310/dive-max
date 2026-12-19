@@ -114,7 +114,7 @@ final class Pilot: ObservableObject {
         let start: ContinuousClock.Instant
         let deadline: ContinuousClock.Instant
         let timer: Task<Void, Never>
-        let reply: CheckedContinuation<Bool, Never>
+        let reply: CheckedContinuation<ContinuousClock.Instant?, Never>
     }
     private var pendingReview: PendingReview?
     #if DEBUG
@@ -200,7 +200,7 @@ final class Pilot: ObservableObject {
         review.timer.cancel()
         reviewMS += Int(duration.seconds * 1_000 + duration.attoseconds / 1_000_000_000_000_000)
         approval = nil
-        review.reply.resume(returning: approved && now < review.deadline)
+        review.reply.resume(returning: approved && now < review.deadline ? now : nil)
     }
 
     func submit(_ text: String, to world: Surface, options: RunOptions) {
@@ -334,6 +334,7 @@ final class Pilot: ObservableObject {
     }
 
     private func confirm(_ step: Intent, _ target: Node?, reason: String, group: ControlPlan.Group? = nil) async throws
+        -> ContinuousClock.Instant
     {
         let prompt: Approval
         if let group {
@@ -348,7 +349,7 @@ final class Pilot: ObservableObject {
         }
         status = "等待确认"
         try Task.checkCancellation()
-        let accepted = await withCheckedContinuation { reply in
+        let accepted: ContinuousClock.Instant? = await withCheckedContinuation { reply in
             let start = ContinuousClock.now
             var limit = Duration.seconds(45)
             #if DEBUG
@@ -363,7 +364,10 @@ final class Pilot: ObservableObject {
             approval = prompt
         }
         try Task.checkCancellation()
-        guard accepted else { throw DiveError("确认已超时，未执行该步骤") }
+        guard let accepted else { throw DiveError("确认已超时，未执行该步骤") }
+        // Capture can progress while the actor is busy. Preserve the actual
+        // time of consent instead of starting a new wait on resumption.
+        return accepted
     }
 
     private func execute(
@@ -679,6 +683,7 @@ final class Pilot: ObservableObject {
                     throw DiveError("图形操作需要智能任务与本次窗口画面，请手动核对")
                 }
             }
+            var decision = ContinuousClock.now
             var review = Policy.review(step, target: node, viaModel: viaModel, sandbox: world.sandbox)
             if oneChoice, node?.kind != .button && node?.kind != .toggle {
                 throw DiveError("本次选择只接受按钮或开关")
@@ -723,15 +728,15 @@ final class Pilot: ObservableObject {
                     let group = agent?.group, group.contains(node)
                 {
                     if approvedGroup != group.id {
-                        try await confirm(step, node, reason: reason, group: group)
+                        decision = try await confirm(step, node, reason: reason, group: group)
                         approvedGroup = group.id
                     }
                 } else {
-                    try await confirm(step, node, reason: evidenceReason ?? reason)
+                    decision = try await confirm(step, node, reason: evidenceReason ?? reason)
                 }
             }
             if options.pace.delay > 0 { try await sleepMS(options.pace.delay) }
-            try await MicrophoneCapture.waitForOnset()
+            try await MicrophoneCapture.waitForOnset(since: decision)
             if oneChoice {
                 let fresh = try await world.observe(vision: scan, image: scene.image != nil)
                 try Task.checkCancellation()
@@ -759,7 +764,7 @@ final class Pilot: ObservableObject {
                 scene = fresh
                 try agent.checkTimeBeforeDispatch()
             }
-            try MicrophoneCapture.check()
+            try MicrophoneCapture.checkInput()
             agent?.willApply(in: scene)
             let dispatch = stopwatch.ms
             dispatchedWithoutReceipt = true

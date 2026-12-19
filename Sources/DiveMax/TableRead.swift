@@ -7,7 +7,11 @@ import Foundation
 struct TableRead {
     private let table: ReferenceGrid
     private let ranks: [String: [Decimal?]]
-    private let days: Set<String>
+    private enum Kind: String {
+        case number = "ascendingNumbers", date = "ascendingDates", period = "ascendingPeriods"
+        case monthDay = "ascendingMonthDays", embeddedYear = "ascendingYears"
+    }
+    private let kinds: [String: Kind]
     private let units: [String: String]
     let fields: [String: String]
 
@@ -43,10 +47,6 @@ struct TableRead {
         return (value, suffix)
     }
 
-    private static func missing(_ value: String) -> Bool {
-        value.isEmpty || value == "—" || value == "–" || value == "N/A"
-    }
-
     // Expose a year as a sortable projection only when the whole column
     // consists of prose with exactly one free-standing calendar year per
     // recorded entry. Do not salvage broken dates, ranges or identifiers.
@@ -67,24 +67,26 @@ struct TableRead {
 
     init?(_ table: ReferenceGrid) {
         guard !table.names.contains("*") else { return nil }
-        var ranks = [String: [Decimal?]](), days = Set<String>(), fields = [String: String]()
+        var ranks = [String: [Decimal?]](), kinds = [String: Kind](), fields = [String: String]()
         var units = [String: String]()
         for (i, name) in table.names.enumerated() {
             let column = table.rows.map { $0[i] }
-            let recorded = column.filter { !Self.missing($0) }
+            let recorded = column.filter { !ReferenceGrid.missing($0) }
             let ordered: [Decimal]
             guard !recorded.isEmpty else {
                 fields[name] = "empty"
                 continue
             }
             if let dates = ReferenceGrid.dates(recorded) {
-                days.insert(name)
+                kinds[name] = .date
                 ordered = dates.map { Decimal($0) }
                 fields[name] = "calendar date"
             } else if let ordinals = ReferenceGrid.monthDays(recorded) {
+                kinds[name] = .monthDay
                 ordered = ordinals.map { Decimal($0) }
                 fields[name] = "ordered month/day, no year, use exact displayed dates as bounds"
             } else if let years = ReferenceGrid.annualStarts(recorded) {
+                kinds[name] = .period
                 ordered = years.map { Decimal($0) }
                 fields[name] = "annual period by starting year"
             } else if recorded.allSatisfy({ Self.number($0) != nil }) {
@@ -97,6 +99,7 @@ struct TableRead {
                 units[name] = unit
                 fields[name] = "measurement (include suffix \(unit) in bounds)"
             } else if recorded.allSatisfy({ Self.measurement($0) == nil && Self.year($0) != nil }) {
+                kinds[name] = .embeddedYear
                 ordered = recorded.compactMap(Self.year)
                 fields[name] = "text ordered by its single year"
             } else {
@@ -105,14 +108,15 @@ struct TableRead {
             }
             // Keep the original row alignment. A blank must never
             // satisfy a numeric predicate or win an extremum as a zero.
+            if kinds[name] == nil { kinds[name] = .number }
             var values = ordered.makeIterator()
-            ranks[name] = column.map { Self.missing($0) ? nil : values.next() }
+            ranks[name] = column.map { ReferenceGrid.missing($0) ? nil : values.next() }
             if recorded.count != column.count { fields[name, default: ""] += " with blanks" }
         }
         guard !ranks.isEmpty else { return nil }
         self.ranks = ranks
         self.fields = fields
-        self.days = days
+        self.kinds = kinds
         self.units = units
         self.table = table
     }
@@ -126,7 +130,7 @@ struct TableRead {
         var complete = [String](), incomplete = [String]()
         for column in table.names.indices {
             guard let sum = Self.number(last[column]), sum != 0 else { continue }
-            let cells = table.rows.dropLast().map { $0[column] }.filter { !Self.missing($0) }
+            let cells = table.rows.dropLast().map { $0[column] }.filter { !ReferenceGrid.missing($0) }
             let entries = cells.compactMap(Self.number)
             guard entries.count >= 2, entries.count == cells.count, entries.reduce(0, +) == sum else { continue }
             if cells.count + 1 == table.rows.count {
@@ -141,12 +145,33 @@ struct TableRead {
                 incomplete.append(table.names[column])
             }
         }
-        guard (!complete.isEmpty && last.contains(where: Self.missing)) || complete.count + incomplete.count >= 2
+        guard
+            (!complete.isEmpty && last.contains(where: ReferenceGrid.missing)) || complete.count + incomplete.count >= 2
         else { return nil }
         return ["lastRow": last, "matchesSumOfAllPrecedingRows": complete, "matchesSumOfKnownValuesOnly": incomplete]
     }
 
-    var hasCalendar: Bool { !days.isEmpty || fields.values.contains { $0.hasPrefix("annual period") } }
+    var hasCalendar: Bool { kinds.values.contains { $0 == .date || $0 == .period } }
+
+    // The planner and the expression evaluator share the same parsed
+    // values. Keep original source line numbers even for a sparse column.
+    func describeOrder(_ name: String, in column: inout [String: Any]) {
+        guard let data = ranks[name], let kind = kinds[name] else { return }
+        var groups = [Decimal: [Int]]()
+        for (line, value) in zip(table.lineIDs, data) {
+            if let value { groups[value, default: []].append(line) }
+        }
+        column[kind.rawValue] = groups.keys.sorted().compactMap { groups[$0] }
+        column["unit"] = units[name]
+        // Only a complete column supports per-row counts. Missing values
+        // have no order and cannot serve as a lower or upper bound.
+        let values = data.compactMap { $0 }
+        if values.count == data.count {
+            column["lowerHigher"] = values.map { key in
+                [values.filter { $0 < key }.count, values.filter { $0 > key }.count]
+            }
+        }
+    }
 
     // For a year boundary "before" excludes all days of that year, and
     // "after" starts in the following year. A literal date from a column
@@ -158,8 +183,8 @@ struct TableRead {
             guard let (n, unit) = Self.measurement(raw), unit == suffix else { return nil }
             return n
         }
-        if fields[name]?.hasPrefix("ordered month/day") == true { return nil }
-        if days.contains(name) {
+        if kinds[name] == .monthDay { return nil }
+        if kinds[name] == .date {
             if raw.count == 4, raw.allSatisfy(\.isNumber), let year = Int(raw), year > 0 {
                 return Decimal(year * 10000 + (start ? 101 : 1231))
             }
@@ -200,6 +225,8 @@ struct TableRead {
     // or control value is copied to the next reader.
     enum Issue: String {
         case structure = "Use the required query schema and exact field names."
+        case anchor = "An offset needs a unique anchor. With extra conditions, nest them under relativeTo."
+        case outside = "The requested neighbour is outside the original table."
         case literal = "The literal does not exist in its column. Check exact spelling and JSON escaping."
         case order = "The ordered comparison or bound is invalid. Check units, missing values and date formats."
         case empty = "The filters returned no usable result. Check the requested scope and conditions."
@@ -211,6 +238,8 @@ struct TableRead {
         var help: String {
             switch self {
             case .structure: return "无法确定列名或查询条件。"
+            case .anchor: return "请指定用哪一行作为相邻位置的起点。"
+            case .outside: return "所需位置超出原表范围，请确认相邻记录。"
             case .literal: return "筛选文字与原表不一致。"
             case .order: return "无法比较数值或日期。请核对单位和格式。"
             case .empty: return "筛选后没有可用的记录。"
@@ -221,10 +250,31 @@ struct TableRead {
         }
     }
 
-    func evaluate(_ request: [String: Any], report: (Issue) -> Void = { _ in }) throws -> String {
+    func evaluate(_ source: [String: Any], report: (Issue) -> Void = { _ in }) throws -> String {
         func invalid(_ issue: Issue) -> DiveError {
             report(issue)
             return AgentRecord.invalid
+        }
+        // A relative read has two distinct operations. Resolve one row
+        // against the entire source, then move in the original order. A
+        // filter may remove the neighbour, so never move in a subset.
+        let request: [String: Any]
+        let move: Int?
+        if let raw = source["relativeTo"] {
+            guard Set(source.keys) == ["read", "relativeTo", "offset"], let read = source["read"] as? String,
+                read != "*",
+                table.names.contains(read), var anchor = raw as? [String: Any], !anchor.isEmpty,
+                Set(anchor.keys).isDisjoint(with: ["read", "offset", "relativeTo", "blockOffset", "distinct"]),
+                let offset = source["offset"], let amount = bound(offset, for: "offset"),
+                let delta = Int(amount), String(delta) == amount, delta != 0,
+                (-table.rows.count...table.rows.count).contains(delta)
+            else { throw invalid(.anchor) }
+            anchor["read"] = read
+            request = anchor
+            move = delta
+        } else {
+            request = source
+            move = nil
         }
         let allowed: Set<String> = [
             "starts", "contains", "position",
@@ -243,7 +293,8 @@ struct TableRead {
             // source. It is never an index in a filtered or sorted list.
             guard request["above"] == nil || request["below"] == nil,
                 let match = anchor as? [String: String], match.count == 1,
-                let (field, value) = match.first, !Self.missing(value), let col = table.names.firstIndex(of: field)
+                let (field, value) = match.first, !ReferenceGrid.missing(value),
+                let col = table.names.firstIndex(of: field)
             else { throw AgentRecord.invalid }
             let hits = rows.filter { table.rows[$0][col] == value }
             guard hits.count == 1, let base = hits.first else { throw AgentRecord.invalid }
@@ -284,17 +335,19 @@ struct TableRead {
             }
             for (name, raw) in terms {
                 guard let col = table.names.firstIndex(of: name), let value = bound(raw, for: op),
-                    !Self.missing(value)
+                    !ReferenceGrid.missing(value)
                 else { throw AgentRecord.invalid }
                 if op == "where" || op == "except" {
                     // Returning the answer supplied in the predicate would
                     // allow a self-fulfilling lookup without any evidence.
-                    guard op == "except" || name != read || offset != nil else { throw AgentRecord.invalid }
+                    guard op == "except" || name != read || offset != nil || move != nil else {
+                        throw AgentRecord.invalid
+                    }
                     guard table.rows.contains(where: { $0[col] == value }) else { throw invalid(.literal) }
                     // Absence is not evidence of a different value.
                     rows = rows.filter {
                         let field = table.rows[$0][col]
-                        return !Self.missing(field) && (field == value) == (op == "where")
+                        return !ReferenceGrid.missing(field) && (field == value) == (op == "where")
                     }
                 } else {
                     // A calendar year has two boundaries. "At least" includes
@@ -318,7 +371,7 @@ struct TableRead {
         if let pair = request["same"] {
             guard let names = pair as? [String], names.count == 2, names[0] != names[1],
                 let a = table.names.firstIndex(of: names[0]), let b = table.names.firstIndex(of: names[1]),
-                !table.rows.contains(where: { $0[a].isEmpty || $0[b].isEmpty })
+                !table.rows.contains(where: { ReferenceGrid.missing($0[a]) || ReferenceGrid.missing($0[b]) })
             else { throw AgentRecord.invalid }
             rows = rows.filter { table.rows[$0][a] == table.rows[$0][b] }
         }
@@ -329,16 +382,16 @@ struct TableRead {
                 let raw = bound(offset, for: "offset"), let distance = Int(raw), distance != 0,
                 (-table.rows.count...table.rows.count).contains(distance),
                 let first = rows.first, let last = rows.last
-            else { throw AgentRecord.invalid }
+            else { throw invalid(.anchor) }
             if block {
                 guard abs(distance) == 1, last - first + 1 == rows.count,
                     let term = request["where"] as? [String: String], term.count == 1, term[read] != nil
                 else { throw AgentRecord.invalid }
             } else if first != last {
-                throw AgentRecord.invalid
+                throw invalid(.multiple)
             }
             let next = (distance < 0 ? first : last) + distance
-            guard table.rows.indices.contains(next) else { throw AgentRecord.invalid }
+            guard table.rows.indices.contains(next) else { throw invalid(.outside) }
             rows = [next]
         }
         let orders = ["minimum", "maximum", "mostFrequent", "leastFrequent"].filter { request[$0] != nil }
@@ -359,7 +412,7 @@ struct TableRead {
             if order == "mostFrequent" || order == "leastFrequent" {
                 let occurrences = Dictionary(grouping: rows, by: { table.rows[$0][col] })
                 keys = table.rows.map { row in
-                    Self.missing(row[col]) ? nil : occurrences[row[col]].map { Decimal($0.count) }
+                    ReferenceGrid.missing(row[col]) ? nil : occurrences[row[col]].map { Decimal($0.count) }
                 }
             } else {
                 if let values = ranks[name] {
@@ -381,11 +434,19 @@ struct TableRead {
             guard let key = low ? values.min() : values.max() else { throw invalid(.empty) }
             rows = rows.filter { keys[$0] == key }
         }
+        if let move {
+            guard let anchor = rows.first else { throw invalid(.empty) }
+            // Identical projected names are still distinct locations.
+            guard rows.count == 1 else { throw invalid(.multiple) }
+            let next = anchor + move
+            guard table.rows.indices.contains(next) else { throw invalid(.outside) }
+            rows = [next]
+        }
         if let field = request["distinct"] {
             guard count, let name = field as? String, let col = table.names.firstIndex(of: name) else {
                 throw AgentRecord.invalid
             }
-            let values = rows.map { table.rows[$0][col] }.filter { !Self.missing($0) }
+            let values = rows.map { table.rows[$0][col] }.filter { !ReferenceGrid.missing($0) }
             return String(Set(values).count)
         }
         if count { return String(rows.count) }
@@ -394,7 +455,7 @@ struct TableRead {
         let result = table.rows[first][col]
         // No arbitrary tie breaking, even if only one tied value appears
         // among the available controls.
-        guard !Self.missing(result) else { throw invalid(.empty) }
+        guard !ReferenceGrid.missing(result) else { throw invalid(.empty) }
         guard rows.allSatisfy({ table.rows[$0][col] == result }) else { throw invalid(.multiple) }
         return result
     }

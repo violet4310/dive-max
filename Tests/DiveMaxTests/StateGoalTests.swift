@@ -778,8 +778,17 @@ private actor MovedFilter: AgentModel {
             reviewed: original, before: before, after: view, effects: actions, goal: "Keep the chosen colors")
     }
     #expect(read(target, filtered, prior, steps) == nil)
-    target.shown = "on"
+    target = try #require(
+        try StateGoals(
+            ##"{"scope":"group","states":{"#1":"on","#2":"on","#3":"off"},"after":"#5","shown":"on"}"##, scene: original
+        ))
     let result = try #require(read(target, filtered, prior, steps))
+    var altered = prior
+    altered[3] = Node(id: 4, label: "A different panel", kind: .button, state: "selected")
+    #expect(read(target, filtered, altered, steps) == nil)
+    var swapped = prior
+    swapped[3].state = ""
+    #expect(read(target, filtered, swapped, steps) == nil)
     #expect(result.status == .met && result.proof == ["V1-on", "V2-on", "H3-off", "R1", "R2", "V4-selected"])
     #expect(read(target, filtered, original.nodes, steps) == nil)
     #expect(read(target, filtered, prior, [steps[1]]) == nil)
@@ -842,4 +851,393 @@ private actor MovedFilter: AgentModel {
     #expect(!after.confirmsSlider(from: item, amount: -16))
     after.sliderRange = nil
     #expect(!after.confirmsSlider(from: item, amount: -16))
+}
+
+@Test func resolveLongNamesUsingOnlyLiveDisputedIDs() throws {
+    let desired = try #require(try StateGoals(targets, scene: filters))
+    let alternative = ["Circle": "off", "Triangle": "on", "Square": "on"]
+    let subjects = ["Circle", "Square"]
+    let raw = ##"{"byID":[["#12","on"],["#4","off"]]}"##
+    let resolved = try desired.resolving(subjects, against: alternative, reply: raw, in: filters)
+    #expect(resolved.desired == alternative)
+    for bad in [
+        ##"{"byID":[["#4","off"]]}"##,
+        ##"{"byID":[["#4","off"],["#4","off"]]}"##,
+        ##"{"byID":[["#12","off"],["#4","off"]]}"##,
+        ##"{"byID":[["#12","off"],["#5","on"]]}"##,
+        ##"{"byID":[["#8","on"],["#12","off"]]}"##,
+        ##"{"byID":[["#12","off"],["#4","on","off"]]}"##,
+        ##"{"byID":[["#12","off"],["#4","on"]],"required":{}}"##,
+        ##"{"byID":[["#12","off"],["#4","unclear"]]}"##,
+    ] {
+        #expect(throws: DiveError.self) {
+            try desired.resolving(subjects, against: alternative, reply: bad, in: filters)
+        }
+    }
+    #expect(throws: DiveError.self) { try desired.resolving(subjects, against: alternative, reply: raw) }
+}
+
+@Test func subjectIDsMustBeUniqueInThisObservation() throws {
+    let rows = [
+        Node(id: 9, label: "#12", kind: .toggle, state: "on"),
+        Node(id: 12, label: "#9", kind: .toggle, state: "off"),
+    ]
+    let names = rows.map(\.label)
+    let scene = Scene(scope: "files", nodes: rows)
+    #expect(try StateGoals.subjects(names, in: scene) == ["#9": "#12", "#12": "#9"])
+    let duplicate = Scene(scope: "files", nodes: rows + [Node(id: 9, label: "Apply", kind: .button)])
+    #expect(throws: DiveError.self) { try StateGoals.subjects(names, in: duplicate) }
+    #expect(throws: DiveError.self) { try StateGoals.subjects(["#9", "#9"], in: scene) }
+    #expect(throws: DiveError.self) { try StateGoals.subjects(["#9", "Apply"], in: scene) }
+}
+
+private func measurements(_ labels: [String]) -> [Node] {
+    labels.enumerated().map { Node(id: 7 + $0.offset * 2, label: $0.element, kind: .toggle, state: "off") }
+}
+
+@Test func namedReadingsKeepSignsUnitsAndTiesSeparate() throws {
+    let labels = [
+        "2026-01-02 | 产量 10.5kg | Delta: -8.2% | 备注 南",
+        "2026-01-03 | Delta: 2% | 产量 9kg | 备注 北",
+        "2026-01-04 | 产量 9.0kg | Delta: -1.3% | 备注 西",
+    ]
+    let fields = try #require(Comparison.orderedFields(measurements(labels)))
+    #expect(fields == ["产量 [kg]": [["#9", "#11"], ["#7"]], "Delta [%]": [["#7"], ["#11"], ["#9"]]])
+    let price = measurements(["Alpha; Unit Cost = $22.80", "Beta; Unit Cost = $6.97"])
+    #expect(Comparison.orderedFields(price) == ["Unit Cost [$]": [["#9"], ["#7"]]])
+}
+
+@Test func malformedOrIncomparableColumnsOfferNoOrdering() {
+    for values in [
+        ["Price $1", "Price ¥2"], ["Unit 3kg", "Unit 7g"], ["Index 02", "Index 11"],
+        ["Day 2020-02-21", "Day 2021-02-22"], ["Rate 2e8", "Rate 1e9"], ["Rate 1,200", "Rate 3,100"],
+        ["View 5-10", "View 2-9"], ["Cost 6 | Cost 8", "Cost 9"], ["Count 1", "Count 1.0"],
+        ["A · Cost 8", "B · Count 1"], ["Cost 17", "Cost 25", "Cost unknown"],
+    ] {
+        #expect(Comparison.orderedFields(measurements(values)) == nil)
+    }
+}
+
+@Test func viewSpecificationNeverAppliesToSubmissionsOrMissingButtons() throws {
+    let base = targets.replacingOccurrences(of: ##""after":"#17""##, with: ##""after":"#17","shown":"off""##)
+    let group = try #require(try StateGoals(base, scene: filters))
+    #expect(group.shown == "off")
+    for malformed in [
+        base.replacingOccurrences(of: "#17", with: ""),
+        base.replacingOccurrences(of: ##""shown":"off""##, with: ##""shown":"keep""##),
+    ] {
+        #expect(throws: DiveError.self) { try StateGoals(malformed, scene: filters) }
+    }
+    var other = filters
+    other.nodes[3] = Node(id: 17, label: "Submit", kind: .button)
+    #expect(throws: DiveError.self) { try StateGoals(base, scene: other) }
+}
+
+private let materials = [
+    "Elm | Strength 14MPa", "Ash | Strength 5MPa", "Pine | Strength 8MPa", "Cedar | Strength 6MPa",
+]
+private let rankRule = ##"{"scope":"group","rank":{"field":"Strength [MPa]","base":"keep","order":"min","count":2}}"##
+
+@Test func finalMeasurementEvidenceUsesCurrentProofKeysAndTheUnfilteredPopulation() throws {
+    var rows = measurements(materials)
+    rows[0].state = "on"
+    rows[3].state = "on"
+    let filter = Node(id: 16, label: "Shortlist", kind: .button)
+    let original = Scene(scope: "parts", nodes: rows + [filter])
+    rows[1].state = "on"
+    let current = Scene(
+        scope: "parts",
+        nodes: [
+            Node(id: 1, label: materials[2], kind: .toggle, state: "off"),
+            Node(id: 2, label: "Shortlist", kind: .button, state: "selected"),
+        ])
+    let hidden = HiddenState.filtered(from: rows + [filter], by: filter, now: current)
+    let facts = try #require(
+        MeasuredOrder.evidence(
+            now: current, reviewed: original, before: rows + [filter], hidden: hidden, changes: [materials[0]: "on"]))
+    #expect(facts["ascending"] == ["Strength [MPa]": [["H2-on"], ["H4-on"], ["V1-off"], ["H1-on"]]])
+    #expect(facts["excludingPriorChanges"] == ["Strength [MPa]": [["H2-on"], ["H4-on"], ["V1-off"]]])
+    #expect(!String(describing: facts).contains("#"))
+    let all = try #require(
+        MeasuredOrder.evidence(
+            now: original, reviewed: nil, before: [], hidden: [], changes: nil))
+    #expect(all["ascending"] == ["Strength [MPa]": [["V9-off"], ["V13-on"], ["V11-off"], ["V7-on"]]])
+    #expect(all["excludingPriorChanges"] == nil)
+}
+
+@Test func finalMeasurementEvidenceRejectsPartialStaleOrAmbiguousRows() throws {
+    let rows = measurements(materials)
+    let original = Scene(scope: "lab", nodes: rows)
+    let current = Scene(scope: "lab", nodes: Array(rows.dropFirst()))
+    let hidden = [HiddenState(label: materials[0], state: "off", key: "H1-off")]
+    func valid(_ now: Scene, _ prior: Scene? = nil) -> Bool {
+        MeasuredOrder.evidence(now: now, reviewed: prior, before: rows, hidden: hidden, changes: nil) != nil
+    }
+    #expect(valid(current, original))
+    #expect(!valid(current))
+    #expect(!valid(current, current))
+    var modified = current
+    modified.nodes[0].state = "on"
+    #expect(!valid(modified, original))
+    modified = current
+    modified.nodes[0] = modified.nodes[1]
+    #expect(!valid(modified, original))
+    modified = current
+    modified.truncated = true
+    #expect(!valid(modified, original))
+    modified.truncated = false
+    modified.captureResumed = true
+    #expect(!valid(modified, original))
+    #expect(
+        MeasuredOrder.evidence(
+            now: current, reviewed: original, before: rows, hidden: [],
+            changes: nil) == nil)
+    #expect(
+        MeasuredOrder.evidence(
+            now: current, reviewed: original, before: rows, hidden: hidden,
+            changes: [materials[0]: "on"]) == nil)
+}
+
+@Test func rankingRetainsPreviouslySelectedMembersInThePopulation() throws {
+    var rows = measurements(materials)
+    rows[0].state = "on"
+    rows[3].state = "on"
+    let scene = Scene(scope: "parts", nodes: rows)
+    let changes = [materials[0]: "on"]
+    let order = try #require(MeasuredOrder(rows, changes: changes))
+    #expect(order.remaining == ["Strength [MPa]": [["#9"], ["#13"], ["#11"]]])
+    let result = try #require(try StateGoals(rankRule, scene: scene, changes: changes))
+    #expect(materials.map { result.desired[$0] } == ["on", "on", "off", "on"])
+    let excluded = try #require(
+        try StateGoals(rankRule.replacingOccurrences(of: "keep", with: "exclude"), scene: scene, changes: changes))
+    #expect(materials.map { excluded.desired[$0] } == ["off", "on", "off", "on"])
+    let whole = rankRule.replacingOccurrences(of: "keep", with: "all").replacingOccurrences(of: "min", with: "max")
+    let highest = try #require(try StateGoals(whole, scene: scene))
+    #expect(materials.map { highest.desired[$0] } == ["on", "off", "on", "off"])
+    // A label vote against an exact, validated ranking must trigger review.
+    var alternate = result.desired
+    alternate[materials[3]] = "off"
+    alternate[materials[2]] = "on"
+    #expect(throws: DiveError.self) {
+        try result.resolving(
+            [materials[2], materials[3]], against: alternate, reply: ##"{"byID":[["#11","on"],["#13","off"]]}"##,
+            in: scene)
+    }
+}
+
+@Test func rankingDoesNotChooseThroughTiesOrStaleFacts() throws {
+    var rows = measurements(["Amber; Temp -1°C", "Mica; Temp -1.0°C", "Stone; Temp 5°C"])
+    let values = try #require(MeasuredOrder(rows, changes: nil))
+    var rule: [String: Any] = ["field": "Temp [°C]", "order": "min", "count": 1, "base": "all"]
+    #expect(throws: DiveError.self) { try values.targets(rule) }
+    rule["count"] = 2
+    #expect(try values.targets(rule) == ["#7": "on", "#9": "on", "#11": "off"])
+    #expect(MeasuredOrder(rows, changes: [rows[0].label: "on"]) == nil)
+    rows[1].state = "on"
+    let next = try #require(MeasuredOrder(rows, changes: [rows[1].label: "on"]))
+    rule["count"] = 1
+    rule["base"] = "keep"
+    #expect(try next.targets(rule) == ["#7": "on", "#9": "on", "#11": "off"])
+}
+
+@Test func rankingRejectsInventedScopesOrMixedAuthority() throws {
+    let scene = Scene(scope: "parts", nodes: measurements(materials))
+    let changes = [materials[0]: "off"]
+    for (a, b) in [
+        ("keep", "selected"), ("Strength [MPa]", "Strength"), ("min", "below"), (":2", ":true"), (":2", ":1.5"),
+        (":2", ":0"), (":2", ":4"), (":2", ":-1"), (":2", ":2,\"ids\":[\"#8\"]"),
+        ("\"rank\":", "\"consent\":\"explicit\",\"rank\":"),
+        ("\"rank\":", "\"states\":{},\"rank\":"),
+    ] {
+        #expect(throws: DiveError.self) {
+            try StateGoals(rankRule.replacingOccurrences(of: a, with: b), scene: scene, changes: changes)
+        }
+    }
+    #expect(throws: DiveError.self) { try StateGoals(rankRule, scene: scene) }
+    #expect(throws: DiveError.self) { try StateGoals(rankRule, scene: scene, changes: ["Unknown": "off"]) }
+    #expect(throws: DiveError.self) { try StateGoals(rankRule, scene: scene, changes: [materials[2]: "on"]) }
+}
+
+private actor RankRepairModel: AgentModel {
+    nonisolated let needsImage = false
+    private(set) var requests = [String]()
+    let repair: String
+    init(_ repair: String) { self.repair = repair }
+    func generate(_ query: AgentQuery, fragment: @escaping @MainActor (String) -> Void) async throws -> String {
+        requests.append(query.purpose.rawValue)
+        switch query.purpose {
+        case .plan:
+            return ##"{"op":"set","states":[{"id":"#7","name":"Elm | Strength 14MPa","to":"on"}],"checkAfter":true}"##
+        case .criteria:
+            guard !query.context.contains("checkAfter"), query.context.contains("orderedFields") else {
+                throw AgentRecord.invalid
+            }
+            if query.topics.contains("repairRanking") { return repair }
+            return rankRule.replacingOccurrences(of: "keep", with: "ineligible")
+        default: throw AgentRecord.invalid
+        }
+    }
+}
+
+@MainActor @Test func malformedRankGetsOnlyOneIndependentReadAndCannotBecomeAVote() async throws {
+    let scene = Scene(scope: "test", nodes: measurements(materials))
+    let world = FakeWindow()
+    world.nodes = scene.nodes
+    let rule = #"{"scope":"group","rank":{"field":"Strength [MPa]","base":"all","order":"max","count":1}}"#
+    for answer in [rule, rankRule, ##"{"scope":"group","states":{"#7":"on","#9":"off","#11":"off","#13":"off"}}"##] {
+        let model = RankRepairModel(answer)
+        let run = AgentRun(model: model, overlapReview: true)
+        let goal = "Select only the strongest material"
+        if answer == rule {
+            let step = try await run.next(goal: goal, scene: scene, world: world)
+            #expect(step == Intent(.click, "#7"))
+            try run.validate(step, in: scene)
+        } else {
+            await #expect(throws: DiveError.self) { try await run.next(goal: goal, scene: scene, world: world) }
+        }
+        #expect(await model.requests.sorted() == ["criteria", "criteria", "plan"])
+    }
+}
+
+private actor RuleDisagreement: AgentModel {
+    nonisolated let needsImage = false
+    private(set) var requests = [String]()
+    let second: String
+    init(_ second: String) { self.second = second }
+    func generate(_ q: AgentQuery, fragment: @escaping @MainActor (String) -> Void) async throws -> String {
+        requests.append(q.purpose.rawValue)
+        switch q.purpose {
+        case .plan:
+            if q.context.contains("requiredStates") {
+                return ##"{"op":"set","states":[["#7","Elm | Strength 14MPa","on"]],"checkAfter":true}"##
+            }
+            return ##"{"op":"set","states":[["#11","Pine | Strength 8MPa","on"]],"checkAfter":true}"##
+        case .criteria:
+            return #"{"scope":"group","rank":{"field":"Strength [MPa]","base":"all","order":"max","count":1}}"#
+        case .reconcile:
+            guard q.image == nil, q.previous.isEmpty, q.context.contains("Strength [MPa]"),
+                !q.context.contains("Pine"), !q.context.contains("Elm"),
+                !q.context.contains("observations"), !q.context.contains("requiredStates"),
+                q.topics.contains("measureNames"), q.instruction.contains("ADDITIONAL")
+            else { throw AgentRecord.invalid }
+            return second
+        default: throw AgentRecord.invalid
+        }
+    }
+}
+
+@MainActor @Test func ruleDisputeNeedsANewPlanAndAnIdenticalReadingDespiteHiddenRows() async throws {
+    let goal = "Select only the strongest material"
+    let scene = Scene(scope: "test", nodes: measurements(materials))
+    let good = #"{"rank":{"count":1,"base":"all","order":"max","field":"Strength [MPa]"}}"#
+    let world = FakeWindow()
+    world.nodes = scene.nodes
+    for reply in [
+        good, good.replacingOccurrences(of: "max", with: "min"),
+        good.replacingOccurrences(of: ":1", with: ":true"), #"{"scope":"other"}"#,
+    ] {
+        let model = RuleDisagreement(reply)
+        let run = AgentRun(model: model, overlapReview: true)
+        if reply == good {
+            do {
+                _ = try await run.next(goal: goal, scene: scene, world: world)
+                Issue.record("A disputed action reached the native layer")
+            } catch let change as AgentRun.Revision {
+                try run.recover(change.reason)
+            }
+            let revised = try await run.next(goal: goal, scene: scene, world: world)
+            #expect(revised == Intent(.click, "#7"))
+            try run.validate(revised, in: scene)
+            #expect(await model.requests.sorted() == ["criteria", "plan", "plan", "reconcile"])
+        } else {
+            await #expect(throws: DiveError.self) { try await run.next(goal: goal, scene: scene, world: world) }
+            #expect(await model.requests.sorted() == ["criteria", "plan", "reconcile"])
+        }
+        #expect(world.actions.isEmpty)
+    }
+}
+
+// Drive a complete correction with a deliberately wrong first plan. A
+// correct page alone must not override a final independent objection.
+private actor CorrectionReview: AgentModel {
+    nonisolated let needsImage = false
+    private(set) var calls = [AgentQuery.Purpose]()
+    private(set) var finalRead: AgentQuery?
+
+    func generate(_ q: AgentQuery, fragment: @escaping @MainActor (String) -> Void) async throws -> String {
+        calls.append(q.purpose)
+        switch q.purpose {
+        case .plan:
+            if q.topics.contains("requiredStates") {
+                return
+                    ##"{"op":"set","states":[["#9","Ash | Strength 5MPa","on"]],"after":{"id":"#16","name":"Unselected"},"checkAfter":true}"##
+            }
+            return
+                ##"{"op":"set","states":[["#11","Pine | Strength 8MPa","on"]],"after":{"id":"#16","name":"Unselected"},"checkAfter":true}"##
+        case .criteria:
+            return
+                ##"{"scope":"group","rank":{"field":"Strength [MPa]","base":"keep","order":"min","count":2},"after":"#16","shown":"off"}"##
+        case .reconcile:
+            return #"{"rank":{"field":"Strength [MPa]","base":"keep","order":"min","count":2}}"#
+        case .verify:
+            finalRead = q
+            return #"{"status":"more","summary":"Selection disputed"}"#
+        default: throw AgentRecord.invalid
+        }
+    }
+}
+
+@MainActor @Test func aDisputedCorrectionGetsCompleteProofWithoutVetoingTheReviewer() async throws {
+    let goal = "Keep what you just changed and select the two weakest remaining samples. Show Unselected."
+    var rows = measurements(materials)
+    rows[0].state = "on"
+    rows[3].state = "on"
+    let filter = Node(id: 16, label: "Unselected", kind: .button)
+    var scene = Scene(scope: "samples", nodes: rows + [filter])
+    let memory = TaskMemory(), model = CorrectionReview(), world = Studio()
+    _ = memory.recall(scene.scope)
+    memory.save(
+        scope: scene.scope, goal: "Select Elm then all the others", result: "paused",
+        effects: [
+            TaskEffect(
+                id: 1, operation: "click", target: materials[0], effect: "changed", verified: true, postState: "on")
+        ],
+        interruptedViews: ViewNotes())
+    let run = AgentRun(model: model, memory: memory, overlapReview: true)
+    do {
+        _ = try await run.next(goal: goal, scene: scene, world: world)
+        Issue.record("Disagreement must require a new proposal")
+    } catch let change as AgentRun.Revision {
+        try run.recover(change.reason)
+    }
+    for index in [1, 4] {
+        let node = scene.nodes[index]
+        let step = try await run.next(goal: goal, scene: scene, world: world)
+        #expect(step == Intent(.click, "#\(node.id)"))
+        try run.validate(step, in: scene)
+        run.willApply(in: scene)
+        if node.kind == .toggle {
+            scene.nodes[index].state = "on"
+        } else {
+            scene.nodes = [
+                Node(id: 1, label: materials[2], kind: .toggle, state: "off"),
+                Node(id: 2, label: filter.label, kind: .button, state: "selected"),
+            ]
+        }
+        run.applied(step, target: node, evidence: .verified("confirmed"))
+    }
+    let done = try await run.next(goal: goal, scene: scene, world: world)
+    #expect(done.op == .done)
+    let result = try await run.check(scene: scene, world: world)
+    #expect(result.status == .unsure)
+    let query = try #require(await model.finalRead)
+    #expect(!query.topics.contains("orderedFields") && !query.topics.contains("requiredStates"))
+    #expect(!query.context.contains("Select Elm then"))
+    #expect(query.instruction.contains("excludingPriorChanges"))
+    let item = try #require(try JSONSerialization.jsonObject(with: Data(query.context.utf8)) as? [String: Any])
+    let facts = try #require(item["measuredEvidence"] as? [String: [String: [[String]]]])
+    #expect(facts["excludingPriorChanges"] == ["Strength [MPa]": [["H2-on"], ["H4-on"], ["V1-off"]]])
+    #expect((item["beforeViewChange"] as? [[String: String]])?.count == 3)
+    #expect(await model.calls.last == .verify)
+    run.close("paused")
 }

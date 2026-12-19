@@ -9,6 +9,10 @@ struct ReferenceGrid: Equatable, Sendable {
     let rows: [[String]]
     static let separators = ["|", " / ", " · ", " • "]
 
+    static func missing(_ value: String) -> Bool {
+        value.isEmpty || value == "—" || value == "–" || value == "N/A"
+    }
+
     static func hasNumericRows(_ lines: [String]) -> Bool {
         // Fail closed for malformed numeric tables. Isolated punctuation in
         // prose is common and does not establish a table by itself.
@@ -196,39 +200,17 @@ struct ReferenceGrid: Equatable, Sendable {
     }
 
     func index() -> [String: Any]? {
+        let reader = TableRead(self)
         var columns = [[String: Any]]()
         for i in names.indices {
             let values = rows.map { $0[i] }
-            let present = values.indices.filter { !values[$0].isEmpty }
-            let nonempty = present.map { values[$0] }
+            let present = values.indices.filter { !Self.missing(values[$0]) }
             var column: [String: Any] = ["name": names[i], "cells": values]
             let shared = Dictionary(grouping: present, by: { values[$0] }).values.filter { $0.count > 1 }
             if !shared.isEmpty {
                 column["same"] = shared.map { $0.map { lineIDs[$0] } }.sorted { $0.lexicographicallyPrecedes($1) }
             }
-            func ordered<T: Hashable & Comparable>(_ keys: [T]) -> [[Int]] {
-                let byKey = Dictionary(grouping: keys.indices, by: { keys[$0] })
-                return byKey.keys.sorted().map { key in (byKey[key] ?? []).map { lineIDs[present[$0]] } }
-            }
-            // Count rows on either side of a boundary without breaking
-            // ties. Partial columns may be ranked but never counted.
-            func bounds<T: Comparable>(_ keys: [T]) -> [[Int]]? {
-                guard keys.count == rows.count else { return nil }
-                return keys.map { key in
-                    [keys.filter { $0 < key }.count, keys.filter { $0 > key }.count]
-                }
-            }
-            let amounts = nonempty.compactMap(ColumnEvidence.number)
-            if !amounts.isEmpty && amounts.count == nonempty.count {
-                column["ascendingNumbers"] = ordered(amounts)
-                column["lowerHigher"] = bounds(amounts)
-            } else if let stamps = Self.dates(nonempty) {
-                column["ascendingDates"] = ordered(stamps)
-                column["lowerHigher"] = bounds(stamps)
-            } else if present.count == rows.count, let years = Self.annualStarts(nonempty) {
-                column["ascendingPeriods"] = ordered(years)
-                column["lowerHigher"] = bounds(years)
-            }
+            reader?.describeOrder(names[i], in: &column)
             columns.append(column)
         }
         let value: [String: Any] = ["lines": lineIDs, "columns": columns]
@@ -249,7 +231,7 @@ extension ReferenceGrid {
         // A missing value in the excluded column could change the answer.
         // Only project comparisons between complete, overlapping domains.
         let sets = names.indices.map { i in Set(rows.map { $0[i] }) }
-        let complete = names.indices.filter { !sets[$0].contains("") }
+        let complete = names.indices.filter { !sets[$0].contains(where: Self.missing) }
         var facts = ["N": Count(operation: ["scope": "all data rows"], result: rows.count)]
         for i in complete {
             let id = "D\(i+1)"

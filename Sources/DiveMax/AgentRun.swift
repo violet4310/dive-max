@@ -482,6 +482,20 @@ final class AgentRun {
                 purpose: purpose, context: try HTTPPlanner.json(sources), image: nil,
                 retry: failures > 0, topics: Set(sources.keys))
         }
+        if purpose == .reconcile, proposal == nil, source == nil, repair == nil,
+            let rows = StateGoals.candidates(in: scene),
+            let order = MeasuredOrder(rows, changes: changedBeforeCorrection)
+        {
+            // Read the requested relation without exposing either candidate,
+            // row values, pictures, current checkmarks or the previous goal.
+            let fixed = changedBeforeCorrection?.values.map { $0 } ?? []
+            let data: [String: Any] = [
+                "goal": goal, "measureNames": order.all.keys.sorted(), "totalRows": rows.count,
+                "justChecked": fixed.filter { $0 == "on" }.count,
+                "justUnchecked": fixed.filter { $0 == "off" }.count,
+            ]
+            return AgentQuery(purpose: purpose, context: try HTTPPlanner.json(data), image: nil, topics: Set(data.keys))
+        }
         if purpose == .destination {
             // A tie-breaker about navigation only needs the current user
             // request and visible controls. A prior rejected action, review
@@ -617,10 +631,16 @@ final class AgentRun {
                 input["orderAtReview"] = initial.report
             }
         }
-        if [.plan, .criteria, .reconcile, .preflight, .verify].contains(purpose),
-            let rows = StateGoals.candidates(in: scene), let order = Comparison.orderedColumn(rows)
+        if [.plan, .criteria, .reconcile, .preflight].contains(purpose),
+            let rows = StateGoals.candidates(in: scene)
         {
-            input["observedAscendingGroups"] = order
+            let priorChanges = effects.isEmpty ? changedBeforeCorrection : nil
+            if let order = MeasuredOrder(rows, changes: priorChanges) {
+                input["orderedFields"] = order.all
+                if !order.remaining.isEmpty { input["remainingOrder"] = order.remaining }
+            } else if let order = Comparison.orderedColumn(rows) {
+                input["observedAscendingGroups"] = order
+            }
         }
         if let resuming {
             input["confirmedBeforePause"] = try resuming.facts(in: scene)
@@ -733,7 +753,11 @@ final class AgentRun {
                 return row.filter { $0.key != "state" }
             }
             let names = try JSONDecoder().decode([String].self, from: Data(proposal.utf8))
-            if names.count == 1 { input["onlySubject"] = names.first } else { input["disputedNames"] = names }
+            if names.count == 1 {
+                input["onlySubject"] = names.first
+            } else {
+                input["disputedIDs"] = try StateGoals.subjects(names, in: scene).keys.sorted()
+            }
             // Removing the state fields is insufficient if the reviewer
             // can also see every checkmark in the image. Prior commands
             // may contain a superseded target, retain proof of edits only.
@@ -757,6 +781,17 @@ final class AgentRun {
             input["verifiedRankedSelection"] = settledChoice.name
         }
         if purpose == .verify {
+            if !pendingCommit, !clippedBeforeDispatch, hidden.isEmpty || dispatchBounds == scene.bounds {
+                // Only observed proof keys may identify ranks after a view change.
+                if let facts = MeasuredOrder.evidence(
+                    now: scene, reviewed: reviewedScene, before: beforeDispatch,
+                    hidden: hidden, changes: changedBeforeCorrection)
+                {
+                    input["measuredEvidence"] = facts
+                } else if hidden.isEmpty, changedBeforeCorrection == nil, let rows = StateGoals.candidates(in: scene) {
+                    input["observedAscendingGroups"] = Comparison.orderedColumn(rows)
+                }
+            }
             input["submissionAwaitingConfirmation"] = pendingCommit
             input["observedSourceCells"] = source?.grid?.observedCells(scene, hidden: hidden)
             if pendingCommit {
@@ -878,11 +913,12 @@ final class AgentRun {
     /// network response, including the gap after this watcher has stopped.
     private func ask(
         _ purpose: AgentQuery.Purpose, scene: Scene, world: Surface, proposal: String? = nil,
-        repair: ReferenceChoices.Failure? = nil
+        repair: ReferenceChoices.Failure? = nil, repairRanking: Bool = false
     ) async throws
         -> String
     {
         var built = try query(purpose, scene: scene, proposal: proposal, repair: repair)
+        if repairRanking { built.topics.insert("repairRanking") }
         built.transportRetry = retryingConnection
         let request = built
         let model = self.model
@@ -1342,7 +1378,7 @@ final class AgentRun {
                         // A successful projection with conflicting values
                         // is not a parser error. Retrying with the same facts
                         // can hide the conflict by picking a convenient row.
-                        guard failures == 0, issue?.issue != .multiple else {
+                        guard failures == 0, issue?.issue != .multiple, issue?.issue != .outside else {
                             throw DiveError(issue?.help ?? "无法从表格唯一确定所需项目。请检查空值、名称或并列结果。")
                         }
                         let alternate = try await ask(.reconcile, scene: scene, world: world, repair: issue)
@@ -1354,7 +1390,18 @@ final class AgentRun {
                         }
                     }
                 } else {
-                    reviewed = try StateGoals(reply, scene: scene)
+                    let changes = effects.isEmpty ? changedBeforeCorrection : nil
+                    do {
+                        reviewed = try StateGoals(reply, scene: scene, changes: changes)
+                    } catch let error as DiveError where error == AgentRecord.invalid && StateGoals.usesRanking(reply) {
+                        // Keep the concurrent plan private. A syntax repair may
+                        // not silently become a label vote or alter the scene.
+                        let repaired = try await ask(.criteria, scene: scene, world: world, repairRanking: true)
+                        guard StateGoals.usesRanking(repaired),
+                            let resolved = try? StateGoals(repaired, scene: scene, changes: changes)
+                        else { throw DiveError("未能核实排序规则。请说明比较的列、范围和数量。") }
+                        reviewed = resolved
+                    }
                 }
             }
             if reviewChoice && reviewed == nil {
@@ -1442,16 +1489,24 @@ final class AgentRun {
                 // That would manufacture agreement with an unverified draft.
                 criteria = nil
                 reviewedInitialGroup = false
-                let reply = try await ask(.reconcile, scene: scene, world: world, proposal: try HTTPPlanner.json(names))
+                let readRule = goals.ranked && effects.isEmpty && groupSource == nil
+                let reply = try await ask(
+                    .reconcile, scene: scene, world: world,
+                    proposal: readRule ? nil : try HTTPPlanner.json(names))
                 do {
                     let table = ReferenceChoices(groupSource, in: scene)
                     let resolved: StateGoals
-                    if let table, table.usesQuery {
+                    if readRule {
+                        // Two independent readings of a rule can inform a
+                        // new plan. Neither authorizes this disputed one.
+                        try goals.confirmRanking(reply)
+                        resolved = goals
+                    } else if let table, table.usesQuery {
                         // Do not allow a vote on a single name to override
                         // a computed query. Recompute the entire set first.
                         resolved = try table.read(reply, in: scene)
                     } else {
-                        resolved = try goals.resolving(names, against: prepared.outcomes, reply: reply)
+                        resolved = try goals.resolving(names, against: prepared.outcomes, reply: reply, in: scene)
                     }
                     if table != nil
                         && (resolved.desired != goals.desired || resolved.first != goals.first

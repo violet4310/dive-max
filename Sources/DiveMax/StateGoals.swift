@@ -9,9 +9,20 @@ struct StateGoals {
     private(set) var destination: String?
     private let initial: [String: String]
     private var reviewedButton: String?
+    private var ranking: String?
+    var ranked: Bool { ranking != nil }
+
+    func confirmRanking(_ raw: String) throws {
+        // Two different sorting rules may agree on today's rows by
+        // coincidence. Require identical semantics, not merely a winner.
+        guard let ranking, let reply = try? AgentRecord.object(raw, required: ["rank"]),
+            let rule = reply["rank"] as? [String: Any], try HTTPPlanner.json(rule) == ranking
+        else { throw DiveError("两次读取的排序规则不一致，未执行。请确认范围、方向和数量。") }
+    }
+
     // Only a reader that explicitly identified a filter may specify this.
     // A button title alone cannot tell us what should remain visible.
-    var shown: String?
+    private(set) var shown: String?
 
     static func candidates(in scene: Scene) -> [Node]? {
         guard !scene.truncated, scene.nodes.count <= 90 else { return nil }
@@ -26,12 +37,33 @@ struct StateGoals {
         return group
     }
 
-    init?(_ raw: String, scene: Scene) throws {
-        let obj = try AgentRecord.object(raw, required: ["scope"], optional: ["states", "first", "after", "consent"])
+    static func usesRanking(_ raw: String) -> Bool {
+        (try? AgentRecord.object(
+            raw, required: ["scope", "rank"],
+            optional: ["states", "first", "after", "consent", "shown"])) != nil
+    }
+
+    init?(_ raw: String, scene: Scene, changes: [String: String]? = nil) throws {
+        let obj = try AgentRecord.object(
+            raw, required: ["scope"], optional: ["states", "first", "after", "consent", "shown", "rank"])
         if obj["scope"] as? String == "other", obj.count == 1 { return nil }
-        guard obj["scope"] as? String == "group", let nodes = Self.candidates(in: scene),
-            let states = obj["states"] as? [String: String], states.count == nodes.count
-        else { throw AgentRecord.invalid }
+        guard obj["scope"] as? String == "group", let nodes = Self.candidates(in: scene) else {
+            throw AgentRecord.invalid
+        }
+        let states: [String: String]
+        if let value = obj["rank"] {
+            guard obj["states"] == nil, obj["consent"] == nil, !scene.captureResumed,
+                Set(scene.nodes.map(\.id)).count == scene.nodes.count,
+                let rule = value as? [String: Any], let order = MeasuredOrder(nodes, changes: changes)
+            else { throw AgentRecord.invalid }
+            states = try order.targets(rule)
+            ranking = try HTTPPlanner.json(rule)
+        } else {
+            guard let values = obj["states"] as? [String: String], values.count == nodes.count else {
+                throw AgentRecord.invalid
+            }
+            states = values
+        }
         var targets = [String: String]()
         for node in nodes {
             guard let value = states["#\(node.id)"], ["on", "off", "keep"].contains(value) else {
@@ -52,21 +84,57 @@ struct StateGoals {
         desired = targets
         initial = Dictionary(uniqueKeysWithValues: nodes.map { ($0.label, $0.state) })
         first = try reference("first", .toggle).flatMap { targets[$0.label] == $0.state ? nil : $0.label }
-        destination = try reference("after", .button)?.label
+        let view = try reference("after", .button)
+        destination = view?.label
+        if let raw = obj["shown"] {
+            guard let state = raw as? String, ["", "on", "off"].contains(state) else { throw AgentRecord.invalid }
+            if !state.isEmpty {
+                guard let view, !view.anonymous,
+                    !Policy.mayCommit(Intent(.click, view.label), target: view)
+                else { throw AgentRecord.invalid }
+                shown = state
+            }
+        }
         if let consent = obj["consent"] {
             guard let value = consent as? String, ["explicit", "unknown"].contains(value) else {
                 throw AgentRecord.invalid
             }
-            if value == "explicit", let destination { reviewedButton = destination }
+            // A view interpretation must never confer consent to submit.
+            if value == "explicit", shown == nil, let destination { reviewedButton = destination }
         }
     }
 
-    func resolving(_ disputed: [String], against alternative: [String: String], reply: String) throws -> Self {
+    // The current observation is the only source of ids. Never parse
+    // numbers in a label as an id, or let a stale binding change a vote.
+    static func subjects(_ disputed: [String], in scene: Scene) throws -> [String: String] {
+        guard let rows = candidates(in: scene), (2...rows.count).contains(disputed.count),
+            Set(disputed).count == disputed.count, Set(scene.nodes.map(\.id)).count == scene.nodes.count
+        else { throw AgentRecord.invalid }
+        let pairs = rows.filter { disputed.contains($0.label) }.map { ("#\($0.id)", $0.label) }
+        guard pairs.count == disputed.count else { throw AgentRecord.invalid }
+        return Dictionary(uniqueKeysWithValues: pairs)
+    }
+
+    func resolving(_ disputed: [String], against alternative: [String: String], reply: String, in scene: Scene? = nil)
+        throws -> Self
+    {
         // A decisive result must match an entire independent candidate.
         // Never splice a novel plan together by voting on individual rows.
-        let result = try AgentRecord.object(reply, required: ["required"])
+        let result = try AgentRecord.object(reply, required: [], optional: ["required", "byID"])
+        guard result.count == 1 else { throw AgentRecord.invalid }
         let values: [String: String]
-        if disputed.count == 1, let name = disputed.first, let state = result["required"] as? String {
+        if let pairs = result["byID"] as? [[String]], let scene {
+            let mapping = try Self.subjects(disputed, in: scene)
+            guard pairs.count == mapping.count else { throw AgentRecord.invalid }
+            var votes = [String: String]()
+            for pair in pairs {
+                guard pair.count == 2, let name = mapping[pair[0]], votes[name] == nil else {
+                    throw AgentRecord.invalid
+                }
+                votes[name] = pair[1]
+            }
+            values = votes
+        } else if disputed.count == 1, let name = disputed.first, let state = result["required"] as? String {
             // The client supplied a single subject. A scalar cannot be
             // applied to a different object or expanded into several votes.
             values = [name: state]
@@ -94,6 +162,9 @@ struct StateGoals {
         var output = self
         output.reviewedButton = nil
         if disputed.allSatisfy({ reading[$0] == alternative[$0] }) {
+            // Re-voting on labels must never silently undo the result
+            // of a complete, reproducible query.
+            guard !ranked else { throw DiveError("拟议选择与数值排序不一致，请确认排序范围和数量。") }
             output.desired = alternative
         } else if !disputed.allSatisfy({ reading[$0] == desired[$0] }) {
             throw DiveError("暂时无法确定整组项目的目标状态，未执行。")
@@ -296,7 +367,8 @@ extension StateGoals {
         // the complete ordered content outside the list, ignoring geometry.
         let prior = before.filter { $0.kind != .toggle }
         let current = after.nodes.filter { $0.kind != .toggle }
-        guard prior.count == current.count,
+        guard prior == reviewed.nodes.filter({ $0.kind != .toggle }),
+            prior.count == current.count,
             prior.filter({ $0.kind == .button && $0.indicatesSelection }).count == 1,
             current.filter({ $0.kind == .button && $0.indicatesSelection }).count == 1
         else { return nil }

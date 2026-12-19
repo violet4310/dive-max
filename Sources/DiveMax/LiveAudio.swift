@@ -5,8 +5,13 @@ typealias SpeechUpdate = @MainActor (String, Bool, Bool) -> Void
 
 protocol AudioSink: AnyObject {
     func feed(_ buffer: AVAudioPCMBuffer)
+    func feed(_ buffer: AVAudioPCMBuffer, at time: AVAudioTime)
     func finishInput() async throws
     func close()
+}
+
+extension AudioSink {
+    func feed(_ buffer: AVAudioPCMBuffer, at time: AVAudioTime) { feed(buffer) }
 }
 
 /// One converter per input tap. The buffer is copied before leaving the audio
@@ -14,14 +19,24 @@ protocol AudioSink: AnyObject {
 final class LivePCM: @unchecked Sendable {
     private let sampleRate: Int
     private var converter: AVAudioConverter?
-    private let emit: @Sendable (Data) -> Void
+    // On the serial tap thread only. Rate conversion can retain tens
+    // of milliseconds of PCM across callbacks, even with no priming.
+    private var buffered: Duration = .zero
+    private(set) var emittedThrough: ContinuousClock.Instant?
+    private let emit: @Sendable (Data, ContinuousClock.Instant) -> Void
 
     init(rate: Int, emit: @Sendable @escaping (Data) -> Void) {
         sampleRate = rate
-        self.emit = emit
+        self.emit = { block, _ in emit(block) }
     }
 
-    func feed(_ source: AVAudioPCMBuffer) {
+    init(rate: Int, timed: @Sendable @escaping (Data, ContinuousClock.Instant) -> Void) {
+        sampleRate = rate
+        self.emit = timed
+    }
+
+    func feed(_ source: AVAudioPCMBuffer, through end: ContinuousClock.Instant? = nil) {
+        emittedThrough = nil
         guard source.frameLength > 0, source.format.sampleRate > 0 else { return }
         if converter?.inputFormat != source.format {
             guard
@@ -31,6 +46,7 @@ final class LivePCM: @unchecked Sendable {
             else { return }
             converter = AVAudioConverter(from: source.format, to: target)
             converter?.primeMethod = .none
+            buffered = .zero
         }
         guard let converter else { return }
         let capacity =
@@ -50,9 +66,20 @@ final class LivePCM: @unchecked Sendable {
         guard result != .error, let samples = output.int16ChannelData?[0] else { return }
         let block = sampleRate / 50
         let length = Int(output.frameLength)
+        let inputTime = Double(source.frameLength) / source.format.sampleRate
+        if supplied { buffered += .seconds(inputTime) }
+        buffered = max(.zero, buffered - .seconds(Double(length) / Double(sampleRate)))
+        guard length > 0 else { return }
+        // Only grant a decision through PCM that actually reached the
+        // detector. The unconverted tail must not count as quiet audio.
+        let measured = end?.advanced(by: .zero - buffered)
         for offset in stride(from: 0, to: length, by: block) {
-            emit(Data(bytes: samples.advanced(by: offset), count: min(length - offset, block) * 2))
+            // One delayed device callback can contain several 20 ms
+            // packets. Keep their actual order on the picture timeline.
+            let stamp = measured?.advanced(by: .seconds(-Double(length - offset) / Double(sampleRate))) ?? .now
+            emit(Data(bytes: samples.advanced(by: offset), count: min(length - offset, block) * 2), stamp)
         }
+        emittedThrough = measured
     }
 }
 

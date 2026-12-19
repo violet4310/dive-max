@@ -227,6 +227,46 @@ python3 -IB Scripts/prepare-board.py
 CU_EVAL_TASK=voice-replay python3 -IB Scripts/workflow-blind.py Research/measurements/agent-012/run-web-records-az.json --replay-web
 ```
 
+### 换数据和改口方式后再测
+
+同样使用合成语音、整句复核、真实胜算云和离屏 WebKit。应用只看到当前可见信息。每次先完成一次点击，随后从下一包音频改口。中断时间从第二段开始到撤销旧任务。新动作从第二段结束计到首次派发，验收到客户端给出完成判断。验证失败和误报都不计入成功耗时。
+
+[BC 原始回执](../Research/measurements/agent-012/run-web-records-bc.json)与 AZ 使用相同任务模板，构建 20 再次抽取记录，两批有一条汽车记录相同。三项中两项最终状态正确，严格通过一项，一项误报完成。打断中位数 112 毫秒。
+
+[BD 原始回执](../Research/measurements/agent-012/run-web-records-bd.json)固定构建 22 后改用另一组任务，变更措辞、列和计算方式。18 条记录与前两批均不重合。三项中两项严格通过，无误报，改口期间没有旧操作派发。中断中位数 87 毫秒。两次成功从说完到新动作的中位数为 4.169 秒，到验收为 7.269 秒。任务结构出自开发者，数据和条件组合在冻结后产生。批次间题目和版本都变了，无法单独估计版本进步。
+
+| 批次与新要求 | 中断 | 确认 / 点击 | 新动作 | 验收 | 结果 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| BC 限重后按马力选两辆 | 79 ms | 5 / 5 | 4.242 秒 | 5.119 秒 | 通过 |
+| BC 分组选日租车量最低 | 112 ms | 7 / 7 | 4.196 秒 | 5.282 秒 | 页面正确，第二段开头同一毫秒仍派发了一次旧点击，严格失败 |
+| BC 保留刚勾选项，另选注册量最低两天 | 120 ms | 6 / 6 | 7.284 秒 | 误报 | 把 3413 排在已勾选的 2921 前面，选错仍报完成 |
+| BD 保留刚勾选项，另选最重两辆 | 81 ms | 1 / 1 | 未发 | 未通过 | 两份目标不一致，停在第一步 |
+| BD 按每天两项之和取前两天 | 87 ms | 5 / 5 | 3.367 秒 | 6.403 秒 | 通过 |
+| BD 分组选注册量最高的一天 | 112 ms | 5 / 5 | 4.970 秒 | 8.134 秒 | 通过 |
+
+[五份已知题开发回放](../Research/measurements/agent-012/study-voice.json)与上表分开。初加排序规则时，BC 第三题在规则格式错误后停下。限制为一次独立格式重读后，BC 第二、三题各通过一次，确认与点击分别为 5 / 5、4 / 4。构建 23 对 BD 第一题前后回放两次。加入规则冲突重读后，两次都重规划一次、按四次必要点击到达正确页面。第二次额外用当前和隐藏项的证据编号标记全体排序。最终核对两次都有异议，均按严格失败处理。不能凭这些回放判定误报和误停已解决。
+
+下面三条只重放页面、控件和事件，沿用上节的网页与调试构建。要重新用云端抽测，在 `Scripts/workflow-blind.py` 冻结时选 `--web-records` 或 `--web-transfer`，附加 `--dual-asr`。后续用 `--batch 1` 每次执行一项，会产生费用。
+
+```sh
+CU_EVAL_TASK=voice-replay python3 -IB Scripts/workflow-blind.py Research/measurements/agent-012/run-web-records-bc.json --replay-web
+CU_EVAL_TASK=voice-replay python3 -IB Scripts/workflow-blind.py Research/measurements/agent-012/run-web-records-bd.json --replay-web
+CU_EVAL_TASK=voice-replay python3 -IB Scripts/workflow-blind.py Research/measurements/agent-012/study-voice.json --replay-web
+```
+
+### 画面更新与动作回执的分开计时
+
+在本机用[模拟 WebSocket 服务](../Scripts/check-live.py)控制第二次定稿落在原 515 毫秒周期中的时刻。六个位置为 43、129、215、300、386、472 毫秒。每个位置轮换先后，两个音频片段相同。每批六对，各版各运行六次。时钟从服务端发出定稿算起，分别记录它收到变化画面、收到控件回执的时刻。
+
+| 本机模拟 | 变化画面中位数 | 新版更快 | 控件回执中位数 | 新版更快 |
+| --- | ---: | ---: | ---: | ---: |
+| [构建 18 与 21](../Research/measurements/agent-012/duplex-cadence.json) | 295.4 → 65.8 ms | 6/6 | 16.7 → 54.0 ms | 0/6 |
+| [构建 18 与 22](../Research/measurements/agent-012/duplex-cadence-22.json) | 398.2 → 47.3 ms | 6/6 | 18.5 → 24.3 ms | 1/6 |
+
+画面变化现在能提前唤醒采集。构建 22 调整了媒体调度，控件回执仍慢了约 5.9 毫秒。两批基线不同，只做批内配对。这里使用应用内画布、合成语音和本机服务，不含物理麦克风、桌面采集或云端推理。画面节流仍然生效，不能将结果外推成真人开口到执行的延迟。
+
+先运行 `./Scripts/synthesize.sh` 和 `./Scripts/swift.sh build`。用 `CU_EVAL_TASK=cadence python3 -IB Scripts/check-live.py --duplex-timing debug 43` 测单个时点。改用 `baseline` 可运行事先保留在 `.build/baseline/DiveMax` 的旧版。完整配对见离线报告第九节。
+
 ### 同一批转写上比较预规划时点
 
 实际交互只能观察已经使用的策略。为隔离转写波动，[测量脚本](../Benchmarks/speech-profile.py)按真实速度送入合成音频，收集主通道的每次修订、第二路识别和静音时长。用同一条记录分别计算两种策略能发出第一条草稿请求的时刻，之后检查草稿指令是否与最终文本完全相符。此试验没有发出规划请求或操作设备，计时为候选文本的提前量，不是用户节省的等待时间。

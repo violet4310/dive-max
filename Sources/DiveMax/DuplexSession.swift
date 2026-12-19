@@ -221,10 +221,12 @@ final class DuplexSession {
     private func capture() {
         guard let picture, camera == nil else { return }
         let scope = self.scope
-        camera = Task { [weak self] in
+        camera = Task(priority: .utility) { [weak self] in
             do {
                 while !Task.isCancelled {
-                    let sampling = Stopwatch()
+                    let nextCheck = ContinuousClock.now.advanced(by: .milliseconds(515))
+                    let signal = picture.signal
+                    let seen = signal?.revision
                     try self?.validate()
                     if let jpeg = try await picture.changed() {
                         guard picture.scope == scope else { throw DiveError("所选窗口已改变，停止视频流") }
@@ -236,10 +238,19 @@ final class DuplexSession {
                         guard let self, self.open else { return }
                         if self.timeline != nil { self.pendingSelection = (image, selection) }
                         try self.enqueue(.image(image))
+                    } else if let signal, let seen {
+                        // An idle sample spent no video slot. Respond to
+                        // changes immediately and still refresh AX on a
+                        // deadline if only the accessibility tree changes.
+                        try await signal.wait(after: seen, until: nextCheck)
+                        // Give a just-finished input's receipt and any
+                        // microphone packets priority over the next render.
+                        await Task.yield()
+                        continue
                     }
-                    // Budget parsing and encoding *inside* the sampling
-                    // period. The writer separately enforces wire spacing.
-                    try await sleepMS(max(15, 515 - sampling.ms))
+                    // Sampling and encoding count toward the frame period.
+                    // The writer separately enforces the wire limit.
+                    try await Task.sleep(until: nextCheck, clock: .continuous)
                 }
             } catch { self?.fail(error) }
         }
@@ -337,7 +348,7 @@ final class DuplexSession {
 
     private func drain() {
         guard open, connected, writer == nil else { return }
-        writer = Task { [weak self] in
+        writer = Task(priority: .userInitiated) { [weak self] in
             guard let self else { return }
             defer { self.writer = nil }
             do {

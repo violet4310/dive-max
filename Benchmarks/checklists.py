@@ -107,17 +107,23 @@ def page_for(trial):
 own = W["own"]
 
 
-def run(task, agent, i):
+def run(task, agent, i, *, baseline=None):
     job, key = D["material"](task)
     trial = job["trial"]
     with page_for(trial) as page:
-        result = own(page,True) if agent=="dive" else R["peer_run"](agent,page,live=True)
+        if agent == "baseline":
+            check(baseline is not None, "Missing prior build")
+            result = own(page, True, binary=baseline)
+        else:
+            result = own(page, True) if agent=="dive" else R["peer_run"](agent,page,live=True)
         # Times use the shared input broker, before the WebKit score read.
         # These are not DOM timestamps or the time of an assistant reply.
         snapshot = page.snapshot()
         receipt = D["receipt"](job,key,task,dict(state=snapshot,domClockMS=page.events),"")
         receipt["inputMS"] = receipt.pop("domClockMS")
         del receipt["issue"]
+        if baseline is not None and "details" in result:
+            receipt["details"] = result["details"]
         return dict(agent=agent,index=i,**receipt,frames=page.frames,controls=[a["row"] for a in page.actions],
                     **{k:result[k] for k in ("requests","failed","missed","reason","refused")})
 
@@ -149,6 +155,11 @@ def verify(bundle, replay=False):
     check(bundle["commit"]==stamp([lock,tasks]) and tasks==expected, "Changed schedule")
     check(len(records)<=18 and lock["candidate"]["provider"]==R["MODEL"]
           and lock["candidate"]["room"][manifest.name]==P["digest"](manifest), "Wrong model, pool or count")
+    verify_rows(tasks, records, replay)
+
+
+def verify_rows(tasks, records, replay=False):
+    # The three- and four-client schedules use the exact same referee.
     shared, common = {}, {}
     for (i,agent,task),r in zip(W["jobs"](tasks),records):
         check(r["agent"]==agent and r["index"]==i,"Changed order")
@@ -175,17 +186,18 @@ def verify(bundle, replay=False):
                     ("input","key","events","rows","shown","filter","grade")),"Source, images or DOM changed")
 
 
-def report(records):
-    for agent in agents:
+def report(records, roster=agents):
+    for agent in roster:
         rs = [r for r in records if r["agent"]==agent]
         passed = [r for r in rs if r["grade"]["passed"]]
         print(agent, len(passed), "/", len(rs), "goal", sum(r["grade"]["objective"] for r in rs),
               "requests",sum(r["requests"] for r in rs),"errors",sum(r["failed"] for r in rs),
               "local rejections",sum(r["refused"] for r in rs) if all("refused" in r for r in rs) else "unknown")
-    common = {i for i in range(6) if sum(r["grade"]["passed"] for r in records if r["index"]==i)==3}
+    common = {i for i in {r["index"] for r in records}
+              if {r["agent"] for r in records if r["index"]==i and r["grade"]["passed"]}==set(roster)}
     if common:
         print("Common",len(common),{a:median(r["inputMS"][-1] for r in records if r["agent"]==a
-                                             and r["index"] in common) for a in agents})
+                                             and r["index"] in common) for a in roster})
 
 
 def smoke():

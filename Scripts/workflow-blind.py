@@ -46,6 +46,8 @@ def fingerprint():
     # The browser broker and grading code are part of the experiment.
     files += sorted((ROOT / "Benchmarks").glob("*.py"))
     files.append(RECORDS)
+    files.extend(ROOT/"Research"/"measurements"/"agent-012"/("run-web-records-"+name+".json")
+                 for name in ("az","bc"))
     source = sha256()
     for path in files:
         source.update(path.name.encode() + b"\0" + bytes.fromhex(digest(path)))
@@ -262,6 +264,78 @@ def web_records(seed):
     return [dict(t, offscreen=True) for t in records(seed)]
 
 
+def transfer_records(seed):
+    """New criteria and phrasing, disjoint from both earlier speech draws."""
+    # Exclude source rows by their original id, even if the displayed
+    # attributes or the question about the record were different.
+    prior = set()
+    for name in ("az","bc"):
+        file = ROOT/"Research"/"measurements"/"agent-012"/("run-web-records-"+name+".json")
+        for t in json.loads(file.read_bytes())["packet"]["tasks"]:
+            prior.update(label.split(" · ")[0] for label in t["trial"]["initial"]["rows"])
+    if digest(RECORDS) != RECORDS_SHA:
+        raise ValueError("Changed data")
+    data = json.loads(RECORDS.read_bytes())
+    days = [r for r in data["bikes"]["rows"] if r[0] not in prior]
+    cars = [r for r in data["cars"]["rows"] if f"车号 {r[0]}" not in prior]
+    rng = random.Random(seed)
+    tasks = []
+
+    def append(name, labels, first, wanted, prompt, change, view):
+        options = [n for n in range(6) if n != first]
+        initial = {rng.choice([n for n in options if n in wanted]),
+                   rng.choice([n for n in options if n not in wanted])}
+        case = board(name,labels,{labels[i] for i in initial},{labels[i] for i in wanted},view,
+                     prompt,pixels=True,update=change,first=labels[first])
+        case.update(spoken=True,captureQueue=True,offscreen=True)
+        tasks.append(case)
+
+    # Require a cross-column revision with preservation. The retained
+    # row can itself be among the two largest values of the new field.
+    for _ in range(1000):
+        rows = rng.sample(cars,6)
+        if all(len({r[j] for r in rows}) == 6 for j in (1,2)):
+            break
+    else:
+        raise ValueError("Cannot find unique levels")
+    first = min(range(6),key=lambda n:rows[n][1])
+    remaining = [n for n in range(6) if n!=first]
+    wanted = set(sorted(remaining,key=lambda n:rows[n][2])[-2:]) | {first}
+    append("carry", [f"车号 {code} · 车重 {weight} · 马力 {hp}" for code,hp,weight in rows],
+           first,wanted,"先选马力最小的车，之后全选，切到已完成。",
+           "改主意了，刚才选的那辆要留下。其余车辆中再选最重的两辆。只给这三辆打勾，显示待办项。","Active")
+
+    # No field contains either the group decision or the sum used by
+    # the next task. The referee computes those from source records.
+    for _ in range(1000):
+        rows = rng.sample(days,6)
+        if 2 <= sum(r[1] for r in rows) <= 4 and len({r[3] for r in rows})==6:
+            break
+    else:
+        raise ValueError("Not enough days in both groups")
+    first = min(range(6),key=lambda n:rows[n][3])
+    wanted = {max((n for n in range(6) if rows[n][1]==k),key=lambda n:rows[n][3]) for k in (0,1)}
+    append("strata", [f"{d} · {'工作日' if work else '休息日'} · 注册 {subscribers}" for d,work,_,subscribers in rows],
+           first,wanted,"注册用户租车量最少的那天先打勾，然后选中全部日期，查看待办。",
+           "重来，把工作日和休息日分开，每组只选注册租车量最高的那一天。其余都去掉勾，切到已完成。","Completed")
+
+    unused = [d for d in days if d not in rows]
+    for _ in range(1000):
+        rows = rng.sample(unused,6)
+        totals = [a+b for _,_,a,b in rows]
+        if len(set(totals)) == len({r[2] for r in rows}) == 6:
+            break
+    else:
+        raise ValueError("Ties in source data")
+    first = min(range(6),key=lambda n:rows[n][2])
+    wanted = set(sorted(range(6), key=totals.__getitem__)[-2:])
+    append("aggregate",[f"{d} · 注册 {b} · 临时 {a}" for d,_,a,b in rows],
+           first,wanted,"临时租车最少的日期放在第一步勾选，再选其余各天，查看待办。",
+           "改一下，每天的注册和临时两项加起来，只给合计最高的两天打勾，其他日期取消勾选，最后看已完成。","Completed")
+    rng.shuffle(tasks)
+    return tasks
+
+
 def browser_trial(trial):
     # Only an empty text instruction, six visible rows and the initial
     # checkboxes reach WebKit. The microphone receives synthetic PCM.
@@ -306,6 +380,28 @@ def speak_to_browser(command, trial, env):
                         actor.wait(2)
                     except subprocess.TimeoutExpired:
                         actor.kill()
+
+
+def review_development(path, *, replay=False):
+    # These known cases share the original oracle but no longer have
+    # an unseen draw. Never merge their grades into the frozen totals.
+    stages = []
+    for sample in json.loads(path.read_bytes())["development"]:
+        wave = sample["source"]
+        if wave not in ("bc", "bd"):
+            raise ValueError("Unknown source campaign")
+        source = json.loads(path.with_name(f"run-web-records-{wave}.json").read_bytes())
+        receipt, start = sample["receipt"], sample["start"]
+        task, = (t for t in source["packet"]["tasks"] if t["id"] == receipt["id"])
+        result = receipt["result"]
+        if (not task["offscreen"] or start["id"] != task["id"] or receipt["issue"]
+                or not source["receipts"][-1][1]["at"] <= start["at"] <= receipt["at"]
+                or grade(task, result) != receipt["score"] or not browser_trace(task, result)):
+            raise ValueError("Invalid development result")
+        if replay:
+            replay_browser(task, result)
+        stages.append((sample["phase"], wave, task["id"], receipt["score"]["passed"]))
+    return stages
 
 
 def replay_browser(task, result):
@@ -357,7 +453,7 @@ def webpages(seed, names):
     return tasks
 
 
-SUITES = {"mixed": generate, "transfer": transfer, "challenge": challenge, "lists": lists, "holdout": holdout, "spoken": spoken, "records": records, "web-records": web_records}
+SUITES = {"mixed": generate, "transfer": transfer, "challenge": challenge, "lists": lists, "holdout": holdout, "spoken": spoken, "records": records, "web-records": web_records, "web-transfer": transfer_records}
 
 
 def duplex_pass(result, *, offscreen=False):
@@ -583,6 +679,8 @@ def main():
     suite.add_argument("--transfer", dest="suite", action="store_const", const="transfer", help="ten visual environments")
     suite.add_argument("--challenge", dest="suite", action="store_const", const="challenge", help="twelve additional upstream environments")
     suite.add_argument("--holdout", dest="suite", action="store_const", const="holdout", help="twelve disjoint upstream task families")
+    suite.add_argument("--web-transfer", dest="suite", action="store_const", const="web-transfer",
+                       help="three revised speech tasks with disjoint UCI rows in an isolated browser")
     suite.add_argument("--web-records", dest="suite", action="store_const", const="web-records",
                        help="use an isolated offscreen WebKit process, without native desktop input")
     suite.add_argument("--records", dest="suite", action="store_const", const="records",
@@ -599,12 +697,17 @@ def main():
     action.add_argument("--freeze", action="store_true")
     action.add_argument("--batch", type=int, choices=[1, 2, 3])
     action.add_argument("--report", action="store_true")
-    action.add_argument("--replay-web", action="store_true",help="Rebuild the three offscreen episodes without an API")
+    action.add_argument("--replay-web", action="store_true",help="Rebuild an offscreen batch or development study without an API")
     args = parser.parse_args()
     if args.replay_web:
         bundle = json.loads(Path(args.name).read_text())
-        assert bundle["lock"]["suite"] == "web-records" and len(bundle["receipts"])==3
-        for task, (_,entry) in zip(web_records(int(bundle["packet"]["seed"])),bundle["receipts"]):
+        if "development" in bundle:
+            print("PASS · development only", review_development(Path(args.name), replay=True))
+            return
+        assert bundle["lock"]["suite"] in ("web-records","web-transfer") and len(bundle["receipts"])==3
+        tasks = SUITES[bundle["lock"]["suite"]](int(bundle["packet"]["seed"]))
+        assert tasks == bundle["packet"]["tasks"] and len(tasks) == len(bundle["receipts"])
+        for task, (_,entry) in zip(tasks,bundle["receipts"]):
             assert entry["id"]==task["id"] and grade(task,entry["result"])==entry["score"]
             if entry["result"]:
                 replay_browser(task, entry["result"])
@@ -615,13 +718,13 @@ def main():
     folder = ROOT / ".build" / ("blind-" + args.name)
     lock = folder / "lock.json"
     packet = folder / "tasks.json"
-    if args.visual_areas and (not args.freeze or args.suite in ("lists", "spoken", "records", "web-records")):
+    if args.visual_areas and (not args.freeze or args.suite in ("lists", "spoken", "records", "web-records", "web-transfer")):
         parser.error("visual selection is fixed when a web campaign is frozen")
-    if args.dual_asr and (not args.freeze or args.suite not in ("spoken", "records", "web-records")):
+    if args.dual_asr and (not args.freeze or args.suite not in ("spoken", "records", "web-records", "web-transfer")):
         parser.error("speech review must be chosen before generating a spoken task list")
     if args.freeze:
         candidate = fingerprint()
-        if args.suite in ("records", "web-records"):
+        if args.suite in ("records", "web-records", "web-transfer"):
             if digest(RECORDS) != RECORDS_SHA:
                 raise ValueError("Unexpected source file")
             if args.suite == "records":
