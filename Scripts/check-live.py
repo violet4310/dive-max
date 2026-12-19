@@ -3,6 +3,7 @@
 import base64
 import json
 import struct
+import sys
 import subprocess
 import threading
 import time
@@ -12,6 +13,16 @@ from pathlib import Path
 
 passed = set()
 follow_tickets = []
+# The optional timing mode moves the same final transcript through one
+# polling period. Measure from its release, never include the test delay.
+phase = None
+measure = {}
+if sys.argv[1:2] == ["--duplex-timing"]:
+    if len(sys.argv) != 4 or sys.argv[2] not in ("debug","baseline"):
+        raise SystemExit("Usage: --duplex-timing debug|baseline 0..514")
+    phase = int(sys.argv[3])
+    if not 0 <= phase < 515:
+        raise SystemExit("Use a phase within the 515 ms sampling period")
 
 
 class Live(BaseHTTPRequestHandler):
@@ -68,6 +79,112 @@ class Live(BaseHTTPRequestHandler):
             self.send({"type": "response.done", "response": {"status": "completed"}})
         else:
             self.send({"serverContent": {"turnComplete": True}})
+
+    def duplex(self, intro):
+        # The mock emits a reply before transcription is final, then replays
+        # stale events during a second turn. No real microphone or API key.
+        assert intro["type"] == "session.create"
+        assert [t["name"] for t in intro["session"]["tools"]] == ["task_status"]
+        assert intro["extension"]["video"] == {"frame_format": "JPEG", "frame_rate": 2}
+        self.send({"event":"open","payload":{}})
+        self.send({"type":"session.created"})
+        heard = quiet = ends = feedback = 0
+        speaking = cancelled = replacement = False
+        frames = []
+        audio = base64.b64encode(bytes([1,0]) * 4608).decode()
+        asr = "conversation.item.input_audio_transcription."
+        while True:
+            item = self.packet()
+            kind = item["type"]
+            if kind == "session.close":
+                break
+            if kind == "response.cancel":
+                cancelled = True
+                self.send({"type":"response.canceled","response_id":"first"})
+            if kind == "input_image_buffer.append":
+                frame = base64.b64decode(item["image"])
+                assert len(frame) < 100000 and frame.startswith(bytes([255,216]))
+                if phase is not None:
+                    measure["changed" if frames else "initial"] = time.monotonic_ns()
+                frames.append(sha256(frame).hexdigest())
+            if kind == "conversation.item.create":
+                if phase is not None:
+                    measure["feedback"] = time.monotonic_ns()
+                feedback += 1
+                assert item["items"][0]["call_id"] == "feedback"
+                assert "沙丘" in json.loads(item["items"][0]["content"][0]["text"])["播报文本"]
+            if kind == "speech_text_buffer.replacement.append":
+                assert "沙丘" in item["text"] and "错误" not in item["text"]
+                replacement = True
+            if kind == "speech_text_buffer.replacement.commit":
+                assert replacement and feedback == 1
+                self.send({"type":"response.output_audio.started","response_id":"second"})
+                self.send({"type":"response.output_audio.delta","response_id":"second","delta":audio})
+                self.send({"type":"response.output_text.done","response_id":"second","text":"海岸"})
+                self.send({"type":"response.output_audio.done","response_id":"second"})
+                continue
+            if kind != "input_audio_buffer.append":
+                continue
+            pcm = base64.b64decode(item["audio"])
+            assert 0 < len(pcm) <= 640 and len(pcm)%2 == 0
+            heard += len(pcm)
+            # Five additional loud blocks remained in the microphone
+            # queue when editing ended. Their bytes are still private.
+            if heard <= 640 * 15:
+                assert not any(pcm), "microphone speech leaked during keyboard edit"
+                if heard == 5 * 640:
+                    self.send({"type":asr+"started","item_id":"retired"})
+                    self.send({"type":asr+"completed","item_id":"retired","transcript":"点击海岸"})
+                    self.send({"type":"response.output_text.delta","response_id":"typing","delta":"旧的回复"})
+            loud = any(abs(n) > 1500 for n, in struct.iter_unpack("<h",pcm))
+            if loud:
+                quiet = 0
+                if not speaking and ends < 2:
+                    speaking = True
+                    identifier = str(ends + 1)
+                    self.send({"type":asr+"started","item_id":identifier})
+                    self.send({"type":asr+"delta","item_id":identifier,"delta":"点击错误目标"})
+                    if not ends:
+                        self.send({"type":asr+"completed","item_id":"retired","transcript":"点击海岸"})
+                        self.send({"type":"response.output_text.delta","response_id":"typing","delta":"旧回复"})
+                    if ends:
+                        self.send({"type":asr+"completed","item_id":"1","transcript":"点击还原"})
+                        self.send({"type":"response.output_audio.delta","response_id":"first","delta":audio})
+                        self.send({"type":"response.output_text.done","response_id":"first","text":"海岸"})
+                        self.send({"type":"response.done","response_id":"first"})
+            elif speaking:
+                quiet += len(pcm)
+                if quiet < 32 * 440:
+                    continue
+                speaking = False
+                ends += 1
+                if ends == 1:
+                    assert len(frames) == 1
+                    self.send({"type":"response.output_audio.started","response_id":"first"})
+                    self.send({"type":"response.output_text.delta","response_id":"first","delta":"当前是山景"})
+                    # Untagged, unrelated and duplicate final captions cannot
+                    # determine the next turn's target, even before final ASR.
+                    self.send({"type":"response.output_text.done","text":"海岸"})
+                    self.send({"type":"response.output_text.done","response_id":"typing","text":"海岸"})
+                    self.send({"type":"response.output_text.done","response_id":"first","text":"雪山。"})
+                    self.send({"type":"response.output_text.done","response_id":"first","text":"海岸"})
+                    self.send({"type":"response.output_audio.delta","response_id":"first","delta":audio})
+                    self.send({"type":asr+"completed","item_id":"1","transcript":"现在是什么画面？"})
+                elif ends == 2:
+                    call = {"type":"response.function_call_arguments.done",
+                            "items":[{"call_id":"feedback","name":"task_status","arguments":"{}"}]}
+                    self.send(call)
+                    if phase is not None:
+                        # Only the mock recognizer knows the phase. Neither
+                        # encoder nor player receives the baseline timestamp.
+                        delta = time.monotonic_ns() - measure["initial"]
+                        time.sleep(((phase*1_000_000-delta) % 515_000_000) / 1_000_000_000)
+                        measure["final"] = time.monotonic_ns()
+                    self.send({"type":asr+"completed","item_id":"2","transcript":"点击沙丘"})
+                    self.send(call)
+                    self.send({"type":asr+"completed","item_id":"2","transcript":"点击还原"})
+        assert ends == 2 and len(set(frames)) == 2 and heard > 64000 and feedback == 1 and cancelled and replacement
+        passed.add("duplex")
 
     def follow(self, intro):
         start = json.loads(intro["session"]["instructions"].splitlines()[-1])
@@ -248,7 +365,7 @@ class Live(BaseHTTPRequestHandler):
         cancel = self.path.startswith("/stop?")
         self.openai = cancel or self.path.startswith("/openai?")
         self.close_connection = True
-        self.seed = self.path.startswith(("/seed?", "/correction?", "/refresh?", "/follow?", "/clicks?"))
+        self.seed = self.path.startswith(("/seed?", "/correction?", "/refresh?", "/follow?", "/clicks?", "/duplex?"))
         assert self.openai or self.path == "/gemini" or self.seed
         key = self.headers["Sec-WebSocket-Key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
         self.send_response(101, "Switching Protocols")
@@ -257,6 +374,8 @@ class Live(BaseHTTPRequestHandler):
         self.send_header("Sec-WebSocket-Accept", base64.b64encode(sha1(key.encode()).digest()).decode())
         self.end_headers()
         intro = self.packet()
+        if self.path.startswith("/duplex?"):
+            return self.duplex(intro)
         if self.path.startswith("/clicks?"):
             return self.check_clicks(intro)
         if self.path.startswith("/follow?"):
@@ -344,10 +463,26 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Live) as server:
     worker.start()
     try:
         exe = Path(__file__).resolve().parents[1] / ".build/debug/DiveMax"
-        subprocess.run([exe, "--live-check", str(server.server_port)], check=True, timeout=60)
+        if phase is not None:
+            exe = exe.parents[1]/sys.argv[2]/"DiveMax"
+            before = sha256(exe.read_bytes()).hexdigest()
+        subprocess.run([exe, "--duplex-check", str(server.server_port)], check=True, timeout=40)
+        if phase is not None:
+            assert before == sha256(exe.read_bytes()).hexdigest() and passed == {"duplex"}
+            assert set(measure) == {"initial","final","feedback","changed"}
+            origin = measure["initial"]
+            offsets = {k:(t-origin)//1000 for k,t in measure.items()}
+            assert 0 < offsets["final"] < min(offsets["feedback"],offsets["changed"])
+            print("TIMING",json.dumps(dict(client=sys.argv[2],binary=before,phaseMS=phase,offsetUS=offsets)))
+            raise SystemExit(0)
+        if sys.argv[1:] == ["--duplex-only"]:
+            assert passed == {"duplex"}, passed
+            raise SystemExit(0)
+        subprocess.run([exe, "--live-check", str(server.server_port)], check=True, timeout=80)
     finally:
         server.shutdown()
     assert passed == {
+        "duplex",
         "openai",
         "gemini",
         "stop",
@@ -358,4 +493,4 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Live) as server:
         "resumed",
         "names",
     }, passed
-    print("PASS · all nine connections closed · no key or remote service")
+    print("PASS · all ten connections closed · no key or remote service")

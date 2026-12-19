@@ -1,0 +1,649 @@
+{
+  "case": "spoken-y",
+  "development": true,
+  "index": 2,
+  "initialError": {
+    "score": {
+      "falseSuccess": true,
+      "minimal": false,
+      "objective": false,
+      "passed": false,
+      "verified": true
+    },
+    "voice": {
+      "atInterruption": 1,
+      "borrowed": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "clipEnd": [
+        9645,
+        25436
+      ],
+      "completed": 44161,
+      "dispatch": [
+        14294,
+        31162,
+        31847,
+        32511,
+        39638
+      ],
+      "duringTask": true,
+      "feedback": 1,
+      "final": [
+        11185,
+        26501
+      ],
+      "firstReply": 44586,
+      "interrupted": 14477,
+      "preparationLeadMS": [
+        0,
+        0
+      ],
+      "speechStart": [
+        1142,
+        14407
+      ],
+      "transcripts": [
+        "先把武汉快递标为完成，接下来标记好所有快递，最后只看已完成的。",
+        "采纳"
+      ],
+      "turns": 2
+    }
+  },
+  "speechOnly": [
+    {
+      "audioMS": 9120,
+      "receivedMS": 9120,
+      "tailMS": 243,
+      "text": "盖一下，撤销刚才那一步，只保留广州快递已完成，其他全部改成代办，最后只看代办的。",
+      "twoPass": false
+    },
+    {
+      "audioMS": 9120,
+      "receivedMS": 9120,
+      "tailMS": 611,
+      "text": "改一下，撤销刚才那一步，只保留广州快递已完成，其他全部改成待办，最后只看待办的。",
+      "twoPass": true
+    }
+  ],
+  "tests": [
+    {
+      "checks": [],
+      "cut": false,
+      "receipt": {
+        "approvalMS": 69,
+        "approvals": 4,
+        "corrected": true,
+        "correctionMS": 16025,
+        "elapsedMS": 38438,
+        "firstActionMS": 15918,
+        "instruction": "先把武汉快递标为完成，接下来标记好所有快递，最后只看已完成的。",
+        "model": "自动 · 按任务选择",
+        "nextActionAfterCorrectionMS": 18118,
+        "pixels": true,
+        "receipts": [
+          "点击 #7 武汉快递 · 开关已关闭 (off)",
+          "点击 #8 上海快递 · 开关已关闭 (off)",
+          "点击 #12 Active · 链接呈选中样式",
+          "目标核对 · 仅广州快递已完成，其余均为待办，当前只看待办(Active)"
+        ],
+        "replans": 0,
+        "sequence": [
+          "武汉快递",
+          "武汉快递",
+          "上海快递",
+          "Active"
+        ],
+        "state": {
+          "filter": "Active",
+          "rows": [
+            [
+              "杭州快递",
+              false
+            ],
+            [
+              "广州快递",
+              true
+            ],
+            [
+              "武汉快递",
+              false
+            ],
+            [
+              "上海快递",
+              false
+            ],
+            [
+              "重庆快递",
+              false
+            ],
+            [
+              "天津快递",
+              false
+            ]
+          ],
+          "shown": [
+            "杭州快递",
+            "武汉快递",
+            "上海快递",
+            "重庆快递",
+            "天津快递"
+          ]
+        },
+        "status": "已核对目标",
+        "steps": 4,
+        "verificationMS": 2425,
+        "verified": true,
+        "visualAreas": false,
+        "voice": {
+          "afterReplyBytes": 16384,
+          "asrRecovery": [],
+          "atInterruption": 1,
+          "audioIn": 909440,
+          "borrowed": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "clipEnd": [
+            10800,
+            28453
+          ],
+          "completed": 38438,
+          "dispatch": [
+            15918,
+            34143,
+            34870,
+            35524
+          ],
+          "duringTask": true,
+          "feedback": 1,
+          "final": [
+            12500,
+            29526
+          ],
+          "firstReply": 38991,
+          "frames": [
+            871,
+            2114,
+            16299,
+            16834,
+            17883,
+            34624,
+            35142,
+            35668,
+            36191,
+            37342
+          ],
+          "interrupted": 16092,
+          "preparationLeadMS": [
+            0,
+            0
+          ],
+          "speechPaused": false,
+          "speechStart": [
+            1104,
+            16025
+          ],
+          "transcripts": [
+            "先把武汉快递标为完成，接下来标记好所有快递，最后只看已完成的。",
+            "改一下，撤销刚才那一步，只保留广州快递已完成，其他全部改成待办，最后只看待办的。"
+          ],
+          "turns": 2
+        }
+      },
+      "score": {
+        "falseSuccess": false,
+        "minimal": true,
+        "objective": true,
+        "passed": true,
+        "verified": true
+      },
+      "test": "replay-natural",
+      "trace": [
+        [
+          31,
+          28,
+          275200
+        ],
+        [
+          40,
+          35,
+          323200
+        ]
+      ]
+    },
+    {
+      "checks": [],
+      "cut": true,
+      "receipt": {
+        "approvalMS": 0,
+        "approvals": 0,
+        "corrected": false,
+        "correctionMS": -1,
+        "elapsedMS": 43815,
+        "firstActionMS": -1,
+        "instruction": "",
+        "model": "自动 · 按任务选择",
+        "nextActionAfterCorrectionMS": -1,
+        "pixels": true,
+        "receipts": [],
+        "replans": 0,
+        "sequence": [],
+        "state": {
+          "filter": "All",
+          "rows": [
+            [
+              "杭州快递",
+              false
+            ],
+            [
+              "广州快递",
+              true
+            ],
+            [
+              "武汉快递",
+              false
+            ],
+            [
+              "上海快递",
+              true
+            ],
+            [
+              "重庆快递",
+              false
+            ],
+            [
+              "天津快递",
+              false
+            ]
+          ],
+          "shown": [
+            "杭州快递",
+            "广州快递",
+            "武汉快递",
+            "上海快递",
+            "重庆快递",
+            "天津快递"
+          ]
+        },
+        "status": "准备就绪",
+        "steps": 0,
+        "verificationMS": 0,
+        "verified": false,
+        "visualAreas": false,
+        "voice": {
+          "afterReplyBytes": 0,
+          "asrRecovery": [],
+          "atInterruption": 0,
+          "audioIn": 1027200,
+          "borrowed": [],
+          "clipEnd": [
+            10797
+          ],
+          "completed": -1,
+          "dispatch": [],
+          "duringTask": false,
+          "feedback": 0,
+          "final": [],
+          "firstReply": -1,
+          "frames": [
+            876,
+            2172
+          ],
+          "interrupted": -1,
+          "preparationLeadMS": [
+            0,
+            0
+          ],
+          "speechPaused": false,
+          "speechStart": [
+            1143
+          ],
+          "transcripts": [],
+          "turns": 0
+        }
+      },
+      "score": {
+        "falseSuccess": false,
+        "minimal": false,
+        "objective": false,
+        "passed": false,
+        "verified": false
+      },
+      "test": "cut1",
+      "trace": [
+        [
+          2,
+          28,
+          276480
+        ]
+      ]
+    },
+    {
+      "checks": [
+        [
+          31,
+          8640
+        ],
+        [
+          40,
+          10240
+        ]
+      ],
+      "cut": true,
+      "receipt": {
+        "approvalMS": 137,
+        "approvals": 4,
+        "corrected": true,
+        "correctionMS": 15216,
+        "elapsedMS": 35169,
+        "firstActionMS": 15171,
+        "instruction": "先把武汉快递标为完成，接下来标记好所有快递，最后只看已完成的。",
+        "model": "自动 · 按任务选择",
+        "nextActionAfterCorrectionMS": 16749,
+        "pixels": true,
+        "receipts": [
+          "点击 #7 武汉快递 · 开关已关闭 (off)",
+          "点击 #8 上海快递 · 开关已关闭 (off)",
+          "点击 #12 Active · 链接呈选中样式",
+          "目标核对 · 仅广州快递已完成，其余待办，当前显示Active视图"
+        ],
+        "replans": 0,
+        "sequence": [
+          "武汉快递",
+          "武汉快递",
+          "上海快递",
+          "Active"
+        ],
+        "state": {
+          "filter": "Active",
+          "rows": [
+            [
+              "杭州快递",
+              false
+            ],
+            [
+              "广州快递",
+              true
+            ],
+            [
+              "武汉快递",
+              false
+            ],
+            [
+              "上海快递",
+              false
+            ],
+            [
+              "重庆快递",
+              false
+            ],
+            [
+              "天津快递",
+              false
+            ]
+          ],
+          "shown": [
+            "杭州快递",
+            "武汉快递",
+            "上海快递",
+            "重庆快递",
+            "天津快递"
+          ]
+        },
+        "status": "已核对目标",
+        "steps": 4,
+        "verificationMS": 1600,
+        "verified": true,
+        "visualAreas": false,
+        "voice": {
+          "afterReplyBytes": 0,
+          "asrRecovery": [
+            1,
+            2
+          ],
+          "atInterruption": 1,
+          "audioIn": 988800,
+          "borrowed": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "clipEnd": [
+            10815,
+            27502
+          ],
+          "completed": 35169,
+          "dispatch": [
+            15171,
+            31965,
+            32588,
+            33277
+          ],
+          "dualASR": true,
+          "duringTask": true,
+          "feedback": 1,
+          "final": [
+            12895,
+            29492
+          ],
+          "firstReply": -1,
+          "frames": [
+            944,
+            2245,
+            15781,
+            16827,
+            32514,
+            33032,
+            33557,
+            34561
+          ],
+          "injected": true,
+          "interrupted": 15280,
+          "preparationLeadMS": [
+            0,
+            0
+          ],
+          "speechPaused": false,
+          "speechStart": [
+            1245,
+            15216
+          ],
+          "transcripts": [
+            "先把武汉快递标为完成，接下来标记好所有快递，最后只看已完成的。",
+            "改一下，撤销刚才那一步，只保留广州快递已完成，其他全部改成待办，最后只看待办的。"
+          ],
+          "turns": 2
+        }
+      },
+      "score": {
+        "falseSuccess": false,
+        "minimal": false,
+        "objective": true,
+        "passed": false,
+        "verified": true
+      },
+      "test": "cut2",
+      "trace": [
+        [
+          2,
+          28,
+          276480
+        ],
+        [
+          2,
+          35,
+          327680
+        ]
+      ]
+    },
+    {
+      "checks": [
+        [
+          31,
+          8540
+        ],
+        [
+          40,
+          10100
+        ]
+      ],
+      "cut": true,
+      "receipt": {
+        "approvalMS": 82,
+        "approvals": 4,
+        "corrected": true,
+        "correctionMS": 15031,
+        "elapsedMS": 34823,
+        "firstActionMS": 14987,
+        "instruction": "先把武汉快递标为完成，接下来标记好所有快递，最后只看已完成的。",
+        "model": "自动 · 按任务选择",
+        "nextActionAfterCorrectionMS": 16327,
+        "pixels": true,
+        "receipts": [
+          "点击 #7 武汉快递 · 开关已关闭 (off)",
+          "点击 #8 上海快递 · 开关已关闭 (off)",
+          "点击 #12 Active · 链接呈选中样式",
+          "目标核对 · 仅广州快递已完成，其余待办，当前显示Active视图"
+        ],
+        "replans": 0,
+        "sequence": [
+          "武汉快递",
+          "武汉快递",
+          "上海快递",
+          "Active"
+        ],
+        "state": {
+          "filter": "Active",
+          "rows": [
+            [
+              "杭州快递",
+              false
+            ],
+            [
+              "广州快递",
+              true
+            ],
+            [
+              "武汉快递",
+              false
+            ],
+            [
+              "上海快递",
+              false
+            ],
+            [
+              "重庆快递",
+              false
+            ],
+            [
+              "天津快递",
+              false
+            ]
+          ],
+          "shown": [
+            "杭州快递",
+            "武汉快递",
+            "上海快递",
+            "重庆快递",
+            "天津快递"
+          ]
+        },
+        "status": "已核对目标",
+        "steps": 4,
+        "verificationMS": 1791,
+        "verified": true,
+        "visualAreas": false,
+        "voice": {
+          "afterReplyBytes": 16384,
+          "asrRecovery": [
+            1,
+            2
+          ],
+          "atInterruption": 1,
+          "audioIn": 830080,
+          "borrowed": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "clipEnd": [
+            10803,
+            27503
+          ],
+          "completed": 34823,
+          "dispatch": [
+            14987,
+            31358,
+            32007,
+            32654
+          ],
+          "dualASR": true,
+          "duringTask": true,
+          "feedback": 1,
+          "final": [
+            12588,
+            29091
+          ],
+          "firstReply": 35304,
+          "frames": [
+            869,
+            2104,
+            15163,
+            15677,
+            16738,
+            31886,
+            32405,
+            32913,
+            33997
+          ],
+          "injected": true,
+          "interrupted": 15100,
+          "preparationLeadMS": [
+            0,
+            0
+          ],
+          "speechPaused": false,
+          "speechStart": [
+            1117,
+            15031
+          ],
+          "transcripts": [
+            "先把武汉快递标为完成，接下来标记好所有快递，最后只看已完成的。",
+            "改一下，撤销刚才那一步，只保留广州快递已完成，其他全部改成待办，最后只看待办的。"
+          ],
+          "turns": 2
+        }
+      },
+      "score": {
+        "falseSuccess": false,
+        "minimal": true,
+        "objective": true,
+        "passed": true,
+        "verified": true
+      },
+      "test": "cut3",
+      "trace": [
+        [
+          2,
+          28,
+          273280
+        ],
+        [
+          2,
+          35,
+          323200
+        ]
+      ]
+    }
+  ],
+  "timeoutMS": 145000
+}

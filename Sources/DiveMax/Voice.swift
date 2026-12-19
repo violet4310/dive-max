@@ -1,5 +1,4 @@
 import AppKit
-import Speech
 import AVFoundation
 import Combine
 
@@ -18,30 +17,26 @@ final class Voice: ObservableObject {
     @Published private(set) var meter: Float = 0
     @Published var problem: String? { didSet { if problem != nil { onProblem() } } }
     var onProblem: () -> Void = {}
-    private var forwarding: LivePCM?
     var onPartial: (String) -> Void = { _ in }
     var onFinal: (String) -> Void = { _ in }
     var onStop: () -> Void = {}
     private var sink: AudioSink?
     private var audio: AVAudioEngine?
-    private var silence: Task<Void, Never>?
+    private var speaker: StreamPlayer?
+    private weak var duplex: DuplexSession?
     private var timeout: Task<Void, Never>?
     private var epoch = 0
     @Published private(set) var finishing = false
-    private var locale = "zh-CN"
-    private var continuous = false
     private var lastUpdate = DispatchTime.now().uptimeNanoseconds
 
     func begin(
-        language: String, continuous: Bool, forwarding: LivePCM? = nil, remote: LiveTurn? = nil,
+        remote: LiveTurn? = nil, duplex: DuplexSession? = nil, play: Bool = false,
         wake: Wake? = nil, onReady: (() -> Void)? = nil
     ) {
         stop()
-        self.forwarding = forwarding
         problem = nil
+        self.duplex = duplex
         starting = true
-        self.locale = language
-        self.continuous = continuous
         let current = epoch
         #if DEBUG
         if let wake, simulateFollowUp {
@@ -56,7 +51,7 @@ final class Voice: ObservableObject {
             do {
                 guard await AVCaptureDevice.requestAccess(for: .audio) else { throw DiveError("请在系统设置中允许麦克风访问") }
                 guard current == self.epoch else { return }
-                try await self.listen(current, remote: remote, wake: wake)
+                try await self.listen(current, remote: remote, wake: wake, play: play)
                 if self.epoch == current && self.listening { onReady?() }
             } catch {
                 guard current == self.epoch else { return }
@@ -66,39 +61,40 @@ final class Voice: ObservableObject {
         }
     }
 
-    private func listen(_ current: Int, remote: LiveTurn?, wake: Wake?) async throws {
+    private func listen(_ current: Int, remote: LiveTurn?, wake: Wake?, play: Bool) async throws {
         let engine = AVAudioEngine()
+        if let duplex, play {
+            let speaker: StreamPlayer
+            do { speaker = try StreamPlayer(engine) } catch {
+                throw DiveError("此设备无法启用回声消除，请关闭实时播报后重试")
+            }
+            self.speaker = speaker
+            duplex.onPCM = { [weak speaker] pcm in speaker?.play(pcm) }
+            duplex.flushPCM = { [weak speaker] in speaker?.flush() }
+        }
         let node = engine.inputNode
         let format = node.outputFormat(forBus: 0)
         guard format.channelCount > 0 && format.sampleRate > 0 else { throw DiveError("找不到可用的麦克风") }
         let update = inputCallback()
-        var session: AudioSink?
-        if let wake {
-            session = waitingStream(current, wake: wake)
-        } else if let remote {
-            session = try RemoteDictation(remote, update: update)
-        } else if #available(macOS 26.0, *) {
-            session = try await SpeechStream.prepare(language: locale, source: format, update: update)
-        }
-        guard epoch == current else {
-            session?.close()
-            return
-        }
-        if session == nil {
-            let status = await withCheckedContinuation { reply in
-                SFSpeechRecognizer.requestAuthorization { reply.resume(returning: $0) }
+        let stream: AudioSink
+        if let duplex {
+            stream = DuplexInput(session: duplex) { [weak self] in
+                guard self?.epoch == current else { return }
+                self?.problem = "音频转换或采集异常，已关闭实时语音"
             }
-            guard epoch == current else { return }
-            guard status == .authorized else { throw DiveError("请在系统设置中允许语音识别") }
-            session = try DictationSink(language: locale, update: update)
+        } else if let wake {
+            stream = waitingStream(current, wake: wake)
+        } else if let remote {
+            stream = try RemoteDictation(remote, update: update)
+        } else {
+            throw DiveError("请先启用胜算云实时语音")
         }
-        guard let stream = session else { throw DiveError("语音识别未就绪") }
         self.sink = stream
         audio = engine
-        let uplink = forwarding
-        node.installTap(onBus: 0, bufferSize: 1536, format: format) { [weak self] buffer, _ in
-            uplink?.feed(buffer)
-            stream.feed(buffer)
+        node.installTap(
+            onBus: 0, bufferSize: duplex == nil ? 1536 : AVAudioFrameCount(format.sampleRate / 50), format: format
+        ) { [weak self] buffer, when in
+            stream.feed(buffer, at: when)
             guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return }
             var peak: Float = 0
             for i in stride(from: 0, to: Int(buffer.frameLength), by: 12) { peak = max(peak, abs(channel[i])) }
@@ -116,7 +112,11 @@ final class Voice: ObservableObject {
         try engine.start()
         listening = true
         starting = false
-        setTimeout(current)
+        if duplex == nil { setTimeout(current) }
+    }
+
+    func showTranscript(_ text: String) {
+        if duplex != nil { partial = text }
     }
 
     private func waitingStream(_ current: Int, wake: @escaping Wake) -> WaitingInput {
@@ -150,6 +150,10 @@ final class Voice: ObservableObject {
             finish: { [weak self] in
                 guard self?.epoch == current else { return }
                 self?.resumed?.endAudio()
+            },
+            onFailure: { [weak self] in
+                guard self?.epoch == current else { return }
+                self?.problem = "音频转换不完整，已停止等待"
             })
     }
 
@@ -182,7 +186,7 @@ final class Voice: ObservableObject {
     private func receive(_ text: String, final: Bool, error: Bool, current: Int) {
         guard epoch == current else { return }
         if error {
-            problem = "听写已中断，请检查本机语音包、麦克风或输入设备"
+            problem = "听写已中断，请检查网络或麦克风"
             stop()
             return
         }
@@ -195,17 +199,7 @@ final class Voice: ObservableObject {
             if partial != text {
                 partial = text
                 onPartial(text)
-                silence?.cancel()
                 guard epoch == current else { return }
-                // Remote ASR may leave the partial text unchanged while
-                // the user is speaking. Let its VAD or explicit release
-                // finalize the turn instead of treating network lag as silence.
-                if !finishing && !final && !(sink is RemoteDictation || sink is WaitingInput) {
-                    silence = Task { [weak self] in
-                        do { try await sleepMS(1050) } catch { return }
-                        if self?.epoch == current { self?.finishTurn() }
-                    }
-                }
             }
             if final { commitFinal(text) }
         }
@@ -220,22 +214,13 @@ final class Voice: ObservableObject {
     }
 
     @available(macOS 26.0, *)
-    func replay(_ file: AVAudioFile, forwarding: LivePCM? = nil, remote: LiveTurn? = nil, onBegin: (() -> Void)? = nil)
+    func replay(_ file: AVAudioFile, remote: LiveTurn, onBegin: (() -> Void)? = nil)
         async throws
     {
         stop()
         problem = nil
         let current = epoch
-        let stream: AudioSink
-        if let remote {
-            stream = try RemoteDictation(remote, update: inputCallback())
-        } else if let local = try await SpeechStream.prepare(
-            language: "zh-CN", source: file.processingFormat, update: inputCallback())
-        {
-            stream = local
-        } else {
-            throw DiveError("未安装本机中文语音资源")
-        }
+        let stream = try RemoteDictation(remote, update: inputCallback())
         guard epoch == current else {
             stream.close()
             throw CancellationError()
@@ -245,7 +230,7 @@ final class Voice: ObservableObject {
         onBegin?()
         while file.framePosition < file.length && epoch == current && !finishing {
             let frames: AVAudioFrameCount =
-                remote == nil ? 1536 : AVAudioFrameCount(file.processingFormat.sampleRate / 50)
+                AVAudioFrameCount(file.processingFormat.sampleRate / 50)
             guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: frames) else {
                 throw DiveError("音频读取失败")
             }
@@ -260,7 +245,6 @@ final class Voice: ObservableObject {
                 let peak = (0..<Int(buffer.frameLength)).reduce(Float.zero) { max($0, abs(samples[$1])) }
                 meter = max(meter * 0.65, min(1, peak * 5))
             }
-            forwarding?.feed(buffer)
             stream.feed(buffer)
             if onBegin == nil { try await sleepMS(12) } else { await Task.yield() }
         }
@@ -273,6 +257,10 @@ final class Voice: ObservableObject {
     // User release and silence both end the input, never promote tentative
     // words to an action. Only the recognizer's final callback commits a turn.
     func finishTurn() {
+        if duplex != nil {
+            onStop()
+            return
+        }
         if waiting {
             stop()
             onIdle()
@@ -281,7 +269,6 @@ final class Voice: ObservableObject {
         guard let sink, !finishing else { return }
         finishing = true
         endRecording()
-        silence?.cancel()
         timeout?.cancel()
         let current = epoch
         timeout = Task { [weak self] in
@@ -301,13 +288,13 @@ final class Voice: ObservableObject {
     }
 
     private func commitFinal(_ text: String) {
-        let more = continuous
         stop()
         onFinal(text)
-        if more { begin(language: locale, continuous: true) }
     }
 
     private func endRecording() {
+        speaker?.flush()
+        speaker = nil
         audio?.stop()
         audio?.inputNode.removeTap(onBus: 0)
         audio = nil
@@ -316,14 +303,12 @@ final class Voice: ObservableObject {
 
     func stop() {
         epoch += 1
+        duplex?.close()
+        duplex = nil
         gate = SpeechGate()
         resumed = nil
         waiting = false
-        continuous = false
-        forwarding = nil
-        silence?.cancel()
         timeout?.cancel()
-        silence = nil
         timeout = nil
         starting = false
         endRecording()

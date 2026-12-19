@@ -18,7 +18,7 @@ final class Walkthrough: ObservableObject {
                 "Gemini Flash Lite   ·   流式执行两步，逐步核对",
             ]
         }
-        return ["系统合成语音   ·   本机听写", "本机语义匹配   ·   只标注，不点击", "画布控件   ·   显示编号", "本机语义匹配   ·   换场景，再改标题"]
+        return ["选择场景", "只标注，不点击", "画布控件   ·   显示编号", "换场景，再改标题"]
     }
     private var offset = 0
     private var clock = Stopwatch()
@@ -51,8 +51,7 @@ final class Walkthrough: ObservableObject {
             desk.studio.edit(2)
             desk.studio.poster.title = "向光而行"
         } else {
-            guard LocalFiles.installed != nil else { throw DiveError("离线演示需要安装本机模型") }
-            desk.mode = .local
+            desk.mode = .off
             desk.pace = .guided
         }
         let bounds = CGRect(x: 0, y: 0, width: 1000, height: 760)
@@ -105,14 +104,8 @@ final class Walkthrough: ObservableObject {
         defer { finished = true }
         try await sleepMS(1050)
         if cloud { return try await performCloud() }
-        let file = try AVAudioFile(forReading: URL(fileURLWithPath: ".build/command.aiff"))
-        try await desk.voice.replay(file) { self.offset = self.clock.ms }
-        try await Bench.waitFor(desk.pilot)
-        guard desk.studio.poster.place == .sea, desk.pilot.steps == 1 else { throw DiveError("听写失败") }
-        print(desk.lastCommand, desk.pilot.status)
-        fflush(stdout)
-        try await sleepMS(1300)
-        let goals = ["哪里可以调整月亮，指给我就好", "显示编号", "我想把风景换成金黄色的沙漠，然后把标题改为「风的方向」"]
+        let goals = ["点击海岸", "标注月亮", "显示编号", "点击沙丘，然后把标题改为「风的方向」"]
+        chapter = -1
         for goal in goals {
             chapter += 1
             desk.draft = goal
@@ -120,17 +113,19 @@ final class Walkthrough: ObservableObject {
             desk.send(goal)
             try await Bench.waitFor(desk.pilot)
             let ok =
-                chapter == 1
-                ? desk.studio.marks == [5] && desk.pilot.steps == 0
-                : chapter == 2
-                    ? desk.studio.numbers && desk.studio.marks.count == 8
-                    : desk.studio.poster.place == .dune && desk.studio.poster.title == "风的方向" && desk.pilot.steps == 4
+                chapter == 0
+                ? desk.studio.poster.place == .sea
+                : chapter == 1
+                    ? desk.studio.marks == [5] && desk.pilot.steps == 0
+                    : chapter == 2
+                        ? desk.studio.numbers && desk.studio.marks.count == 8
+                        : desk.studio.poster.place == .dune && desk.studio.poster.title == "风的方向"
+                            && desk.pilot.steps == 4
             print(goal, desk.pilot.status, desk.pilot.elapsed)
             fflush(stdout)
             guard ok else { throw DiveError("场景验收失败") }
             try await sleepMS(chapter == 3 ? 2300 : 1500)
         }
-        await desk.worker.stop()
     }
     private func performCloud() async throws {
         let file = try AVAudioFile(forReading: URL(fileURLWithPath: ".build/seed-task.aiff"))
@@ -165,10 +160,12 @@ final class Walkthrough: ObservableObject {
             for row in desk.pilot.receipts { print(row.ms, row.level.rawValue, row.text.brief()) }
             fflush(stdout)
             let expected =
-                chapter == 1
-                ? desk.pilot.steps == 0 && desk.pilot.answer.uppercased().contains("DUNES")
-                : desk.pilot.steps == 2 && desk.studio.poster.place == .sea && !desk.studio.poster.moon
-                    && desk.pilot.receipts.filter({ $0.level == .verified }).count == 2
+                chapter == 0
+                ? desk.studio.poster.place == .sea
+                : chapter == 1
+                    ? desk.pilot.steps == 0 && desk.pilot.answer.uppercased().contains("DUNES")
+                    : desk.pilot.steps == 2 && desk.studio.poster.place == .sea && !desk.studio.poster.moon
+                        && desk.pilot.receipts.filter({ $0.level == .verified }).count == 2
             guard expected, desk.pilot.receipts.last?.level != .failed else { throw DiveError("云端场景未验证") }
             try await sleepMS(chapter == 1 ? 1800 : 2400)
         }

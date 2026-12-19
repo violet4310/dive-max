@@ -1,18 +1,12 @@
 import AppKit
 import AVFoundation
-import Speech
 
 struct Access {
     var accessibility = AXIsProcessTrusted()
     var screen = CGPreflightScreenCaptureAccess()
     var mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
-    var speech = SFSpeechRecognizer.authorizationStatus() == .authorized
-    static var localSpeech: Bool {
-        SFSpeechRecognizer(locale: Locale(identifier: "zh-CN"))?.supportsOnDeviceRecognition == true
-    }
-
     var summary: String {
-        "accessibility=\(accessibility) screenCapture=\(screen) microphone=\(mic) speech=\(speech) zhOnDevice=\(Self.localSpeech)"
+        "accessibility=\(accessibility) screenCapture=\(screen) microphone=\(mic)"
     }
 }
 
@@ -111,6 +105,7 @@ final class Probe {
     }
 
     func show() {
+        if TaskBoard.mount(window) { return }
         if let value = ProcessInfo.processInfo.environment["DIVE_TEST_ARENA"], let index = Int(value),
             (1...5).contains(index)
         {
@@ -447,7 +442,11 @@ final class Probe {
         try desktop.bindTestProcess(child)
         if chart {
             defer { desktop.finish(keepMarks: false) }
-            try await FrameProbe.check(desktop, child: child, layout: environment["DIVE_TEST_LAYOUT"] ?? "A")
+            if CommandLine.arguments.contains("--shared") {
+                try await FrameProbe.checkSharing(desktop, child: child)
+            } else {
+                try await FrameProbe.check(desktop, child: child, layout: environment["DIVE_TEST_LAYOUT"] ?? "A")
+            }
             guard original == NSWorkspace.shared.frontmostApplication?.processIdentifier, !target.isActive else {
                 throw DiveError("foreground changed")
             }

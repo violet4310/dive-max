@@ -28,7 +28,15 @@ final class Studio: ObservableObject, Surface {
     ]
     let sandbox: Bool
     init(sandbox: Bool = true) { self.sandbox = sandbox }
-    @Published var poster = Poster() { didSet { if poster != oldValue { spot = nil } } }
+    let pictures = RevisionSignal()
+    @Published var poster = Poster() {
+        didSet {
+            if poster != oldValue {
+                spot = nil
+                pictures.notify()
+            }
+        }
+    }
     @Published private(set) var spot: Spot?
     @Published private(set) var caption = ""
     @Published private(set) var draftCaption = false
@@ -64,8 +72,13 @@ final class Studio: ObservableObject, Surface {
         return value
     }
     func start() async throws {}
+    func planIsStale(_ evidence: Scene) async throws -> Bool {
+        nodes != evidence.nodes || (selected ? "selected" : "") != evidence.revision
+    }
     func observe(vision: TextScan, image: Bool) async throws -> Scene {
-        var scene = Scene(scope: "studio", nodes: nodes, revision: selected ? "selected" : "")
+        var scene = Scene(
+            scope: "studio", nodes: nodes, revision: selected ? "selected" : "",
+            inputs: [.click, .type, .key, .focus])
         if image { scene.image = try self.image() }
         return scene
     }

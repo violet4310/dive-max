@@ -105,7 +105,8 @@ import AppKit
             desk.send(locate ? "请圈出海报天空中的发光圆盘" : ask ? question : "我希望背景里有金黄色的沙漠，还要让画面不再显示月亮")
             try await Bench.waitFor(desk.pilot)
             print(
-                "SSE", desk.cloud.model, "first proposal", desk.pilot.firstReadyMS ?? -1, "first action",
+                "SSE", desk.cloud.resolvedModel(goal: desk.lastCommand), "first proposal",
+                desk.pilot.firstReadyMS ?? -1, "first action",
                 desk.pilot.firstActionMS ?? -1,
                 "total", desk.pilot.elapsed, "steps", desk.pilot.steps, desk.pilot.status, desk.notes)
             for r in desk.pilot.receipts { print(r.ms, r.level.rawValue, r.text.brief()) }
@@ -114,7 +115,7 @@ import AppKit
                 ask
                     ? (desk.pilot.answer.uppercased().contains(expected) && desk.pilot.steps == 0)
                     : (desk.studio.poster.place == .dune && !desk.studio.poster.moon && desk.pilot.steps == 2
-                        && desk.pilot.receipts.filter({ $0.level == .verified }).count == 2)
+                        && desk.pilot.goalVerified && desk.pilot.receipts.filter({ $0.level == .verified }).count == 3)
             else { throw DiveError("云端流式任务未通过") }
             print("PASS · cloud SSE and verified scene")
         }
@@ -139,50 +140,6 @@ import AppKit
             size: NSSize(width: 1020, height: 724))
         guard iou >= 0.60, actual.contains(CGPoint(x: box.midX, y: box.midY)) else { throw DiveError("画圈偏离预期物体") }
         print("PASS · visual object localized, original picture unchanged, zero inputs")
-    }
-
-    @available(macOS 26.0, *)
-    static func speechLatency() async throws {
-        let desk = Workbench()
-        desk.mode = .local
-        desk.pace = .fast
-        do {
-            for index in 1...5 {
-                desk.allowTentative = index % 2 == 1
-                let priorCount = await desk.worker.reuseCount
-                desk.studio.edit(8)
-                let file = try AVAudioFile(forReading: URL(fileURLWithPath: ".build/live.aiff"))
-                let last = try voicedEnd(file)
-                let time = Stopwatch()
-                var start = 0, end = 0
-                desk.voice.onFinal = { [weak desk] text in
-                    end = time.ms
-                    desk?.send(text)
-                }
-                desk.prepareLocal()
-                try await desk.voice.replay(file) { start = time.ms }
-                try await Bench.waitFor(desk.pilot)
-                let transcription = end - start - last
-                guard let ready = desk.pilot.firstReadyMS, let action = desk.pilot.firstActionMS,
-                    desk.pilot.steps == 1, desk.studio.poster.place == .sea, desk.pilot.engine == "本机模型"
-                else {
-                    throw DiveError("语音计时任务未完成 " + desk.pilot.status)
-                }
-                let reused = await desk.worker.reuseCount > priorCount
-                print(
-                    "trial", index, await desk.worker.lastRoute, "anticipate", desk.allowTentative, "reused", reused,
-                    "setup", start, "voicedEnd", last, "transcription", transcription,
-                    "planner", ready, "speechToProposal", transcription + ready, "speechToDispatch",
-                    transcription + action,
-                    "speechToVerified", transcription + desk.pilot.elapsed, "ms", desk.lastCommand)
-                fflush(stdout)
-            }
-        } catch {
-            await desk.worker.stop()
-            throw error
-        }
-        await desk.worker.stop()
-        print("PASS · file → on-device ASR → local MLX → verified poster")
     }
 
     @available(macOS 26.0, *)
@@ -378,14 +335,25 @@ import AppKit
             let live = try desk.makeLive()
             live.start()
             let file = try AVAudioFile(forReading: URL(fileURLWithPath: ".build/live.aiff"))
-            var change: Task<Void, Never>?
-            try await desk.voice.replay(file, forwarding: live.microphone()) {
-                change = Task {
-                    try? await sleepMS(420)
-                    if !Task.isCancelled { desk.studio.edit(3) }
+            // This transport fixture supplies its own typed goal. No host
+            // recognizer, microphone, local model or external network is used.
+            guard let input = live.microphone() else { throw DiveError("缺少测试音频入口") }
+            let clock = Stopwatch()
+            var changed = false
+            while file.framePosition < file.length {
+                guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 1024) else {
+                    throw DiveError("音频读取失败")
                 }
+                try file.read(into: buffer)
+                try await sleepMS(Int(1000 * Double(file.framePosition) / file.processingFormat.sampleRate) - clock.ms)
+                if clock.ms > 420 && !changed {
+                    desk.studio.edit(3)
+                    changed = true
+                }
+                input.feed(buffer)
             }
-            change?.cancel()
+            await Task.yield()
+            desk.send("我想看看海边的风景")
             try await Bench.waitFor(desk.pilot)
             print(
                 vendor.rawValue, desk.lastCommand, "connect", live.connectionMS ?? -1,

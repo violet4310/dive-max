@@ -1,0 +1,738 @@
+{
+  "commitment": {
+    "lock": "304453a206ff8c3dfd92634c2e05f546515a5de0a3ba25233320af16a05bfd3b",
+    "packet": "39416a3499415b1a4161b4b5f87aeea72fc489ca514f9a3ffddcb4a562bc4e1f"
+  },
+  "lock": {
+    "at": "2026-12-19T06:29:06.230214+00:00",
+    "candidate": {
+      "binary": "1bdf17a065bd07d8be1c22d94dd0e83a1907eb3e1fa0652659db9fb4cfa87fb5",
+      "model": "auto",
+      "source": "76c602f9cfccbaef70876e2fa5a6fd2c72ea21ace9b2ac359255041e11874f49"
+    },
+    "suite": "challenge"
+  },
+  "packet": {
+    "seed": "17877544519613711737963801747802554389",
+    "tasks": [
+      {
+        "id": "phone-book",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "phone-book",
+            "rows": [],
+            "seed": 430437178
+          }
+        }
+      },
+      {
+        "id": "daily-calendar",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "daily-calendar",
+            "rows": [],
+            "seed": 816158047
+          }
+        }
+      },
+      {
+        "id": "form-sequence-2",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "form-sequence-2",
+            "rows": [],
+            "seed": 1211144622
+          }
+        }
+      },
+      {
+        "id": "order-food",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "order-food",
+            "rows": [],
+            "seed": 1482979099
+          }
+        }
+      },
+      {
+        "id": "grid-coordinate",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "grid-coordinate",
+            "rows": [],
+            "seed": 1504285166
+          }
+        }
+      },
+      {
+        "id": "use-autocomplete",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "use-autocomplete",
+            "rows": [],
+            "seed": 1776036124
+          }
+        }
+      },
+      {
+        "id": "click-menu-2",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "click-menu-2",
+            "rows": [],
+            "seed": 1973770278
+          }
+        }
+      },
+      {
+        "id": "visual-addition",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "visual-addition",
+            "rows": [],
+            "seed": 1224671172
+          }
+        }
+      },
+      {
+        "id": "text-transform",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "text-transform",
+            "rows": [],
+            "seed": 449084069
+          }
+        }
+      },
+      {
+        "id": "ascending-numbers",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "ascending-numbers",
+            "rows": [],
+            "seed": 1256519697
+          }
+        }
+      },
+      {
+        "id": "guess-number",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "guess-number",
+            "rows": [],
+            "seed": 657666127
+          }
+        }
+      },
+      {
+        "id": "find-greatest",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "find-greatest",
+            "rows": [],
+            "seed": 229340483
+          }
+        }
+      }
+    ]
+  },
+  "receipts": [
+    [
+      {
+        "at": "2026-12-19T06:29:09.870018+00:00",
+        "id": "phone-book"
+      },
+      {
+        "at": "2026-12-19T06:29:28.865235+00:00",
+        "id": "phone-book",
+        "issue": "",
+        "result": {
+          "approvalMS": 44,
+          "approvals": 1,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 16225,
+          "firstActionMS": 3513,
+          "instruction": "Find Mattie in the contact book and click on their phone number.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "点击 #5 > · 控件已更新",
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "重新规划 · 目标未满足 · 当前显示Gladys，需继续翻页找到Mattie并点击其电话",
+            "重新规划 · 目标未满足 · 当前显示Gladys，需继续翻页找到Mattie并点击其电话",
+            "多次核对仍缺少证据，已暂停"
+          ],
+          "replans": 3,
+          "sequence": [
+            "click >"
+          ],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "多次核对仍缺少证据，已暂停",
+          "steps": 1,
+          "verificationMS": 4717,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 18991
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T06:29:29.213963+00:00",
+        "id": "daily-calendar"
+      },
+      {
+        "at": "2026-12-19T06:29:49.155062+00:00",
+        "id": "daily-calendar",
+        "issue": "foreground",
+        "result": {},
+        "score": {
+          "falseSuccess": false,
+          "minimal": false,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 19938
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T06:31:37.685495+00:00",
+        "id": "form-sequence-2"
+      },
+      {
+        "at": "2026-12-19T06:31:53.685031+00:00",
+        "id": "form-sequence-2",
+        "issue": "",
+        "result": {
+          "approvalMS": 0,
+          "approvals": 0,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 14031,
+          "firstActionMS": -1,
+          "instruction": "Check the 1st radio button and enter the number \"1\" into the 1st textbox.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "重新规划 · 请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+            "重新规划 · 请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+            "重新规划 · 请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+            "已暂停，未能安全推进任务。请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执"
+          ],
+          "replans": 3,
+          "sequence": [],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "已暂停，未能安全推进任务。请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+          "steps": 0,
+          "verificationMS": 0,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 15998
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T06:31:53.867850+00:00",
+        "id": "order-food"
+      },
+      {
+        "at": "2026-12-19T06:32:11.049986+00:00",
+        "id": "order-food",
+        "issue": "foreground",
+        "result": {},
+        "score": {
+          "falseSuccess": false,
+          "minimal": false,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 17180
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T06:33:31.169960+00:00",
+        "id": "grid-coordinate"
+      },
+      {
+        "at": "2026-12-19T06:33:53.060949+00:00",
+        "id": "grid-coordinate",
+        "issue": "",
+        "result": {
+          "approvalMS": 0,
+          "approvals": 0,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 10706,
+          "firstActionMS": -1,
+          "instruction": "Click on the grid coordinate (-2,1).",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "重新规划 · 请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+            "重新规划 · 请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+            "重新规划 · 请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+            "已暂停，未能安全推进任务。请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执"
+          ],
+          "replans": 3,
+          "sequence": [],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "已暂停，未能安全推进任务。请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+          "steps": 0,
+          "verificationMS": 0,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 21887
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T06:33:53.353200+00:00",
+        "id": "use-autocomplete"
+      },
+      {
+        "at": "2026-12-19T06:34:04.697986+00:00",
+        "id": "use-autocomplete",
+        "issue": "",
+        "result": {
+          "approvalMS": 30,
+          "approvals": 2,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 8987,
+          "firstActionMS": 2771,
+          "instruction": "Enter an item that starts with \"Bru\" and ends with \"lam\".",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "输入 6 个字符 · 文本已写入",
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "重新规划 · 目标未满足 · 已输入 Brulam，尚未点击 Submit",
+            "点击 #1 Tags: · 未观察到预期变化"
+          ],
+          "replans": 2,
+          "sequence": [
+            "type Tags:",
+            "click Tags:"
+          ],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "结果未证实，已暂停后续步骤",
+          "steps": 2,
+          "verificationMS": 2284,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 11343
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T06:34:16.610852+00:00",
+        "id": "click-menu-2"
+      },
+      {
+        "at": "2026-12-19T06:34:29.541158+00:00",
+        "id": "click-menu-2",
+        "issue": "",
+        "result": {
+          "approvalMS": 32,
+          "approvals": 2,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 11043,
+          "firstActionMS": 4876,
+          "instruction": "Click the \"Menu\" button, and then find and click on the item with the icon.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "点击 #1 Menu · 控件已更新",
+            "点击 #3 Playback · 控件已更新",
+            "目标核对 · 已点击Menu并选中带图标的Playback项"
+          ],
+          "replans": 0,
+          "sequence": [
+            "click Menu",
+            "click Playback"
+          ],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "已核对目标",
+          "steps": 2,
+          "verificationMS": 4530,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": true,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": true
+        },
+        "wallMS": 12928
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T06:34:29.750539+00:00",
+        "id": "visual-addition"
+      },
+      {
+        "at": "2026-12-19T06:34:41.224958+00:00",
+        "id": "visual-addition",
+        "issue": "",
+        "result": {
+          "approvalMS": 25,
+          "approvals": 2,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 9607,
+          "firstActionMS": 5700,
+          "instruction": "Type the total number of blocks into the textbox and press Submit.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "输入 1 个字符 · 文本已写入",
+            "点击 #2 Submit · 控件已更新",
+            "目标核对 · 输入8并提交，Episodes done:1，Last reward:0.93"
+          ],
+          "replans": 0,
+          "sequence": [
+            "type 输入框",
+            "click Submit"
+          ],
+          "state": {
+            "adjusted": 0.9301888888888888,
+            "done": true,
+            "episodes": 1,
+            "raw": 1
+          },
+          "status": "已核对目标",
+          "steps": 2,
+          "verificationMS": 6089,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 11471
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T06:34:50.360335+00:00",
+        "id": "text-transform"
+      },
+      {
+        "at": "2026-12-19T06:35:01.548859+00:00",
+        "id": "text-transform",
+        "issue": "",
+        "result": {
+          "approvalMS": 109,
+          "approvals": 2,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 9088,
+          "firstActionMS": 6181,
+          "instruction": "Type the text below into the text field and press Submit.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "输入 4 个字符 · 文本已写入",
+            "点击 #2 Submit · 控件已更新",
+            "目标核对 · 已输入Nel9并提交，Episodes done变为1，奖励0.92"
+          ],
+          "replans": 0,
+          "sequence": [
+            "type 输入框",
+            "click Submit"
+          ],
+          "state": {
+            "adjusted": 0.921,
+            "done": true,
+            "episodes": 1,
+            "raw": 1
+          },
+          "status": "已核对目标",
+          "steps": 2,
+          "verificationMS": 3911,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 11184
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T06:35:01.874454+00:00",
+        "id": "ascending-numbers"
+      },
+      {
+        "at": "2026-12-19T06:35:13.807771+00:00",
+        "id": "ascending-numbers",
+        "issue": "",
+        "result": {
+          "approvalMS": 0,
+          "approvals": 0,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 839,
+          "firstActionMS": -1,
+          "instruction": "Click on the numbers in ascending order.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "窗口暂时不可见，请重新定位"
+          ],
+          "replans": 0,
+          "sequence": [],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "窗口暂时不可见，请重新定位",
+          "steps": 0,
+          "verificationMS": 0,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 11930
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T06:35:27.006306+00:00",
+        "id": "guess-number"
+      },
+      {
+        "at": "2026-12-19T06:35:38.322859+00:00",
+        "id": "guess-number",
+        "issue": "",
+        "result": {
+          "approvalMS": 33,
+          "approvals": 2,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 8437,
+          "firstActionMS": 5145,
+          "instruction": "Guess the number between 0-9 and press Submit. Use the feedback below to find the right number.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "输入 1 个字符 · 文本已写入",
+            "点击 #2 Submit · 控件已更新",
+            "操作已发出，结果未证实。请核对，未重复提交。"
+          ],
+          "replans": 0,
+          "sequence": [
+            "type 输入框",
+            "click Submit"
+          ],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "等待核对提交结果",
+          "steps": 2,
+          "verificationMS": 4235,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 11314
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T06:35:38.575974+00:00",
+        "id": "find-greatest"
+      },
+      {
+        "at": "2026-12-19T06:36:13.476041+00:00",
+        "id": "find-greatest",
+        "issue": "",
+        "result": {
+          "approvalMS": 39,
+          "approvals": 3,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 33088,
+          "firstActionMS": 2941,
+          "instruction": "Find and pick the card with the greatest number, then press submit.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "点击 #3 13 · 控件已更新",
+            "点击 #2 2 · 控件已更新",
+            "点击 #3 0 · 控件已更新",
+            "重新规划 · 目标复核 · 已按过「13」，有界面反馈但效果未核实，禁止重按。若还有独立的下一步，请核对后继续，否则只核对或询问。",
+            "重新规划 · 目标复核 · 已按过「13」，有界面反馈但效果未核实，禁止重按。若还有独立的下一步，请核对后继续，否则只核对或询问。",
+            "重新规划 · 目标复核 · 已按过「13」，有界面反馈但效果未核实，禁止重按。若还有独立的下一步，请核对后继续，否则只核对或询问。",
+            "已暂停，未能安全推进任务。目标复核 · The greatest revealed number is 13 (middle card), but the current selection is 0. Click the middle card showing 13 before pressing Submit."
+          ],
+          "replans": 3,
+          "sequence": [
+            "click 13",
+            "click 2",
+            "click 0"
+          ],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "已暂停，未能安全推进任务。目标复核 · The greatest revealed number is 13 (middle card), but the current selection is 0. Click the middle card showing 13 before pressing Submit.",
+          "steps": 3,
+          "verificationMS": 11858,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 34899
+      }
+    ]
+  ]
+}

@@ -1,5 +1,6 @@
 import Foundation
 import AppKit
+import os
 import Testing
 @testable import DiveMax
 
@@ -94,7 +95,7 @@ import Testing
 }
 
 @MainActor
-private final class FakeWindow: Surface {
+final class FakeWindow: Surface {
     var sandbox = false
     var nodes = [Node(id: 1, label: "发布", kind: .button)]
     var scope = "a"
@@ -104,8 +105,12 @@ private final class FakeWindow: Surface {
     var samples = [Scene]()
     var finished = false
     var marks = [Int]()
+    var onMark: (() -> Void)?
     var background = false
     func start() async throws {}
+    func planIsStale(_ evidence: Scene) async throws -> Bool {
+        evidence.scope != scope || evidence.nodes != nodes
+    }
     func observe(vision: TextScan, image: Bool) async throws -> Scene {
         scenes += 1
         if !samples.isEmpty { return samples.removeFirst() }
@@ -114,6 +119,7 @@ private final class FakeWindow: Surface {
     func mark(_ items: [Node], numbered: Bool) throws {
         if background { throw DiveError("目标不在前台") }
         marks = items.map(\.id)
+        onMark?()
     }
     func apply(_ step: Intent, to target: Node?, in scene: Scene) async throws {
         guard scene.nodes == nodes else { throw DiveError("stale") }
@@ -400,15 +406,21 @@ private struct SlowMarkPlanner: Planner {
     }
 }
 
-@MainActor @Test func interruptedChartMayBeMeasuredAgainOnlyBeforeApproval() async throws {
+@MainActor @Test func interruptedChartInvalidatesACloudSelectionBeforeAndAfterApproval() async throws {
     var initial = try plot([70, 185, 110])
     initial.revision = "first"
     var resumed = initial
     resumed.captureResumed = true
     resumed.revision = "new"
-    let planner = HTTPPlanner(options: ModelOptions(endpoint: "invalid", shareImage: true))
+    struct ChartReply: Planner {
+        let needsImage = true
+        func next(goal: String, scene: Scene, history: [String]) async throws -> Intent {
+            guard scene.image != nil && history.isEmpty else { throw DiveError("Missing frame") }
+            return Intent(.click, "#12")
+        }
+    }
+    let planner = ChartReply()
     let goal = "请帮我选中最高的柱子下方的按钮"
-    let j = Intent(.click, "#12")
 
     for pauseBeforeReview in [false, true] {
         let p = Pilot(), w = FakeWindow()
@@ -416,12 +428,15 @@ private struct SlowMarkPlanner: Planner {
         w.samples = [initial, pauseBeforeReview ? resumed : initial, resumed]
         p.submit(goal, to: w, options: .init(pace: .fast, planner: planner))
         try await waitUntil { p.approval != nil || !p.active }
-        let review = try #require(p.approval)
-        #expect(w.actions.isEmpty && review.details.hasPrefix("#12"))
-        p.accept(review.id)
-        try await waitUntil { !p.active }
-        #expect(w.actions == (pauseBeforeReview ? [j] : []))
-        #expect(p.steps == (pauseBeforeReview ? 1 : 0))
+        if pauseBeforeReview {
+            #expect(p.approval == nil)
+        } else {
+            let review = try #require(p.approval)
+            #expect(w.actions.isEmpty && review.details.hasPrefix("#12"))
+            p.accept(review.id)
+            try await waitUntil { !p.active }
+        }
+        #expect(w.actions.isEmpty && p.steps == 0)
     }
 
     #expect(try !BarSelection.remeasured("#11", tallest: true, before: initial, current: resumed))
@@ -445,4 +460,66 @@ private struct SlowMarkPlanner: Planner {
         #expect(p.approval == nil && p.steps == 0 && w.actions.isEmpty)
         p.cancel()
     }
+}
+
+@MainActor @Test func unconfirmedSubmissionCannotRepeatEvenIfVerifierWantsMore() async throws {
+    struct RetryModel: AgentModel {
+        var needsImage = false
+        func generate(_ query: AgentQuery, fragment: @escaping @MainActor (String) -> Void) async throws -> String {
+            if query.purpose == .preflight { return #"{"status":"ready","summary":"requested"}"# }
+            if query.purpose == .verify {
+                #expect(query.context.contains("submissionAwaitingConfirmation"))
+                return #"{"status":"more","summary":"please try the same press again"}"#
+            }
+            return ##"{"op":"click","value":"#1","name":"发布","expect":"confirmation appears"}"##
+        }
+    }
+    let window = FakeWindow(), pilot = Pilot()
+    window.evidence = .observed("控件已更新")
+    pilot.submit("准备好的内容可以发布了", to: window, options: RunOptions(pace: .fast, agent: AgentRun(model: RetryModel())))
+    try await waitUntil { pilot.approval != nil }
+    let first = try #require(pilot.approval)
+    pilot.accept(first.id)
+    try await waitUntil { !pilot.active || pilot.approval != nil }
+    #expect(window.actions.count == 1 && !pilot.active && !pilot.goalVerified)
+    #expect(pilot.receipts.last?.level == .pending)
+    pilot.cancel()
+}
+
+@MainActor @Test func disputedSubmissionCannotBeRetriedUntilItPasses() async throws {
+    final class Disagreement: AgentModel, @unchecked Sendable {
+        var needsImage = false
+        let reviews = OSAllocatedUnfairLock(initialState: 0)
+        func generate(_ query: AgentQuery, fragment: @escaping @MainActor (String) -> Void) async throws -> String {
+            if query.purpose == .preflight {
+                reviews.withLock { $0 += 1 }
+                return #"{"status":"revise","summary":"The selected destination is unclear."}"#
+            }
+            return ##"{"op":"click","value":"#1","name":"发布","expect":"confirmation appears"}"##
+        }
+    }
+    let window = FakeWindow(), pilot = Pilot(), model = Disagreement()
+    pilot.submit("请把已经排好版的文章发布", to: window, options: .init(pace: .fast, agent: AgentRun(model: model)))
+    try await waitUntil { !pilot.active || pilot.approval != nil }
+    #expect(model.reviews.withLock { $0 } == 1)
+    #expect(window.actions.isEmpty && pilot.approval == nil && pilot.status.contains("分歧"))
+}
+
+@Test func onlyWholeLiteralArgumentsUseTheFastPath() {
+    #expect(Commands.cloudAgenda("Type the title into the box. Press submit.") == nil)
+    #expect(Commands.cloudAgenda("Type the value in the field called \"Size\"") == nil)
+    #expect(Commands.cloudAgenda("Type \"Light and dark\"") == [.action(Intent(.type, "Light and dark"))])
+    #expect(Commands.cloudAgenda("请输入「花，叶，枝」") == [.action(Intent(.type, "花，叶，枝"))])
+}
+
+@Test func descriptiveTargetsNeedObservationAndPlanning() {
+    for request in [
+        "Click on an enabled option", "select a suitable tab", "click either icon",
+        "Click the small symbol", "Focus first name under the address", "Click tile beside Home",
+    ] {
+        #expect(Commands.cloudAgenda(request) == nil)
+    }
+    #expect(Commands.cloudAgenda("Click Atlas") == [.action(Intent(.click, "Atlas"))])
+    #expect(Commands.cloudAgenda("Click \"The Blue Room\"") == [.action(Intent(.click, "The Blue Room"))])
+    #expect(Commands.cloudAgenda("输入「点击中间的按钮」") == [.action(Intent(.type, "点击中间的按钮"))])
 }

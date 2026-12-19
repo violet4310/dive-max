@@ -34,6 +34,39 @@ enum FrameProbe {
         }
     }
 
+    /// A separate, read-only check of the real ScreenCaptureKit path.
+    /// Verify both lifetime directions without reading the desktop display.
+    static func checkSharing(_ owner: Desktop, child: Process) async throws {
+        guard let app = owner.app, child.isRunning, !app.isActive,
+            app.processIdentifier == child.processIdentifier
+        else { throw DiveError("Expected child fixture") }
+        let first = try await owner.liveFrame()
+        guard first.image != nil, let lease = owner.liveProducer else { throw DiveError("Missing live stream") }
+        let reader = Desktop(
+            target: app, marks: Marks(), preview: true, shared: lease, reviewing: { false }, onStop: {})
+        try reader.bindTestProcess(child)
+        defer { reader.finish(keepMarks: false) }
+        let clock = Stopwatch()
+        let sample = try await reader.observe(vision: .none, image: true)
+        guard let borrowed = reader.testFrame, let live = owner.testFrame,
+            live.number >= borrowed.number, sample.scope == first.scope, sample.nodes == first.nodes,
+            reader.liveProducer == nil, reader.testIsBorrowing(lease)
+        else { throw DiveError("Unexpected second video producer") }
+        let ms = clock.ms
+        reader.finish(keepMarks: false)
+        _ = try await owner.liveFrame()
+        _ = try await reader.observe(vision: .none, image: true)
+        owner.finish(keepMarks: false)
+        guard reader.testFrame == nil else { throw DiveError("Capture survived its owner") }
+        do {
+            _ = try await reader.observe(vision: .none, image: true)
+        } catch is DiveError {
+            print("PASS · shared window stream, task detached safely, owner revocation, read ms", ms)
+            return
+        }
+        throw DiveError("Revoked lease reopened a stream")
+    }
+
     static func check(_ desktop: Desktop, child: Process, layout: String) async throws {
         guard let heights = presets[layout], child.isRunning, desktop.app?.isActive == false,
             AXReader.text(try AXReader.root(child.processIdentifier).window, kAXTitleAttribute)

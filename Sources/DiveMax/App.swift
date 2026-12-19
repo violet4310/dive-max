@@ -10,7 +10,7 @@ final class CommandPanel: NSPanel {
 
 @MainActor
 final class DiveApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    let desk = Workbench()
+    let desk = Workbench(tab: .desktop)
     private var work: NSWindow!
     private var panel: CommandPanel!
     private var prefs: NSWindow?
@@ -58,8 +58,14 @@ final class DiveApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         desk.closePanel = { [weak self] in self?.hide() }
         // @Published emits from willSet. Synchronously resizing an NSHostingView
         // there can make SwiftUI consume its invalidation with the old value.
-        Publishers.CombineLatest(pilot.$approval, pilot.$answer)
-            .map { approval, answer -> CGFloat in approval != nil ? 256 : (answer.isEmpty ? 152 : 250) }
+        // Text arrives before a final answer, and a native voice reply
+        // sometimes has no final text event at all. Reserve the response
+        // area as soon as any visible channel has content.
+        Publishers.CombineLatest4(pilot.$approval, pilot.$answer, pilot.$draftAnswer, desk.$nativeCaption)
+            .map { approval, answer, draft, caption -> CGFloat in
+                if approval != nil { return 256 }
+                return answer.isEmpty && draft.isEmpty && caption.isEmpty ? 152 : 250
+            }
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] height in self?.resizePanel(to: height) }
@@ -107,6 +113,12 @@ final class DiveApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
             throw DiveError("Window assembly failed")
         }
         print("work", work.contentView!.bounds.size, "panel", panel.frame.size)
+        guard desk.tab == .desktop, desk.target == nil, desk.preview,
+            desk.sentFrame == nil, !desk.cloud.shareAudio, !desk.cloud.shareWindow
+        else {
+            throw DiveError("Expected an unshared, preview-only desktop at launch")
+        }
+        desk.switchTo(.studio)
         desk.pace = .fast
         desk.send(Studio.examples[0])
         try await Bench.waitFor(desk.pilot)
@@ -124,6 +136,12 @@ final class DiveApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.contentView?.layoutSubtreeIfNeeded()
         panel.displayIfNeeded()
         try await sleepMS(160)
+        desk.nativeCaption = "正在说明当前窗口里的变化"
+        try await sleepMS(120)
+        guard panel.frame.height == 250, !panel.isKeyWindow else { throw DiveError("Live caption layout failed") }
+        desk.nativeCaption = ""
+        try await sleepMS(120)
+        guard panel.frame.height == 152 else { throw DiveError("Caption area failed to collapse") }
         let sample = Studio(sandbox: false)
         desk.pilot.submit("点击海岸", to: sample, options: RunOptions(pace: .fast, requireEveryStep: true))
         let waiting = Stopwatch()
@@ -191,7 +209,7 @@ final class DiveApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         desk.stop()
         if prefs == nil {
             let w = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 530, height: 540), styleMask: [.titled, .closable],
+                contentRect: NSRect(origin: .zero, size: Preferences.windowSize), styleMask: [.titled, .closable],
                 backing: .buffered, defer: false)
             w.contentView = NSHostingView(rootView: Preferences(desk: desk) { [weak w] in w?.performClose(nil) })
             w.title = "Dive Max · 设置"

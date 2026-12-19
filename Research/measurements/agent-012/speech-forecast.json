@@ -1,0 +1,876 @@
+{
+  "pins": {
+    "DiveMax": "283bcedb3bee5c3bf9d0f086bdb0bbc5822e4e5c563a60342b15b26cafc88799",
+    "speech-profile.py": "b6b0424c03a3084f2ee4fea2cff90ca4990bd0c36a0dfad619dd41224db7aba9",
+    "workflow-blind.py": "ab815b2c15e4c93414593f39443d89f9d0644ca5d30e75d2c2c1898773bc4a49"
+  },
+  "seed": 3638230348550825458,
+  "trials": [
+    {
+      "binary": "283bcedb3bee5c3bf9d0f086bdb0bbc5822e4e5c563a60342b15b26cafc88799",
+      "clips": [
+        "2158151d4dd837d952ae76c6c9c6647a7e4deb068c77698d58e2307d0b7b299d",
+        "954c87e341aeb4252e5d3b64300527f7a84a350a63d6b3664a594784fca39e2f"
+      ],
+      "dual": true,
+      "index": 1,
+      "records": [
+        {
+          "deltas": 32,
+          "early": false,
+          "final": true,
+          "lag": 1154,
+          "length": 54,
+          "samples": [
+            {
+              "age": 14315,
+              "exact": false,
+              "lead": {
+                "360": 14158
+              },
+              "length": 7,
+              "letters": false,
+              "predicted": false,
+              "prefix": 6,
+              "quiet": 206,
+              "second": {
+                "360": 0
+              },
+              "stops": [
+                "7。"
+              ]
+            },
+            {
+              "age": 6699,
+              "exact": false,
+              "lead": {
+                "360": 6028
+              },
+              "length": 32,
+              "letters": false,
+              "predicted": false,
+              "prefix": 6,
+              "quiet": 10,
+              "second": {
+                "360": -1
+              },
+              "stops": [
+                "32。"
+              ]
+            },
+            {
+              "age": 1654,
+              "exact": false,
+              "lead": {},
+              "length": 48,
+              "letters": false,
+              "predicted": false,
+              "prefix": 6,
+              "quiet": 19,
+              "second": {},
+              "stops": [
+                "34，",
+                "41，",
+                "48。"
+              ]
+            },
+            {
+              "age": 1193,
+              "exact": false,
+              "lead": {
+                "360": 1076,
+                "500": 956,
+                "650": 789
+              },
+              "length": 49,
+              "letters": false,
+              "predicted": false,
+              "prefix": 6,
+              "quiet": 263,
+              "second": {
+                "360": -1,
+                "500": -1,
+                "650": -1
+              },
+              "stops": [
+                "34，",
+                "41，",
+                "49。"
+              ]
+            },
+            {
+              "age": 784,
+              "exact": false,
+              "lead": {
+                "360": 668,
+                "500": 668,
+                "650": 668,
+                "800": 637,
+                "860": 589,
+                "950": 486
+              },
+              "length": 51,
+              "letters": false,
+              "predicted": false,
+              "prefix": 6,
+              "quiet": 672,
+              "second": {
+                "360": -1,
+                "500": -1,
+                "650": -1,
+                "800": -1,
+                "860": -1,
+                "950": -1
+              },
+              "stops": [
+                "34，",
+                "41，",
+                "51。"
+              ]
+            },
+            {
+              "age": 28,
+              "exact": true,
+              "lead": {},
+              "length": 54,
+              "letters": true,
+              "predicted": true,
+              "prefix": 54,
+              "quiet": 1428,
+              "second": {},
+              "stops": [
+                "6，",
+                "27，",
+                "36，",
+                "43，",
+                "53。"
+              ]
+            },
+            {
+              "age": 2,
+              "exact": true,
+              "lead": {},
+              "length": 54,
+              "letters": true,
+              "predicted": true,
+              "prefix": 54,
+              "quiet": 1453,
+              "second": {},
+              "stops": [
+                "6，",
+                "27，",
+                "36，",
+                "43，",
+                "53。"
+              ]
+            }
+          ],
+          "secondaryFrames": 638,
+          "stops": [
+            "6，",
+            "27，",
+            "36，",
+            "43，",
+            "53。"
+          ]
+        },
+        {
+          "deltas": 33,
+          "early": false,
+          "final": true,
+          "lag": 1268,
+          "length": 55,
+          "samples": [
+            {
+              "age": 13456,
+              "exact": false,
+              "lead": {
+                "360": 13066
+              },
+              "length": 11,
+              "letters": false,
+              "predicted": false,
+              "prefix": 4,
+              "quiet": 11,
+              "second": {
+                "360": -1
+              },
+              "stops": [
+                "6，",
+                "11。"
+              ]
+            },
+            {
+              "age": 10396,
+              "exact": false,
+              "lead": {
+                "360": 10284
+              },
+              "length": 21,
+              "letters": false,
+              "predicted": false,
+              "prefix": 4,
+              "quiet": 288,
+              "second": {
+                "360": 0
+              },
+              "stops": [
+                "14，",
+                "21。"
+              ]
+            },
+            {
+              "age": 6515,
+              "exact": false,
+              "lead": {
+                "360": 6274
+              },
+              "length": 32,
+              "letters": false,
+              "predicted": false,
+              "prefix": 4,
+              "quiet": 124,
+              "second": {
+                "360": -1
+              },
+              "stops": [
+                "14，",
+                "32。"
+              ]
+            },
+            {
+              "age": 1330,
+              "exact": false,
+              "lead": {
+                "360": 1182,
+                "500": 1051
+              },
+              "length": 50,
+              "letters": false,
+              "predicted": false,
+              "prefix": 4,
+              "quiet": 224,
+              "second": {
+                "360": 0,
+                "500": 0
+              },
+              "stops": [
+                "14，",
+                "35，",
+                "40，",
+                "50。"
+              ]
+            },
+            {
+              "age": 1007,
+              "exact": false,
+              "lead": {
+                "360": 891,
+                "500": 891,
+                "650": 891,
+                "800": 730,
+                "860": 678,
+                "950": 604
+              },
+              "length": 52,
+              "letters": false,
+              "predicted": false,
+              "prefix": 4,
+              "quiet": 547,
+              "second": {
+                "360": 0,
+                "500": 0,
+                "650": 0,
+                "800": 0,
+                "860": 0,
+                "950": 0
+              },
+              "stops": [
+                "14，",
+                "35，",
+                "40，",
+                "52。"
+              ]
+            },
+            {
+              "age": 28,
+              "exact": true,
+              "lead": {},
+              "length": 55,
+              "letters": true,
+              "predicted": true,
+              "prefix": 55,
+              "quiet": 1526,
+              "second": {},
+              "stops": [
+                "4，",
+                "15，",
+                "24。",
+                "37，",
+                "42，",
+                "54。"
+              ]
+            },
+            {
+              "age": 1,
+              "exact": true,
+              "lead": {},
+              "length": 55,
+              "letters": true,
+              "predicted": true,
+              "prefix": 55,
+              "quiet": 1553,
+              "second": {},
+              "stops": [
+                "4，",
+                "15，",
+                "24。",
+                "37，",
+                "42，",
+                "54。"
+              ]
+            }
+          ],
+          "secondaryFrames": 650,
+          "stops": [
+            "4，",
+            "15，",
+            "24。",
+            "37，",
+            "42，",
+            "54。"
+          ]
+        }
+      ],
+      "seed": 3638230348550825458,
+      "source": "016e1a976386208de9e126fb4b207bd96d061cbc438775cfe2b2aa38cfe6e0f2"
+    },
+    {
+      "binary": "283bcedb3bee5c3bf9d0f086bdb0bbc5822e4e5c563a60342b15b26cafc88799",
+      "clips": [
+        "6d3165ec38cfa5c1dc1942f5b654efaa7dc824e5ee8912a690ed54fcf4f23bab",
+        "cc9b959763222b7533939ddb6a596a5194fa7e691855231d12badf8128bb3f3e"
+      ],
+      "dual": true,
+      "index": 2,
+      "records": [
+        {
+          "deltas": 33,
+          "early": false,
+          "final": true,
+          "lag": 1313,
+          "length": 55,
+          "samples": [
+            {
+              "age": 8720,
+              "exact": false,
+              "lead": {
+                "360": 8490
+              },
+              "length": 26,
+              "letters": false,
+              "predicted": false,
+              "prefix": 14,
+              "quiet": 135,
+              "second": {
+                "360": -1
+              },
+              "stops": [
+                "13，",
+                "26。"
+              ]
+            },
+            {
+              "age": 1633,
+              "exact": false,
+              "lead": {
+                "360": 1233
+              },
+              "length": 54,
+              "letters": false,
+              "predicted": false,
+              "prefix": 14,
+              "quiet": 24,
+              "second": {
+                "360": -1
+              },
+              "stops": [
+                "13，",
+                "30，",
+                "43。",
+                "54。"
+              ]
+            },
+            {
+              "age": 1197,
+              "exact": false,
+              "lead": {
+                "360": 1084,
+                "500": 1084,
+                "650": 926,
+                "800": 796,
+                "860": 719,
+                "950": 632
+              },
+              "length": 56,
+              "letters": false,
+              "predicted": false,
+              "prefix": 14,
+              "quiet": 402,
+              "second": {
+                "360": 0,
+                "500": 0,
+                "650": 0,
+                "800": 0,
+                "860": 0,
+                "950": 0
+              },
+              "stops": [
+                "13，",
+                "30，",
+                "43。",
+                "56。"
+              ]
+            },
+            {
+              "age": 35,
+              "exact": true,
+              "lead": {},
+              "length": 55,
+              "letters": true,
+              "predicted": true,
+              "prefix": 55,
+              "quiet": 1564,
+              "second": {},
+              "stops": [
+                "13，",
+                "16_",
+                "28，",
+                "41，",
+                "54。"
+              ]
+            },
+            {
+              "age": 2,
+              "exact": true,
+              "lead": {},
+              "length": 55,
+              "letters": true,
+              "predicted": true,
+              "prefix": 55,
+              "quiet": 1597,
+              "second": {},
+              "stops": [
+                "13，",
+                "16_",
+                "28，",
+                "41，",
+                "54。"
+              ]
+            }
+          ],
+          "secondaryFrames": 623,
+          "stops": [
+            "13，",
+            "16_",
+            "28，",
+            "41，",
+            "54。"
+          ]
+        },
+        {
+          "deltas": 17,
+          "early": false,
+          "final": true,
+          "lag": 1753,
+          "length": 28,
+          "samples": [
+            {
+              "age": 4163,
+              "exact": false,
+              "lead": {
+                "360": 3876
+              },
+              "length": 18,
+              "letters": false,
+              "predicted": false,
+              "prefix": 18,
+              "quiet": 77,
+              "second": {
+                "360": 0
+              },
+              "stops": [
+                "9，",
+                "18。"
+              ]
+            },
+            {
+              "age": 2095,
+              "exact": false,
+              "lead": {
+                "360": 1669
+              },
+              "length": 24,
+              "letters": false,
+              "predicted": false,
+              "prefix": 23,
+              "quiet": 0,
+              "second": {
+                "360": -1
+              },
+              "stops": [
+                "9，",
+                "20，",
+                "24。"
+              ]
+            },
+            {
+              "age": 1628,
+              "exact": false,
+              "lead": {
+                "360": 1519,
+                "500": 1519,
+                "650": 1364,
+                "800": 1225
+              },
+              "length": 25,
+              "letters": false,
+              "predicted": false,
+              "prefix": 23,
+              "quiet": 413,
+              "second": {
+                "360": -1,
+                "500": -1,
+                "650": -1,
+                "800": -1
+              },
+              "stops": [
+                "9，",
+                "20，",
+                "25。"
+              ]
+            },
+            {
+              "age": 1199,
+              "exact": false,
+              "lead": {
+                "360": 1072,
+                "500": 1072,
+                "650": 1072,
+                "800": 1072,
+                "860": 1072,
+                "950": 1072
+              },
+              "length": 27,
+              "letters": false,
+              "predicted": false,
+              "prefix": 23,
+              "quiet": 842,
+              "second": {
+                "360": -1,
+                "500": -1,
+                "650": -1,
+                "800": -1,
+                "860": -1,
+                "950": -1
+              },
+              "stops": [
+                "9，",
+                "20，",
+                "27。"
+              ]
+            }
+          ],
+          "secondaryFrames": 336,
+          "stops": [
+            "9，",
+            "20，",
+            "27。"
+          ]
+        }
+      ],
+      "seed": 3638230348550825458,
+      "source": "a2bbb4301079e25aaf97be88bf07cadcfa9548d28e6445ec4867b912470f553f"
+    },
+    {
+      "binary": "283bcedb3bee5c3bf9d0f086bdb0bbc5822e4e5c563a60342b15b26cafc88799",
+      "clips": [
+        "2b9f79dbb8c4b61efec68524670f7e6f58c7ae3b362102df49fb7e3bb80a5f74",
+        "de6078e3ab7f9fe619d4f26f9edb84842a09c3e277c54abbfd4bb3d225268c2b"
+      ],
+      "dual": true,
+      "index": 3,
+      "records": [
+        {
+          "deltas": 29,
+          "early": false,
+          "final": true,
+          "lag": 1099,
+          "length": 48,
+          "samples": [
+            {
+              "age": 11329,
+              "exact": false,
+              "lead": {
+                "360": 10827
+              },
+              "length": 12,
+              "letters": false,
+              "predicted": false,
+              "prefix": 12,
+              "quiet": 8,
+              "second": {
+                "360": -1
+              },
+              "stops": [
+                "4，",
+                "12。"
+              ]
+            },
+            {
+              "age": 4106,
+              "exact": false,
+              "lead": {
+                "360": 3939
+              },
+              "length": 35,
+              "letters": false,
+              "predicted": false,
+              "prefix": 35,
+              "quiet": 214,
+              "second": {
+                "360": 0
+              },
+              "stops": [
+                "4，",
+                "14，",
+                "28，",
+                "35。"
+              ]
+            },
+            {
+              "age": 1449,
+              "exact": false,
+              "lead": {},
+              "length": 43,
+              "letters": false,
+              "predicted": false,
+              "prefix": 43,
+              "quiet": 18,
+              "second": {},
+              "stops": [
+                "4，",
+                "14，",
+                "28，",
+                "37，",
+                "43。"
+              ]
+            },
+            {
+              "age": 1037,
+              "exact": false,
+              "lead": {
+                "360": 918,
+                "500": 888,
+                "650": 717
+              },
+              "length": 44,
+              "letters": false,
+              "predicted": false,
+              "prefix": 44,
+              "quiet": 353,
+              "second": {
+                "360": -1,
+                "500": -1,
+                "650": -1
+              },
+              "stops": [
+                "4，",
+                "14，",
+                "28，",
+                "37，",
+                "44。"
+              ]
+            },
+            {
+              "age": 704,
+              "exact": false,
+              "lead": {
+                "360": 590,
+                "500": 590,
+                "650": 590,
+                "800": 590,
+                "860": 530,
+                "950": 431
+              },
+              "length": 47,
+              "letters": true,
+              "predicted": true,
+              "prefix": 48,
+              "quiet": 686,
+              "second": {
+                "360": 1,
+                "500": 1,
+                "650": 1,
+                "800": 1,
+                "860": 1,
+                "950": 1
+              },
+              "stops": [
+                "4，",
+                "14，",
+                "28，",
+                "37，",
+                "47。"
+              ]
+            },
+            {
+              "age": 82,
+              "exact": true,
+              "lead": {},
+              "length": 48,
+              "letters": true,
+              "predicted": true,
+              "prefix": 48,
+              "quiet": 1309,
+              "second": {},
+              "stops": [
+                "4，",
+                "14，",
+                "28，",
+                "37，",
+                "47。"
+              ]
+            },
+            {
+              "age": 2,
+              "exact": true,
+              "lead": {},
+              "length": 48,
+              "letters": true,
+              "predicted": true,
+              "prefix": 48,
+              "quiet": 1388,
+              "second": {},
+              "stops": [
+                "4，",
+                "14，",
+                "28，",
+                "37，",
+                "47。"
+              ]
+            }
+          ],
+          "secondaryFrames": 523,
+          "stops": [
+            "4，",
+            "14，",
+            "28，",
+            "37，",
+            "47。"
+          ]
+        },
+        {
+          "deltas": 25,
+          "early": false,
+          "final": true,
+          "lag": 1303,
+          "length": 45,
+          "samples": [
+            {
+              "age": 6781,
+              "exact": false,
+              "lead": {
+                "360": 6633
+              },
+              "length": 23,
+              "letters": false,
+              "predicted": false,
+              "prefix": 11,
+              "quiet": 224,
+              "second": {
+                "360": -1
+              },
+              "stops": [
+                "23。"
+              ]
+            },
+            {
+              "age": 1218,
+              "exact": false,
+              "lead": {
+                "360": 1115,
+                "500": 1065,
+                "650": 935,
+                "800": 774,
+                "860": 722,
+                "950": 619
+              },
+              "length": 42,
+              "letters": false,
+              "predicted": false,
+              "prefix": 11,
+              "quiet": 368,
+              "second": {
+                "360": -1,
+                "500": -1,
+                "650": -1,
+                "800": -1,
+                "860": -1,
+                "950": -1
+              },
+              "stops": [
+                "25，",
+                "34，",
+                "42。"
+              ]
+            },
+            {
+              "age": 23,
+              "exact": true,
+              "lead": {},
+              "length": 45,
+              "letters": true,
+              "predicted": true,
+              "prefix": 45,
+              "quiet": 1563,
+              "second": {},
+              "stops": [
+                "15，",
+                "27，",
+                "36，",
+                "44。"
+              ]
+            },
+            {
+              "age": 1,
+              "exact": true,
+              "lead": {},
+              "length": 45,
+              "letters": true,
+              "predicted": true,
+              "prefix": 45,
+              "quiet": 1586,
+              "second": {},
+              "stops": [
+                "15，",
+                "27，",
+                "36，",
+                "44。"
+              ]
+            }
+          ],
+          "secondaryFrames": 513,
+          "stops": [
+            "15，",
+            "27，",
+            "36，",
+            "44。"
+          ]
+        }
+      ],
+      "seed": 3638230348550825458,
+      "source": "f0ca20d8c7f2841e36fa51411b6c34b8fa98a525dbe2e03390d7b34ee3388c87"
+    }
+  ]
+}

@@ -118,7 +118,11 @@ final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked S
         super.init()
     }
 
+    let pictures = RevisionSignal()
     var latest: Frame? { lock.withLock { frame } }
+    // A single-shot capture's grace period must never become available
+    // to the live path, even if both are looking at the same window.
+    var canShareLive: Bool { !allowOnePause && lock.withLock { !ended && failure == nil && frame != nil } }
     var error: String? { lock.withLock { failure } }
 
     /// A window being brought on-screen can briefly pause after its first
@@ -133,6 +137,24 @@ final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked S
             guard let deadline, ContinuousClock.now < deadline else { throw DiveError("窗口暂时不可见，请重新定位") }
             try await sleepMS(8)
         }
+    }
+
+    /// A first window frame and the first frame after an input often contain
+    /// a partial redraw. Wait for a short quiet period, with a hard limit.
+    /// This never relaxes the live digest check immediately before dispatch.
+    func settled(after prior: String?) async throws -> Frame {
+        let clock = Stopwatch()
+        var frame = try await observation()
+        var lastChange = 0
+        while clock.ms < 500 {
+            let waitingForRedraw = prior == String(frame.digest) && clock.ms < 195
+            if !waitingForRedraw && clock.ms - lastChange >= 115 { break }
+            try await sleepMS(16)
+            let next = try await observation()
+            if next.digest != frame.digest || next.resumed != frame.resumed { lastChange = clock.ms }
+            frame = next
+        }
+        return frame
     }
 
     func start(pid: pid_t, bounds: CGRect, validate: @escaping @MainActor () throws -> Void) async throws {
@@ -195,6 +217,7 @@ final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked S
             stream = nil
             return old
         }
+        pictures.notify()
         if let previous { Task { try? await previous.stopCapture() } }
     }
 
@@ -207,6 +230,7 @@ final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked S
             failure = error.localizedDescription
             frame = nil
         }
+        pictures.notify()
     }
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen else { return }
@@ -246,13 +270,17 @@ final class WindowFeed: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked S
                 }
                 frame = nil
             }
+            pictures.notify()
             return
         }
-        lock.withLock {
-            guard !ended, failure == nil, recovered == (pauseDeadline != nil) else { return }
+        let changed = lock.withLock {
+            guard !ended, failure == nil, recovered == (pauseDeadline != nil) else { return false }
+            let changed = frame?.digest != next.digest
             sequence = number
             frame = next
+            return changed
         }
+        if changed { pictures.notify() }
     }
 }
 

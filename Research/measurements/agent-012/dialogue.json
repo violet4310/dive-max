@@ -1,0 +1,142 @@
+[
+  {
+    "action": 2004,
+    "actions": [
+      "click 海岸"
+    ],
+    "admitted": 243712,
+    "asr": 1548,
+    "binary": "4e54bd5bddd96edba156bc5414f455741ee2417686b490b5188d2828bcd84cc6",
+    "build": "R",
+    "down": 312498,
+    "elapsed": 3922,
+    "expected": "海岸",
+    "feedback": 1,
+    "frames": 2,
+    "index": 1,
+    "mentioned": [
+      "海岸"
+    ],
+    "observed": "海岸",
+    "overlap": 0,
+    "passed": false,
+    "secondNamesGoal": false,
+    "tokens": [
+      2,
+      3
+    ],
+    "verified": true
+  },
+  {
+    "action": 1998,
+    "actions": [
+      "click 海岸"
+    ],
+    "admitted": 207348,
+    "asr": 1654,
+    "binary": "81e951f96fd60a40f28db09cfd3db7d3579b6e615e9c912d49b532d9c897197a",
+    "build": "S",
+    "down": 207348,
+    "elapsed": 4076,
+    "expected": "海岸",
+    "feedback": 1,
+    "frames": 2,
+    "index": 2,
+    "mentioned": [
+      "海岸"
+    ],
+    "observed": "海岸",
+    "overlap": 0,
+    "passed": true,
+    "secondNamesGoal": false,
+    "tokens": [
+      1,
+      2
+    ],
+    "verified": true
+  },
+  {
+    "action": 1957,
+    "actions": [
+      "click 沙丘"
+    ],
+    "admitted": 207060,
+    "asr": 1566,
+    "binary": "81e951f96fd60a40f28db09cfd3db7d3579b6e615e9c912d49b532d9c897197a",
+    "build": "S",
+    "down": 207060,
+    "elapsed": 3997,
+    "expected": "沙丘",
+    "feedback": 1,
+    "frames": 2,
+    "index": 3,
+    "mentioned": [
+      "沙丘"
+    ],
+    "observed": "沙丘",
+    "overlap": 0,
+    "passed": true,
+    "secondNamesGoal": false,
+    "tokens": [
+      1,
+      2
+    ],
+    "verified": true
+  },
+  {
+    "action": 2031,
+    "actions": [
+      "click 沙丘"
+    ],
+    "admitted": 207182,
+    "asr": 1573,
+    "binary": "1597d960748b46a17ede5b05a8e7b8486cbc386b02ba55628dc9dfb9c1ea7ac2",
+    "build": "T",
+    "down": 207182,
+    "elapsed": 2107,
+    "expected": "沙丘",
+    "feedback": 1,
+    "frames": 2,
+    "index": 4,
+    "mentioned": [
+      "沙丘"
+    ],
+    "observed": "沙丘",
+    "overlap": 0,
+    "passed": true,
+    "secondNamesGoal": false,
+    "tokens": [
+      1,
+      2
+    ],
+    "verified": true
+  },
+  {
+    "action": 3263,
+    "actions": [
+      "click 海岸"
+    ],
+    "admitted": 207006,
+    "asr": 1638,
+    "binary": "1597d960748b46a17ede5b05a8e7b8486cbc386b02ba55628dc9dfb9c1ea7ac2",
+    "build": "T",
+    "down": 207006,
+    "elapsed": 3290,
+    "expected": "海岸",
+    "feedback": 1,
+    "frames": 2,
+    "index": 5,
+    "mentioned": [
+      "海岸"
+    ],
+    "observed": "海岸",
+    "overlap": 0,
+    "passed": true,
+    "secondNamesGoal": false,
+    "tokens": [
+      1,
+      2
+    ],
+    "verified": true
+  }
+]

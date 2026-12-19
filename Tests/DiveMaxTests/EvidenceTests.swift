@@ -10,9 +10,9 @@ import Testing
         ("帮我选柠檬，不对，换成西瓜。", .corrected("西瓜")),
         ("我想坐火车，请选对应的方式", .labels),
         ("我想找水路，请选图中对应的交通工具", .window),
-        ("请帮我选中最高的柱子下方的按钮", .bars(tallest: true)),
-        ("请选最矮柱底部的选项", .bars(tallest: false)),
-        ("Please choose the button under the shortest bar", .bars(tallest: false)),
+        ("请帮我选中最高的柱子下方的按钮", .window),
+        ("请选最矮柱底部的选项", .window),
+        ("Please choose the button under the shortest bar", .window),
         ("选中第二高的柱子下方的按钮", .window),
         ("选中最矮的绿色柱子下方的按钮", .window),
         ("请选周一，不对，改成周五或者周六", .window),
@@ -104,10 +104,10 @@ func plot(
             lengths[index] = 210
             lengths[(index + 1) % count] = 35
             let scene = try plot(lengths, scale: index % 3 + 1, light: index % 2 == 0)
-            let high = try await ChoiceEvidence.bars(tallest: true).proposal(in: scene)
-            let low = try await ChoiceEvidence.bars(tallest: false).proposal(in: scene)
-            #expect(high?.step == Intent(.click, "#\(index + 11)"))
-            #expect(low?.step == Intent(.click, "#\((index+1)%count + 11)"))
+            let high = try BarSelection.find(in: scene, tallest: true)
+            let low = try BarSelection.find(in: scene, tallest: false)
+            #expect(high?.id == index + 11)
+            #expect(low?.id == (index + 1) % count + 11)
         }
     }
 }
@@ -121,20 +121,20 @@ func plot(
 }
 
 @Test func missingTiedOrMisalignedBarsFailClosed() async throws {
-    let find = ChoiceEvidence.bars(tallest: true)
+    func find(_ scene: Scene) throws -> Node? { try BarSelection.find(in: scene, tallest: true) }
     for lengths in [[81, 81, 36], [126, 125, 85, 60]] {
         let scene = try plot(lengths)
-        await #expect(throws: DiveError.self) { try await find.proposal(in: scene) }
+        #expect(throws: DiveError.self) { try find(scene) }
     }
     var scene = try plot([48, 78, 166], uneven: true)
-    #expect(try await find.proposal(in: scene) == nil)
+    #expect(try find(scene) == nil)
     scene = try plot([72, 0, 118, 51])
-    #expect(try await find.proposal(in: scene) == nil)
+    #expect(try find(scene) == nil)
     scene = try plot([65, 133, 98])
     scene.nodes[1].frame.origin.x += 51
-    #expect(try await find.proposal(in: scene) == nil)
+    #expect(try find(scene) == nil)
     scene.image = nil
-    await #expect(throws: DiveError.self) { try await find.proposal(in: scene) }
+    #expect(try find(scene) == nil)
 }
 
 @Test func captureRetriesOnlyForMissingWindowsAndRechecksIdentity() async throws {

@@ -7,15 +7,14 @@
     <key>CFBundleName</key><string>Dive Max</string>
     <key>CFBundleExecutable</key><string>DiveMax</string>
     <key>CFBundleIconFile</key><string>DiveMax</string>
-    <key>CFBundleVersion</key><string>15</string>
-    <key>CFBundleShortVersionString</key><string>0.11.2</string>
+    <key>CFBundleVersion</key><string>30</string>
+    <key>CFBundleShortVersionString</key><string>0.12.0</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSMicrophoneUsageDescription</key><string>点麦克风开始语音输入。开启云端实时语音或语音共享时，音频会发送给所选服务。关闭共享时仅在本机听写。</string>
-    <key>NSSpeechRecognitionUsageDescription</key><string>系统听写在本机运行。你可以随时关闭麦克风。</string>
+    <key>NSMicrophoneUsageDescription</key><string>打开实时语音后，点麦克风将音频发送至胜算云进行实时理解。可随时停止。</string>
     <key>NSScreenCaptureUsageDescription</key><string>按需读取你选择的应用窗口，以识别文字或提供视觉模型输入。</string>
     <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict>

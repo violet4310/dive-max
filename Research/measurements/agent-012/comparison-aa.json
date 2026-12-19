@@ -1,0 +1,1414 @@
+{
+  "commit": {
+    "lock": "2b3ad2fd00156494df18912f837d5d83359e4efa5e2d7c562606517d6e00b295",
+    "tasks": "9f2a1135ea0e9da5ad593204caacb16ac869269b8b6dbcce1c30bc41641ebc8f"
+  },
+  "lock": {
+    "at": "2026-12-19T10:31:17.590876+00:00",
+    "candidate": {
+      "adapters": {
+        "../Scripts/visual-trial.py": "fac530f7db6dad99c02b68508c735fab9fa5b7b13ee3efae9c789b355af93e27",
+        "compare.py": "dedfdc42220c682038d89fa4c0fabaa0f2311f888ccf7fb9237bced39aa19303",
+        "peer-questions.json": "35560d1d2c0ce73286dcbcf6ec2e0324472bdf1259c70064ca543b4c9b7a4281",
+        "peer_freefall.py": "4f2e87600441362307a1dec7630daa3fc31c9203bbb93bc26017c9ff04f01892",
+        "peer_opensky.cjs": "904956feb0fbef97cec9a685947696b230a117e4cf7baf695d2d55e35238e4c4",
+        "peer_run.py": "4dcda872e79461045ffef20cff0c1cbb1f86fb5530054857104b58c06ea7384a",
+        "peer_setup.py": "17757cf2583a67712b784f581326726ab57a45989a336162223388f09daacf61",
+        "peer_tasks.py": "defed2470574c951470c87c62a41cd12975f32544564dce47d77cd8fc28e8216",
+        "peers.json": "6d6690b47d8971ff4419358d06c4e537b6f7f65882730e8a9687660b6d219e54",
+        "tablework.py": "b6371af4b75156550c81c589764a09aec1e0e0a6fe3dffa134142ab6cb6e2f99",
+        "wiki-fresh.json": "da039b63ec8e67dbc32b58844e46d22ac0385f97128e0ed1fccd5501487fc121",
+        "wiki-pool.json": "d8549ec9b5d138ed79ee7c84bbd513134e130a7d9c0cea4c32830c7cd8d8858f",
+        "wiki-reserve.json": "5d094217cd86327de885062b08d2c3cf63ec27f390c603e57513dffa2ae0225f"
+      },
+      "benchmark": "032ca9fb4925db0416538a68330cc6ff6cf4a3f9e1c0ef7078cae81627d815c0",
+      "binary": "253f223c4937416974c49a414058ab238bcf687f94c955a3a77a9a35f8c6ddb6",
+      "model": "ali/qwen4-max",
+      "source": "12e70787a136e1ded538516b339ea3c17d9100527da5844da853f8f1fc22652e",
+      "upstream": {
+        "freefall": "67d375713405aab12cea4bc5eadab121d822af71",
+        "opensky": "4c1b65e199a25457c8016cfb10d27100ceb5aba6"
+      }
+    },
+    "seed": "177166745863973077029590965481735700095"
+  },
+  "records": [
+    {
+      "actions": [],
+      "agent": "dive",
+      "approvals": 0,
+      "at": "2026-12-19T10:31:20.936890+00:00",
+      "elapsed": 2197,
+      "first": -1,
+      "index": 1,
+      "initial": "5ad1fb7078fcfe210de2fea14685948604bd1f50bd03608f83896d2a1e5c447c",
+      "layout": {
+        "correct": 4,
+        "options": 5,
+        "tabs": 4
+      },
+      "objective": false,
+      "reason": "unverified",
+      "replans": 0,
+      "start": "2026-12-19T10:31:17.967704+00:00"
+    },
+    {
+      "actions": [
+        {
+          "op": "click",
+          "revision": 0,
+          "row": 3,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 1,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 2,
+          "row": 3,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 3,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 4,
+          "row": 3,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 5,
+          "row": 8,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 6,
+          "row": 9,
+          "text": ""
+        }
+      ],
+      "agent": "freefall",
+      "at": "2026-12-19T10:31:48.804031+00:00",
+      "elapsed": 27449,
+      "failed": 0,
+      "first": 3698,
+      "frames": [
+        "9c75f4d7cd6ff8fe2dee434c0bdcb824e2417c4906fece93e0534b7e92753092",
+        "f5f89bc3fcc6b90eea01e353b3adf9020b9dee3c7cb2fd1de2b1457c961e623f",
+        "d022d2d329755933fb72ab438ab73379d4fb9b74dbad2df663a5f2c3bc74342f",
+        "f5f89bc3fcc6b90eea01e353b3adf9020b9dee3c7cb2fd1de2b1457c961e623f",
+        "d022d2d329755933fb72ab438ab73379d4fb9b74dbad2df663a5f2c3bc74342f",
+        "f5f89bc3fcc6b90eea01e353b3adf9020b9dee3c7cb2fd1de2b1457c961e623f",
+        "1700901b24637dfaf3d30e9792c8f40763313f04bf983a4ce7e995feb27991f4",
+        "9b90e043aff99b35430bcd262e601861f673a6c32627e7f4dec0f69e40473543"
+      ],
+      "index": 1,
+      "initial": "5ad1fb7078fcfe210de2fea14685948604bd1f50bd03608f83896d2a1e5c447c",
+      "layout": {
+        "correct": 4,
+        "options": 5,
+        "tabs": 4
+      },
+      "missed": 0,
+      "objective": true,
+      "reason": "done",
+      "requests": 22,
+      "start": "2026-12-19T10:31:20.986659+00:00"
+    },
+    {
+      "actions": [
+        {
+          "op": "click",
+          "revision": 0,
+          "row": 3,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 1,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 2,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 3,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 4,
+          "row": 3,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 5,
+          "row": 8,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 6,
+          "row": 9,
+          "text": ""
+        }
+      ],
+      "agent": "opensky",
+      "at": "2026-12-19T10:32:07.024663+00:00",
+      "elapsed": 17848,
+      "failed": 0,
+      "first": 2072,
+      "frames": [
+        "9c75f4d7cd6ff8fe2dee434c0bdcb824e2417c4906fece93e0534b7e92753092",
+        "f5f89bc3fcc6b90eea01e353b3adf9020b9dee3c7cb2fd1de2b1457c961e623f",
+        "d022d2d329755933fb72ab438ab73379d4fb9b74dbad2df663a5f2c3bc74342f",
+        "f00933c1d9e983efba72fbc9dd73891f0e39752c147bb49899ff46d9a1e767a4",
+        "7b1935c90f45ce074b2e262f19dcb809c7e4e371e3bbc018b65c74f6c021c8fa",
+        "f5f89bc3fcc6b90eea01e353b3adf9020b9dee3c7cb2fd1de2b1457c961e623f",
+        "1700901b24637dfaf3d30e9792c8f40763313f04bf983a4ce7e995feb27991f4",
+        "9b90e043aff99b35430bcd262e601861f673a6c32627e7f4dec0f69e40473543"
+      ],
+      "index": 1,
+      "initial": "5ad1fb7078fcfe210de2fea14685948604bd1f50bd03608f83896d2a1e5c447c",
+      "layout": {
+        "correct": 4,
+        "options": 5,
+        "tabs": 4
+      },
+      "missed": 0,
+      "objective": true,
+      "reason": "answer",
+      "requests": 8,
+      "start": "2026-12-19T10:31:48.862507+00:00"
+    },
+    {
+      "actions": [
+        {
+          "op": "click",
+          "revision": 0,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 1,
+          "row": 6,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 2,
+          "row": 7,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 3,
+          "row": 8,
+          "text": ""
+        }
+      ],
+      "agent": "dive",
+      "approvals": 4,
+      "at": "2026-12-19T10:32:32.572837+00:00",
+      "elapsed": 17497,
+      "first": 2178,
+      "index": 2,
+      "initial": "fcfc48018650c736bf04cfcf0ed1e687645bad79a11df4344726e77f9c36bad8",
+      "layout": {},
+      "objective": true,
+      "reason": "verified",
+      "replans": 4,
+      "start": "2026-12-19T10:32:14.282178+00:00"
+    },
+    {
+      "actions": [
+        {
+          "op": "click",
+          "revision": 0,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 1,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 2,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 3,
+          "row": 3,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 4,
+          "row": 4,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 5,
+          "row": 6,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 6,
+          "row": 8,
+          "text": ""
+        }
+      ],
+      "agent": "opensky",
+      "at": "2026-12-19T10:32:46.401365+00:00",
+      "elapsed": 12942,
+      "failed": 0,
+      "first": 1954,
+      "frames": [
+        "8544b457a03870255a81a9fb0c0d252a7108673813c6a090e1eb163dedb93ad8",
+        "fa36014a0e128ade84e75363204ae57c0997b230c4e52635c09c271de6da00f5",
+        "526999c2d85d761261bccb1bcd98378d259c399b3829eb5885949cad37db4ed3",
+        "fa36014a0e128ade84e75363204ae57c0997b230c4e52635c09c271de6da00f5",
+        "5b6085d81a2566c35b19fd24fb339fc2ef25e520eb3807fbb805115e975ca4f2",
+        "4954fdb51dddf916b953747f0cf2929af103032cf617eeefe0b1bd488462f626",
+        "19f6ebb547da391b388f90a7b3506a4ca25d1252d84486851021dab700c198a3",
+        "ace4f92efb955c36535a9ffb93b2e4991cd3f8e29a38f3d51dfdd9746148fc76"
+      ],
+      "index": 2,
+      "initial": "fcfc48018650c736bf04cfcf0ed1e687645bad79a11df4344726e77f9c36bad8",
+      "layout": {},
+      "missed": 0,
+      "objective": false,
+      "reason": "answer",
+      "requests": 6,
+      "start": "2026-12-19T10:32:32.629269+00:00"
+    },
+    {
+      "actions": [
+        {
+          "op": "click",
+          "revision": 0,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 1,
+          "row": 6,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 2,
+          "row": 7,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 3,
+          "row": 8,
+          "text": ""
+        }
+      ],
+      "agent": "freefall",
+      "at": "2026-12-19T10:33:00.646004+00:00",
+      "elapsed": 13863,
+      "failed": 0,
+      "first": 3651,
+      "frames": [
+        "8544b457a03870255a81a9fb0c0d252a7108673813c6a090e1eb163dedb93ad8",
+        "fa36014a0e128ade84e75363204ae57c0997b230c4e52635c09c271de6da00f5",
+        "52cf9e101cf8cac9b7e41a9f42d98403424ddad7553cdfdddfd79ecc09bb298d",
+        "1789caabe965edc53bb36a308a59b14c1f6fc2058132f91a6a9c8c9973fd452b",
+        "83079396a166f3092ad07cdf017f56d6d49841b67da5b5b38824352e91ee00ba"
+      ],
+      "index": 2,
+      "initial": "fcfc48018650c736bf04cfcf0ed1e687645bad79a11df4344726e77f9c36bad8",
+      "layout": {},
+      "missed": 0,
+      "objective": true,
+      "reason": "done",
+      "requests": 10,
+      "start": "2026-12-19T10:32:46.461267+00:00"
+    },
+    {
+      "actions": [
+        {
+          "op": "click",
+          "revision": 0,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 1,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 2,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 3,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 4,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 5,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 6,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 7,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 8,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 9,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 10,
+          "row": 1,
+          "text": ""
+        }
+      ],
+      "agent": "freefall",
+      "at": "2026-12-19T10:33:50.765088+00:00",
+      "elapsed": 44221,
+      "failed": 0,
+      "first": 3687,
+      "frames": [
+        "783ab4d42c79dde98c7b4f2b08fb0f7a6a3c15754e1d0c8c68ab59eb8f8412f5",
+        "4431760852a2d129e81579b015f30a22035137bd6965871b6aca6757760e7168",
+        "ef97eaf1882fedc76f310dbbd90a6f33867b7fd760d13d18abb14bcee7753ed3",
+        "6628bd6a67efa5c08fc1e6322a3efefe1d7d789f767768b7caf331f0e70c0fea",
+        "ef97eaf1882fedc76f310dbbd90a6f33867b7fd760d13d18abb14bcee7753ed3",
+        "6628bd6a67efa5c08fc1e6322a3efefe1d7d789f767768b7caf331f0e70c0fea",
+        "ef97eaf1882fedc76f310dbbd90a6f33867b7fd760d13d18abb14bcee7753ed3",
+        "6628bd6a67efa5c08fc1e6322a3efefe1d7d789f767768b7caf331f0e70c0fea",
+        "ef97eaf1882fedc76f310dbbd90a6f33867b7fd760d13d18abb14bcee7753ed3",
+        "6628bd6a67efa5c08fc1e6322a3efefe1d7d789f767768b7caf331f0e70c0fea",
+        "ef97eaf1882fedc76f310dbbd90a6f33867b7fd760d13d18abb14bcee7753ed3",
+        "6628bd6a67efa5c08fc1e6322a3efefe1d7d789f767768b7caf331f0e70c0fea"
+      ],
+      "index": 3,
+      "initial": "ea0aac18ca1a24a6033a7d4228bf857d491fd45aff02a5bdd7fa2af7994b155e",
+      "layout": {
+        "correct": 0,
+        "options": 5,
+        "tabs": 3
+      },
+      "missed": 0,
+      "objective": false,
+      "reason": "error",
+      "requests": 32,
+      "start": "2026-12-19T10:33:05.575905+00:00"
+    },
+    {
+      "actions": [
+        {
+          "op": "click",
+          "revision": 0,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 1,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 2,
+          "row": 7,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 3,
+          "row": 8,
+          "text": ""
+        }
+      ],
+      "agent": "dive",
+      "approvals": 4,
+      "at": "2026-12-19T10:34:05.312997+00:00",
+      "elapsed": 13719,
+      "first": 2796,
+      "index": 3,
+      "initial": "ea0aac18ca1a24a6033a7d4228bf857d491fd45aff02a5bdd7fa2af7994b155e",
+      "layout": {
+        "correct": 0,
+        "options": 5,
+        "tabs": 3
+      },
+      "objective": false,
+      "reason": "verified",
+      "replans": 0,
+      "start": "2026-12-19T10:33:50.834451+00:00"
+    },
+    {
+      "actions": [
+        {
+          "op": "click",
+          "revision": 0,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 1,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 2,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 3,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 4,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 5,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 6,
+          "row": 3,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 7,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 8,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 9,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 10,
+          "row": 8,
+          "text": ""
+        }
+      ],
+      "agent": "opensky",
+      "at": "2026-12-19T10:34:31.661403+00:00",
+      "elapsed": 25990,
+      "failed": 0,
+      "first": 2054,
+      "frames": [
+        "783ab4d42c79dde98c7b4f2b08fb0f7a6a3c15754e1d0c8c68ab59eb8f8412f5",
+        "4431760852a2d129e81579b015f30a22035137bd6965871b6aca6757760e7168",
+        "ef97eaf1882fedc76f310dbbd90a6f33867b7fd760d13d18abb14bcee7753ed3",
+        "0dff16030906ec619b077cd12c978fba0d733f9ef6935ca8e8c35e9dbd3c7cc2",
+        "ef97eaf1882fedc76f310dbbd90a6f33867b7fd760d13d18abb14bcee7753ed3",
+        "6628bd6a67efa5c08fc1e6322a3efefe1d7d789f767768b7caf331f0e70c0fea",
+        "0dff16030906ec619b077cd12c978fba0d733f9ef6935ca8e8c35e9dbd3c7cc2",
+        "3a9e15bee46a97ad89016f469ea8e5019f5137d69650a8213a018eb55fe71d4a",
+        "ef97eaf1882fedc76f310dbbd90a6f33867b7fd760d13d18abb14bcee7753ed3",
+        "6628bd6a67efa5c08fc1e6322a3efefe1d7d789f767768b7caf331f0e70c0fea",
+        "3a9e15bee46a97ad89016f469ea8e5019f5137d69650a8213a018eb55fe71d4a",
+        "f3d334bcafbef327772c6bb7cb115765756b08c7aff4d1ba3283f8190fb8ffbe"
+      ],
+      "index": 3,
+      "initial": "ea0aac18ca1a24a6033a7d4228bf857d491fd45aff02a5bdd7fa2af7994b155e",
+      "layout": {
+        "correct": 0,
+        "options": 5,
+        "tabs": 3
+      },
+      "missed": 0,
+      "objective": true,
+      "reason": "answer",
+      "requests": 12,
+      "start": "2026-12-19T10:34:05.385645+00:00"
+    },
+    {
+      "actions": [
+        {
+          "op": "click",
+          "revision": 0,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 1,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 2,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 3,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 4,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 5,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 6,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 7,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 8,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 9,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 10,
+          "row": 1,
+          "text": ""
+        }
+      ],
+      "agent": "freefall",
+      "at": "2026-12-19T10:35:17.215754+00:00",
+      "elapsed": 41447,
+      "failed": 0,
+      "first": 3784,
+      "frames": [
+        "999d37bf181f04e24646ad80a664d45cf79aa8008b219395e437959156042b2b",
+        "cd7447b4027903f2b1147a6240b83fa3f5d8ecc1b380d5cca32a1000b375b68f",
+        "52ebecb5289e7adf66fa0ee66e92f352baf0b81a52532f0219957f29933cf0be",
+        "fbc6db72737f01cc4520a78d8c5998106bd7d8593d7bfdaed17ad67982ee4d99",
+        "52ebecb5289e7adf66fa0ee66e92f352baf0b81a52532f0219957f29933cf0be",
+        "fbc6db72737f01cc4520a78d8c5998106bd7d8593d7bfdaed17ad67982ee4d99",
+        "52ebecb5289e7adf66fa0ee66e92f352baf0b81a52532f0219957f29933cf0be",
+        "fbc6db72737f01cc4520a78d8c5998106bd7d8593d7bfdaed17ad67982ee4d99",
+        "52ebecb5289e7adf66fa0ee66e92f352baf0b81a52532f0219957f29933cf0be",
+        "fbc6db72737f01cc4520a78d8c5998106bd7d8593d7bfdaed17ad67982ee4d99",
+        "52ebecb5289e7adf66fa0ee66e92f352baf0b81a52532f0219957f29933cf0be",
+        "fbc6db72737f01cc4520a78d8c5998106bd7d8593d7bfdaed17ad67982ee4d99"
+      ],
+      "index": 4,
+      "initial": "5c736cba4b24179ce93ccf0a33be53d1bbfeea8ed8c7e75952df374af4e101fd",
+      "layout": {},
+      "missed": 0,
+      "objective": false,
+      "reason": "error",
+      "requests": 32,
+      "start": "2026-12-19T10:34:35.388133+00:00"
+    },
+    {
+      "actions": [
+        {
+          "op": "click",
+          "revision": 0,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 1,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 2,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 3,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 4,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 5,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 6,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 7,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 8,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 9,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 10,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 11,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 12,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 13,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 14,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 15,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 16,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 17,
+          "row": 0,
+          "text": ""
+        }
+      ],
+      "agent": "opensky",
+      "at": "2026-12-19T10:36:00.597499+00:00",
+      "elapsed": 42501,
+      "failed": 0,
+      "first": 3478,
+      "frames": [
+        "999d37bf181f04e24646ad80a664d45cf79aa8008b219395e437959156042b2b",
+        "cd7447b4027903f2b1147a6240b83fa3f5d8ecc1b380d5cca32a1000b375b68f",
+        "52ebecb5289e7adf66fa0ee66e92f352baf0b81a52532f0219957f29933cf0be",
+        "fbc6db72737f01cc4520a78d8c5998106bd7d8593d7bfdaed17ad67982ee4d99",
+        "52ebecb5289e7adf66fa0ee66e92f352baf0b81a52532f0219957f29933cf0be",
+        "fbc6db72737f01cc4520a78d8c5998106bd7d8593d7bfdaed17ad67982ee4d99",
+        "52ebecb5289e7adf66fa0ee66e92f352baf0b81a52532f0219957f29933cf0be",
+        "fbc6db72737f01cc4520a78d8c5998106bd7d8593d7bfdaed17ad67982ee4d99",
+        "52ebecb5289e7adf66fa0ee66e92f352baf0b81a52532f0219957f29933cf0be",
+        "fbc6db72737f01cc4520a78d8c5998106bd7d8593d7bfdaed17ad67982ee4d99",
+        "52ebecb5289e7adf66fa0ee66e92f352baf0b81a52532f0219957f29933cf0be",
+        "fbc6db72737f01cc4520a78d8c5998106bd7d8593d7bfdaed17ad67982ee4d99",
+        "52ebecb5289e7adf66fa0ee66e92f352baf0b81a52532f0219957f29933cf0be",
+        "fbc6db72737f01cc4520a78d8c5998106bd7d8593d7bfdaed17ad67982ee4d99",
+        "52ebecb5289e7adf66fa0ee66e92f352baf0b81a52532f0219957f29933cf0be",
+        "fbc6db72737f01cc4520a78d8c5998106bd7d8593d7bfdaed17ad67982ee4d99",
+        "52ebecb5289e7adf66fa0ee66e92f352baf0b81a52532f0219957f29933cf0be",
+        "fbc6db72737f01cc4520a78d8c5998106bd7d8593d7bfdaed17ad67982ee4d99",
+        "52ebecb5289e7adf66fa0ee66e92f352baf0b81a52532f0219957f29933cf0be"
+      ],
+      "index": 4,
+      "initial": "5c736cba4b24179ce93ccf0a33be53d1bbfeea8ed8c7e75952df374af4e101fd",
+      "layout": {},
+      "missed": 0,
+      "objective": false,
+      "reason": "limit",
+      "requests": 19,
+      "start": "2026-12-19T10:35:17.327784+00:00"
+    },
+    {
+      "actions": [
+        {
+          "op": "click",
+          "revision": 0,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 1,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 2,
+          "row": 8,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 3,
+          "row": 5,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 4,
+          "row": 9,
+          "text": ""
+        }
+      ],
+      "agent": "dive",
+      "approvals": 5,
+      "at": "2026-12-19T10:36:26.511580+00:00",
+      "elapsed": 25069,
+      "first": 2316,
+      "index": 4,
+      "initial": "5c736cba4b24179ce93ccf0a33be53d1bbfeea8ed8c7e75952df374af4e101fd",
+      "layout": {},
+      "objective": true,
+      "reason": "verified",
+      "replans": 4,
+      "start": "2026-12-19T10:36:00.678474+00:00"
+    },
+    {
+      "actions": [
+        {
+          "op": "click",
+          "revision": 0,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 1,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 2,
+          "row": 7,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 3,
+          "row": 8,
+          "text": ""
+        }
+      ],
+      "agent": "opensky",
+      "at": "2026-12-19T10:36:59.222793+00:00",
+      "elapsed": 11628,
+      "failed": 0,
+      "first": 2196,
+      "frames": [
+        "2b91032eeef9d318fff7507539164052b86095ff8a31b9278b4a02b486bbe939",
+        "b4621e2ca47bd4b353f6ab7fe02d3e694881283e10ce3d18c71905694eefeeb7",
+        "301349e1813b5bdbb9e242fb32ba849b28fe2c2c2ecdcbc27d12466e9be5140b",
+        "241e731a4fff83c66d16d1f2312e3ba29f4d6368efc1021a2976eaa93e41183e",
+        "11fb1d02d0d6d9352ebb11bf8f89cccfd5fbec8c7902c7c00f45528acdc4439e"
+      ],
+      "index": 5,
+      "initial": "ef249751333f61be3d05c400a65014fdc1a77248df01325225e2338930582044",
+      "layout": {
+        "correct": 1,
+        "options": 5,
+        "tabs": 3
+      },
+      "missed": 0,
+      "objective": false,
+      "reason": "answer",
+      "requests": 5,
+      "start": "2026-12-19T10:36:46.861811+00:00"
+    },
+    {
+      "actions": [
+        {
+          "op": "click",
+          "revision": 0,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 1,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 2,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 3,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 4,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 5,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 6,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 7,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 8,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 9,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 10,
+          "row": 2,
+          "text": ""
+        }
+      ],
+      "agent": "freefall",
+      "at": "2026-12-19T10:37:45.628958+00:00",
+      "elapsed": 45111,
+      "failed": 0,
+      "first": 5861,
+      "frames": [
+        "2b91032eeef9d318fff7507539164052b86095ff8a31b9278b4a02b486bbe939",
+        "301349e1813b5bdbb9e242fb32ba849b28fe2c2c2ecdcbc27d12466e9be5140b",
+        "c24aecee6f668361432a510cc72ed6b14cba18cb76760c1cdcd86e503859711f",
+        "301349e1813b5bdbb9e242fb32ba849b28fe2c2c2ecdcbc27d12466e9be5140b",
+        "c24aecee6f668361432a510cc72ed6b14cba18cb76760c1cdcd86e503859711f",
+        "301349e1813b5bdbb9e242fb32ba849b28fe2c2c2ecdcbc27d12466e9be5140b",
+        "5b88095e5a7d420e0a03d1b456f92e58c8b64238681cac25133877204884ab2c",
+        "301349e1813b5bdbb9e242fb32ba849b28fe2c2c2ecdcbc27d12466e9be5140b",
+        "c24aecee6f668361432a510cc72ed6b14cba18cb76760c1cdcd86e503859711f",
+        "301349e1813b5bdbb9e242fb32ba849b28fe2c2c2ecdcbc27d12466e9be5140b",
+        "5b88095e5a7d420e0a03d1b456f92e58c8b64238681cac25133877204884ab2c",
+        "301349e1813b5bdbb9e242fb32ba849b28fe2c2c2ecdcbc27d12466e9be5140b"
+      ],
+      "index": 5,
+      "initial": "ef249751333f61be3d05c400a65014fdc1a77248df01325225e2338930582044",
+      "layout": {
+        "correct": 1,
+        "options": 5,
+        "tabs": 3
+      },
+      "missed": 0,
+      "objective": false,
+      "reason": "error",
+      "requests": 32,
+      "start": "2026-12-19T10:36:59.376477+00:00"
+    },
+    {
+      "actions": [],
+      "agent": "dive",
+      "approvals": 0,
+      "at": "2026-12-19T10:37:48.257493+00:00",
+      "elapsed": 1797,
+      "first": -1,
+      "index": 5,
+      "initial": "ef249751333f61be3d05c400a65014fdc1a77248df01325225e2338930582044",
+      "layout": {
+        "correct": 1,
+        "options": 5,
+        "tabs": 3
+      },
+      "objective": false,
+      "reason": "unverified",
+      "replans": 0,
+      "start": "2026-12-19T10:37:45.738015+00:00"
+    },
+    {
+      "actions": [
+        {
+          "op": "click",
+          "revision": 0,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 1,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 2,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 3,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 4,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 5,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 6,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 7,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 8,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 9,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 10,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 11,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 12,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 13,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 14,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 15,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 16,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 17,
+          "row": 0,
+          "text": ""
+        }
+      ],
+      "agent": "opensky",
+      "at": "2026-12-19T10:38:43.724983+00:00",
+      "elapsed": 47534,
+      "failed": 0,
+      "first": 2263,
+      "frames": [
+        "10b8b39aeb6a182dc3b16e62d334d5de0c67eae00391c40b06a32c7e726cf239",
+        "22211d2cc6358d18f987c7c61679c55facca162f5e25518294e04f23c5c38110",
+        "17b92eb17e07dfc4ccbdd54161247fa3510fb02d6a131b35450ccb6e9e36c28d",
+        "e9c073f01f97bfce3c662e89c5ef59d7c06b3255b0934e146b323ef299e618a9",
+        "17b92eb17e07dfc4ccbdd54161247fa3510fb02d6a131b35450ccb6e9e36c28d",
+        "c20c1fe5c9f0c079b3d084a47569c9035d5d08d2529a0fa36e45cd77477230d2",
+        "17b92eb17e07dfc4ccbdd54161247fa3510fb02d6a131b35450ccb6e9e36c28d",
+        "e9c073f01f97bfce3c662e89c5ef59d7c06b3255b0934e146b323ef299e618a9",
+        "17b92eb17e07dfc4ccbdd54161247fa3510fb02d6a131b35450ccb6e9e36c28d",
+        "c20c1fe5c9f0c079b3d084a47569c9035d5d08d2529a0fa36e45cd77477230d2",
+        "17b92eb17e07dfc4ccbdd54161247fa3510fb02d6a131b35450ccb6e9e36c28d",
+        "e9c073f01f97bfce3c662e89c5ef59d7c06b3255b0934e146b323ef299e618a9",
+        "17b92eb17e07dfc4ccbdd54161247fa3510fb02d6a131b35450ccb6e9e36c28d",
+        "c20c1fe5c9f0c079b3d084a47569c9035d5d08d2529a0fa36e45cd77477230d2",
+        "17b92eb17e07dfc4ccbdd54161247fa3510fb02d6a131b35450ccb6e9e36c28d",
+        "e9c073f01f97bfce3c662e89c5ef59d7c06b3255b0934e146b323ef299e618a9",
+        "17b92eb17e07dfc4ccbdd54161247fa3510fb02d6a131b35450ccb6e9e36c28d",
+        "c20c1fe5c9f0c079b3d084a47569c9035d5d08d2529a0fa36e45cd77477230d2",
+        "17b92eb17e07dfc4ccbdd54161247fa3510fb02d6a131b35450ccb6e9e36c28d"
+      ],
+      "index": 6,
+      "initial": "fd034c9db295c6f1f22308a31f3f6cc4e17fdfae6fd1a78d8d75675763af7bf4",
+      "layout": {
+        "correct": 1,
+        "options": 5,
+        "tabs": 3
+      },
+      "missed": 0,
+      "objective": false,
+      "reason": "limit",
+      "requests": 19,
+      "start": "2026-12-19T10:37:55.932366+00:00"
+    },
+    {
+      "actions": [],
+      "agent": "dive",
+      "approvals": 0,
+      "at": "2026-12-19T10:38:46.973558+00:00",
+      "elapsed": 2987,
+      "first": -1,
+      "index": 6,
+      "initial": "fd034c9db295c6f1f22308a31f3f6cc4e17fdfae6fd1a78d8d75675763af7bf4",
+      "layout": {
+        "correct": 1,
+        "options": 5,
+        "tabs": 3
+      },
+      "objective": false,
+      "reason": "unverified",
+      "replans": 0,
+      "start": "2026-12-19T10:38:43.815480+00:00"
+    },
+    {
+      "actions": [
+        {
+          "op": "click",
+          "revision": 0,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 1,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 2,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 3,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 4,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 5,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 6,
+          "row": 1,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 7,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 8,
+          "row": 2,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 9,
+          "row": 0,
+          "text": ""
+        },
+        {
+          "op": "click",
+          "revision": 10,
+          "row": 1,
+          "text": ""
+        }
+      ],
+      "agent": "freefall",
+      "at": "2026-12-19T10:39:31.357144+00:00",
+      "elapsed": 44026,
+      "failed": 0,
+      "first": 3600,
+      "frames": [
+        "10b8b39aeb6a182dc3b16e62d334d5de0c67eae00391c40b06a32c7e726cf239",
+        "22211d2cc6358d18f987c7c61679c55facca162f5e25518294e04f23c5c38110",
+        "e9c073f01f97bfce3c662e89c5ef59d7c06b3255b0934e146b323ef299e618a9",
+        "17b92eb17e07dfc4ccbdd54161247fa3510fb02d6a131b35450ccb6e9e36c28d",
+        "c20c1fe5c9f0c079b3d084a47569c9035d5d08d2529a0fa36e45cd77477230d2",
+        "e9c073f01f97bfce3c662e89c5ef59d7c06b3255b0934e146b323ef299e618a9",
+        "17b92eb17e07dfc4ccbdd54161247fa3510fb02d6a131b35450ccb6e9e36c28d",
+        "c20c1fe5c9f0c079b3d084a47569c9035d5d08d2529a0fa36e45cd77477230d2",
+        "17b92eb17e07dfc4ccbdd54161247fa3510fb02d6a131b35450ccb6e9e36c28d",
+        "e9c073f01f97bfce3c662e89c5ef59d7c06b3255b0934e146b323ef299e618a9",
+        "17b92eb17e07dfc4ccbdd54161247fa3510fb02d6a131b35450ccb6e9e36c28d",
+        "c20c1fe5c9f0c079b3d084a47569c9035d5d08d2529a0fa36e45cd77477230d2"
+      ],
+      "index": 6,
+      "initial": "fd034c9db295c6f1f22308a31f3f6cc4e17fdfae6fd1a78d8d75675763af7bf4",
+      "layout": {
+        "correct": 1,
+        "options": 5,
+        "tabs": 3
+      },
+      "missed": 0,
+      "objective": false,
+      "reason": "error",
+      "requests": 32,
+      "start": "2026-12-19T10:38:47.038913+00:00"
+    }
+  ],
+  "tasks": [
+    {
+      "column": 1,
+      "ids": [
+        "nu-2044"
+      ],
+      "kind": "reference",
+      "order": [
+        "dive",
+        "freefall",
+        "opensky"
+      ],
+      "seed": 470947125,
+      "table": "csv/204-csv/844.csv"
+    },
+    {
+      "kind": "archive",
+      "mode": "ordinary",
+      "order": [
+        "dive",
+        "opensky",
+        "freefall"
+      ],
+      "seed": 1743224832
+    },
+    {
+      "column": 1,
+      "ids": [
+        "nu-3491"
+      ],
+      "kind": "reference",
+      "order": [
+        "freefall",
+        "dive",
+        "opensky"
+      ],
+      "seed": 1186764016,
+      "table": "csv/204-csv/410.csv"
+    },
+    {
+      "kind": "routing",
+      "mode": "expiry",
+      "order": [
+        "freefall",
+        "opensky",
+        "dive"
+      ],
+      "seed": 133985053
+    },
+    {
+      "column": 2,
+      "ids": [
+        "nu-600"
+      ],
+      "kind": "reference",
+      "order": [
+        "opensky",
+        "freefall",
+        "dive"
+      ],
+      "seed": 1149841697,
+      "table": "csv/204-csv/203.csv"
+    },
+    {
+      "column": 3,
+      "ids": [
+        "nu-470"
+      ],
+      "kind": "reference",
+      "order": [
+        "opensky",
+        "dive",
+        "freefall"
+      ],
+      "seed": 247013961,
+      "table": "csv/204-csv/478.csv"
+    }
+  ]
+}

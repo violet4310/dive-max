@@ -10,20 +10,6 @@ struct Entry {
             return
         }
         let app = NSApplication.shared
-        if args.contains("--model-check") {
-            app.setActivationPolicy(.prohibited)
-            Task {
-                do {
-                    try await Bench.semantic()
-                    exit(0)
-                } catch {
-                    print(error.localizedDescription)
-                    exit(1)
-                }
-            }
-            app.run()
-            return
-        }
         if args.contains("--bench") {
             app.setActivationPolicy(.prohibited)
             Task {
@@ -81,22 +67,55 @@ struct Entry {
             app.run()
             return
         }
-        if args.contains("--speech-check"), #available(macOS 26.0, *) {
+        if args.contains("--panel-check") {
             app.setActivationPolicy(.prohibited)
             Task {
                 do {
-                    let desk = Workbench()
-                    desk.mode = .off
-                    let file = try AVAudioFile(forReading: URL(fileURLWithPath: ".build/command.aiff"))
-                    try await desk.voice.replay(file)
-                    try await Bench.waitFor(desk.pilot)
-                    guard desk.studio.poster.place == .sea && desk.pilot.steps == 1 else {
-                        throw DiveError("识别或执行不符，得到 " + desk.lastCommand)
-                    }
-                    print("PASS · audio →", desk.lastCommand, "→", desk.studio.poster.place.rawValue)
+                    try await PanelTrial.run()
                     exit(0)
                 } catch {
-                    print(error.localizedDescription)
+                    print("FAIL", error.localizedDescription)
+                    exit(1)
+                }
+            }
+            app.run()
+            return
+        }
+        if args.contains("--workflow-check") {
+            app.setActivationPolicy(.prohibited)
+            Task {
+                do {
+                    try await TaskBoard.run(cloud: args.contains("--cloud"), inspect: args.contains("--inspect"))
+                    exit(0)
+                } catch {
+                    print("FAIL", error.localizedDescription)
+                    exit(1)
+                }
+            }
+            app.run()
+            return
+        }
+        if args.contains("--duplex-check") {
+            app.setActivationPolicy(.prohibited)
+            Task {
+                do {
+                    if args.contains("--speech-profile") {
+                        try await SpeechProfile.run()
+                    } else if args.contains("--asr-check") {
+                        try await DuplexCheck.asr()
+                    } else if args.contains("--resume") {
+                        try await DuplexCheck.runResume()
+                    } else if args.contains("--bookmark") {
+                        try await DuplexCheck.runBookmark()
+                    } else if args.contains("--history") {
+                        try await DuplexCheck.runHistory()
+                    } else {
+                        try await DuplexCheck.run(
+                            port: UInt16(args.last ?? ""), interrupt: args.contains("--interrupt"))
+                    }
+                    exit(0)
+                } catch {
+                    print("FAIL", error.localizedDescription)
                     exit(1)
                 }
             }
@@ -114,20 +133,6 @@ struct Entry {
                     } else {
                         try await LiveCheck.remote(voice: args.contains("--voice"))
                     }
-                    exit(0)
-                } catch {
-                    print(error.localizedDescription)
-                    exit(1)
-                }
-            }
-            app.run()
-            return
-        }
-        if args.contains("--speech-bench"), #available(macOS 26.0, *) {
-            app.setActivationPolicy(.prohibited)
-            Task {
-                do {
-                    try await LiveCheck.speechLatency()
                     exit(0)
                 } catch {
                     print(error.localizedDescription)
@@ -233,6 +238,13 @@ struct Entry {
                 }
             }
             app.run()
+            return
+        }
+        if Array(args.dropFirst()) == ["--present-board"] {
+            let host = BoardDisplay()
+            app.setActivationPolicy(.regular)
+            app.delegate = host
+            withExtendedLifetime(host) { app.run() }
             return
         }
         if args.contains("--fixture") {

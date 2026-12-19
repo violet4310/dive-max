@@ -1,0 +1,106 @@
+{
+  "clips": [
+    "4616759f65ce1b9c47f719bac6ee9276ce0d723823dec3f0955c2e52e9d6538c",
+    "a9771c9467118fa49663b9fc83ca43fa6a5965ee7d6b88609a106efc3dad92ec"
+  ],
+  "runs": [
+    {
+      "afterFinalMS": {
+        "criteria": 1227,
+        "plan": 685,
+        "reselect": 1224
+      },
+      "asr": 1453,
+      "audioDown": 188416,
+      "audioUp": 706560,
+      "cancel": 82,
+      "extraRead": true,
+      "firstAction": 1238,
+      "frames": 3,
+      "goalMet": true,
+      "index": 1,
+      "overlap": 898,
+      "previousSteps": 1,
+      "readBack": 1239,
+      "steps": [
+        "coast",
+        "starsOff"
+      ],
+      "verified": 1258
+    },
+    {
+      "afterFinalMS": {
+        "criteria": 1414,
+        "plan": 585,
+        "reselect": 1411
+      },
+      "asr": 1780,
+      "audioDown": 169984,
+      "audioUp": 714880,
+      "cancel": 89,
+      "extraRead": false,
+      "firstAction": 1427,
+      "frames": 3,
+      "goalMet": true,
+      "index": 2,
+      "overlap": 1237,
+      "previousSteps": 1,
+      "readBack": 1428,
+      "steps": [
+        "coast",
+        "starsOff"
+      ],
+      "verified": 1447
+    },
+    {
+      "afterFinalMS": {
+        "criteria": 1220,
+        "plan": 500,
+        "reselect": 1217
+      },
+      "asr": 1470,
+      "audioDown": 169984,
+      "audioUp": 714240,
+      "cancel": 90,
+      "extraRead": false,
+      "firstAction": 1234,
+      "frames": 3,
+      "goalMet": true,
+      "index": 3,
+      "overlap": 899,
+      "previousSteps": 1,
+      "readBack": 1235,
+      "steps": [
+        "coast",
+        "starsOff"
+      ],
+      "verified": 1252
+    },
+    {
+      "afterFinalMS": {
+        "criteria": 604,
+        "plan": 1167,
+        "reselect": 1165
+      },
+      "asr": 1374,
+      "audioDown": 190464,
+      "audioUp": 725120,
+      "cancel": 77,
+      "extraRead": true,
+      "firstAction": 1181,
+      "frames": 3,
+      "goalMet": true,
+      "index": 4,
+      "overlap": 831,
+      "previousSteps": 1,
+      "readBack": 1182,
+      "steps": [
+        "coast",
+        "starsOff"
+      ],
+      "verified": 1198
+    }
+  ],
+  "test": "--duplex-check --cloud --during",
+  "unit": "ms"
+}

@@ -8,9 +8,16 @@ final class LivePicture {
     private let desktop: Desktop?
     private var seenPoster: Poster?
     private var lastDigest: Int?
+    private var latestScene: Scene?
     private(set) var scope: String?
 
     #if DEBUG
+    private(set) weak var panel: PanelTrial?
+    init(panel: PanelTrial) {
+        studio = nil
+        desktop = nil
+        self.panel = panel
+    }
     private var simulatedFrame: (() -> Data)?
     init(testSource: @escaping () -> Data) {
         studio = nil
@@ -27,6 +34,13 @@ final class LivePicture {
         desktop = Desktop(target: application, marks: Marks(), preview: true, reviewing: { false }, onStop: {})
     }
 
+    var signal: RevisionSignal? {
+        #if DEBUG
+        if let panel { return panel.pictures }
+        #endif
+        return studio?.pictures ?? desktop?.pictureSignal
+    }
+
     func changed() async throws -> Data? {
         let image: Data
         if let studio {
@@ -39,13 +53,26 @@ final class LivePicture {
             let frame = try await desktop.liveFrame()
             try Task.checkCancellation()
             scope = frame.scope
+            if frame.image != nil {
+                latestScene = frame
+            } else if frame.revision == latestScene?.revision {
+                var updated = frame
+                updated.image = latestScene?.image
+                latestScene = updated
+            }
             guard let data = frame.image else { return nil }
             image = data
         } else {
             #if DEBUG
-            guard let simulatedFrame else { throw DiveError("没有选择共享窗口") }
-            image = simulatedFrame()
-            scope = "simulator"
+            if let panel, let data = panel.view.image {
+                image = data
+                latestScene = panel.view
+                scope = panel.scope
+            } else {
+                guard let simulatedFrame else { throw DiveError("没有选择共享窗口") }
+                image = simulatedFrame()
+                scope = "simulator"
+            }
             #else
             throw DiveError("没有选择共享窗口")
             #endif
@@ -58,11 +85,40 @@ final class LivePicture {
     }
     #if DEBUG
     var testFrame: Frame? { desktop?.testFrame }
+    func bindTestProcess(_ child: Process) throws {
+        guard let desktop else { throw DiveError("需要独立的测试窗口") }
+        try desktop.bindTestProcess(child)
+    }
     #endif
+    var selectedNames: [String] {
+        let nodes = studio?.nodes ?? latestScene?.nodes ?? []
+        return nodes.filter { $0.kind == .button && ["selected", "current"].contains($0.state) }.map(\.label)
+    }
+
+    func mentions(in answer: String) -> AnswerMentions? {
+        if let studio { return AnswerMentions(answer, in: studio.nodes) }
+        guard let latestScene, !latestScene.truncated else { return nil }
+        return AnswerMentions(answer, in: latestScene.nodes)
+    }
+
+    var liveProducer: WindowCaptureLease? { desktop?.liveProducer }
+
     func requireActiveCapture() throws {
         if let desktop { _ = try desktop.currentFrame() }
     }
-    func stop() { desktop?.finish(keepMarks: false) }
+    func planningSnapshot() async throws -> Scene? {
+        #if DEBUG
+        if let panel { return panel.view }
+        #endif
+        if let studio { return try await studio.observe(vision: .none, image: true) }
+        guard let desktop, let latestScene, try await !desktop.planIsStale(latestScene) else { return nil }
+        return latestScene
+    }
+
+    func stop() {
+        latestScene = nil
+        desktop?.finish(keepMarks: false)
+    }
 }
 
 /// A WebSocket lives for one user task, including speech, approval, execution,
@@ -377,7 +433,13 @@ final class LiveTurn: Planner {
 
     func microphone() -> LivePCM? {
         guard canSendAudio else { return nil }
-        return LivePCM(rate: wire.vendor.sampleRate) { [weak self] bytes in
+        return LivePCM(
+            rate: wire.vendor.sampleRate,
+            onFailure: { [weak self] in
+                guard let self, self.open else { return }
+                self.fail(DiveError("音频转换不完整，本轮已取消"))
+            }
+        ) { [weak self] bytes in
             DispatchQueue.main.async { self?.push(bytes) }
         }
     }

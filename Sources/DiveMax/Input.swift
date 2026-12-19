@@ -20,12 +20,16 @@ enum NativeInput {
         else {
             throw DiveError("不支持此按键")
         }
+        // A down/up pair is one gesture. Once started, always release it.
+        try MicrophoneCapture.checkInput()
         for event in [down, up] {
             event.flags = key.hasPrefix("cmd+") ? .maskCommand : []
             post(event, pid: pid)
         }
     }
-    static func point(_ pt: CGPoint, pid: pid_t, window: AXUIElement, scroll: String? = nil) throws {
+    static func point(_ pt: CGPoint, pid: pid_t, window: AXUIElement, scroll: String? = nil, canvasOnly: Bool = false)
+        throws
+    {
         var hit: AXUIElement?
         guard
             AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(pt.x), Float(pt.y), &hit) == .success,
@@ -35,6 +39,17 @@ enum NativeInput {
         guard AXUIElementGetPid(hit, &owner) == .success, owner == pid else { throw DiveError("目标被其他窗口遮挡，未执行") }
         let hitWindow = AXReader.child(hit, kAXWindowAttribute) ?? hit
         guard CFEqual(hitWindow, window) else { throw DiveError("位置不在所选窗口，未执行") }
+        if canvasOnly {
+            // Stop if a native control materialized under the image after
+            // the review. Only passive drawing surfaces may accept this path.
+            guard scroll == nil,
+                ["AXGroup", "AXWebArea", "AXImage", "AXScrollArea", "AXLayoutArea", "AXCanvas"].contains(
+                    AXReader.text(hit, kAXRoleAttribute)),
+                !Policy.sensitive(AXReader.text(hit, kAXTitleAttribute))
+            else {
+                throw DiveError("高亮位置现在不是可核对的绘图区域，未点击")
+            }
+        }
         if let scroll {
             guard
                 let event = CGEvent(
@@ -42,6 +57,7 @@ enum NativeInput {
                     wheel1: scroll == "up" ? 440 : -440, wheel2: 0, wheel3: 0)
             else { throw DiveError("无法创建滚动事件") }
             event.location = pt
+            try MicrophoneCapture.checkInput()
             post(event, pid: pid)
         } else {
             guard
@@ -52,6 +68,7 @@ enum NativeInput {
             else {
                 throw DiveError("无法创建点击事件")
             }
+            try MicrophoneCapture.checkInput()
             for event in [down, up] {
                 event.setIntegerValueField(.mouseEventClickState, value: 1)
                 post(event, pid: pid)

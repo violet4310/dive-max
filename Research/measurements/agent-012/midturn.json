@@ -1,0 +1,96 @@
+[
+  {
+    "index": 1,
+    "binary": "6c92bea9b048fff93b81d18fc8d152850c099e27db6b063bcee31a7f6f4a39eb",
+    "firstASR": 1490,
+    "secondASR": 1384,
+    "firstAction": 1879,
+    "applied": [
+      "click 海岸"
+    ],
+    "afterStep": 1,
+    "verification": null,
+    "verified": false,
+    "passed": false,
+    "takeover": 69,
+    "frames": 2,
+    "PCM_in": 1380480,
+    "down": 181972,
+    "admitted": 181972,
+    "feedback": 1,
+    "overlap": 0,
+    "action": -1,
+    "secondIncomingPCMFromFinal": 7680
+  },
+  {
+    "index": 2,
+    "binary": "6c92bea9b048fff93b81d18fc8d152850c099e27db6b063bcee31a7f6f4a39eb",
+    "firstASR": 1457,
+    "secondASR": 1447,
+    "firstAction": 1706,
+    "applied": [
+      "click 海岸"
+    ],
+    "afterStep": 1,
+    "verification": null,
+    "verified": false,
+    "passed": false,
+    "takeover": 72,
+    "frames": 2,
+    "PCM_in": 1373440,
+    "down": 202332,
+    "admitted": 202332,
+    "feedback": 1,
+    "overlap": 0,
+    "action": -1,
+    "secondIncomingPCMFromFinal": 7307
+  },
+  {
+    "index": 3,
+    "binary": "ce627d05c79e52b66032018ace66b88e85a7395512f3ffb385b6bad344f6f7d6",
+    "firstASR": 1738,
+    "secondASR": 1408,
+    "firstAction": 1869,
+    "applied": [
+      "click 海岸",
+      "click 星光"
+    ],
+    "afterStep": 1,
+    "verification": 5565,
+    "verified": true,
+    "passed": true,
+    "takeover": 83,
+    "frames": 3,
+    "PCM_in": 822400,
+    "down": 208896,
+    "admitted": 208896,
+    "feedback": 1,
+    "overlap": 0,
+    "action": 2689,
+    "secondIncomingPCMFromFinal": 6099
+  },
+  {
+    "index": 4,
+    "binary": "39808aa8b15ea8940374c5bfff3310d3c9d08a3ed0c6f2fc979f40fae9b7b3ec",
+    "firstASR": 2002,
+    "secondASR": 1010,
+    "firstAction": 4539,
+    "applied": [
+      "click 海岸",
+      "click 星光"
+    ],
+    "afterStep": 1,
+    "verification": 4641,
+    "verified": true,
+    "passed": true,
+    "takeover": 75,
+    "frames": 3,
+    "PCM_in": 863360,
+    "down": 190464,
+    "admitted": 190464,
+    "feedback": 1,
+    "overlap": 0,
+    "action": 2600,
+    "secondIncomingPCMFromFinal": 5134
+  }
+]

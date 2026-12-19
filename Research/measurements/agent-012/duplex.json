@@ -1,0 +1,218 @@
+{
+  "history": [
+    {
+      "ASR": 1142,
+      "down": 16384,
+      "elapsed": 4352,
+      "feedback": 1,
+      "firstAction": 2143,
+      "history": 3,
+      "observed": "雪山",
+      "passed": false,
+      "places": [
+        "沙丘",
+        "雪山",
+        "海岸"
+      ],
+      "steps": 1,
+      "uplink": 4,
+      "verified": true
+    },
+    {
+      "ASR": 1196,
+      "down": 16384,
+      "elapsed": 5519,
+      "feedback": 1,
+      "firstAction": 2975,
+      "history": 3,
+      "observed": "雪山",
+      "passed": true,
+      "places": [
+        "雪山",
+        "沙丘",
+        "海岸"
+      ],
+      "steps": 1,
+      "uplink": 4,
+      "verified": true
+    },
+    {
+      "ASR": 1372,
+      "down": 16384,
+      "elapsed": 4320,
+      "feedback": 1,
+      "firstAction": 2231,
+      "history": 3,
+      "observed": "雪山",
+      "passed": true,
+      "places": [
+        "雪山",
+        "海岸",
+        "沙丘"
+      ],
+      "steps": 1,
+      "uplink": 4,
+      "verified": true
+    },
+    {
+      "ASR": 1100,
+      "down": 16384,
+      "elapsed": 13134,
+      "feedback": 1,
+      "firstAction": 6624,
+      "history": 3,
+      "observed": "海岸",
+      "passed": true,
+      "places": [
+        "海岸",
+        "沙丘",
+        "雪山"
+      ],
+      "steps": 1,
+      "uplink": 4,
+      "verified": true
+    },
+    {
+      "ASR": 1202,
+      "down": 16384,
+      "elapsed": 6272,
+      "feedback": 1,
+      "firstAction": 3548,
+      "history": 3,
+      "observed": "沙丘",
+      "passed": true,
+      "places": [
+        "沙丘",
+        "雪山",
+        "海岸"
+      ],
+      "steps": 1,
+      "uplink": 4,
+      "verified": true
+    },
+    {
+      "ASR": 1183,
+      "down": 16384,
+      "elapsed": 4317,
+      "feedback": 1,
+      "firstAction": 2080,
+      "history": 3,
+      "observed": "沙丘",
+      "passed": true,
+      "places": [
+        "沙丘",
+        "雪山",
+        "海岸"
+      ],
+      "steps": 1,
+      "uplink": 4,
+      "verified": true
+    }
+  ],
+  "interruption": {
+    "PCM_in": 279680,
+    "action": 1,
+    "admitted": 86584,
+    "asr": 1209,
+    "down": 86584,
+    "feedback": 1,
+    "frames": 2,
+    "overlap": 0,
+    "passed": true,
+    "steps": 1,
+    "takeover": 80,
+    "verification": 2
+  },
+  "preparation": [
+    {
+      "PCM_in": 394240,
+      "action": 1796,
+      "admitted": 342016,
+      "asr": 1633,
+      "down": 378880,
+      "feedback": 1,
+      "frames": 2,
+      "label": "1w",
+      "overlap": 1333,
+      "passed": true,
+      "steps": 1,
+      "takeover": -1,
+      "verification": 3752
+    },
+    {
+      "PCM_in": 384000,
+      "action": 1992,
+      "admitted": 303104,
+      "asr": 1544,
+      "down": 342016,
+      "feedback": 1,
+      "frames": 2,
+      "label": "1c",
+      "overlap": 0,
+      "passed": true,
+      "steps": 1,
+      "takeover": -1,
+      "verification": 3864
+    },
+    {
+      "PCM_in": 409600,
+      "action": 1973,
+      "admitted": 303104,
+      "asr": 1865,
+      "down": 342016,
+      "feedback": 1,
+      "frames": 2,
+      "label": "2c",
+      "overlap": 0,
+      "passed": true,
+      "steps": 1,
+      "takeover": -1,
+      "verification": 4382
+    },
+    {
+      "PCM_in": 371200,
+      "action": 692,
+      "admitted": 266240,
+      "asr": 1469,
+      "down": 266240,
+      "feedback": 1,
+      "frames": 2,
+      "label": "2w",
+      "overlap": 1216,
+      "passed": true,
+      "steps": 1,
+      "takeover": -1,
+      "verification": 3333
+    },
+    {
+      "PCM_in": 357760,
+      "action": 158,
+      "admitted": 342016,
+      "asr": 1671,
+      "down": 362496,
+      "feedback": 1,
+      "frames": 2,
+      "label": "3w",
+      "overlap": 1428,
+      "passed": true,
+      "steps": 1,
+      "takeover": -1,
+      "verification": 2332
+    },
+    {
+      "PCM_in": 412160,
+      "action": 3594,
+      "admitted": 266240,
+      "asr": 1237,
+      "down": 266240,
+      "feedback": 1,
+      "frames": 2,
+      "label": "3c",
+      "overlap": 0,
+      "passed": true,
+      "steps": 1,
+      "takeover": -1,
+      "verification": 5315
+    }
+  ]
+}

@@ -187,3 +187,46 @@ private func event(_ content: String) throws -> String {
     options.vendor = .seed
     #expect(throws: DiveError.self) { try options.request(environment: vars) }
 }
+
+@Test func plannerStreamingOnlyDisplaysACompleteChecklistItem() {
+    var preview = PlanExcerpt()
+    for data in [" {", "\"pla", "n\":[\"A ", "\\\"quote", "\\\" ]", " ok\""] {
+        #expect(preview.receive(data) == nil)
+    }
+    #expect(preview.receive(",") == "A \"quote\" ] ok")
+    #expect(preview.receive(#""other"],"op":"click"}"#) == nil)
+    var entire = PlanExcerpt()
+    #expect(entire.receive(#"{"plan":["查看图片"],"op":"click"}"#) == "查看图片")
+    for text in [
+        #"{"value":{"plan":["nested"]}}"#, #"{"plan":["password"]}"#,
+        #"{"plan":["head\nbody"]}"#, #"{"plan":["claimed"more"]}"#, #"{"plan":[""]}"#,
+        ##"{"plan":["click #12"]}"##, #"{"plan":["truncated""#, String(repeating: " ", count: 1600),
+    ] {
+        var parser = PlanExcerpt()
+        #expect(parser.receive(text) == nil)
+    }
+}
+
+@MainActor @Test func preparedStreamShowsOnlyOneWholeItemAndCannotReviveAfterCancel() {
+    for buffered in [true, false] {
+        let stream = PlanPreview()
+        var items = [String]()
+        stream.receive(#"{"plan":["核对"#)
+        if buffered { stream.receive(#"范围","#) }
+        #expect(items.isEmpty)
+        stream.connect { items.append($0) }
+        #expect(items.count == (buffered ? 1 : 0))
+        if !buffered { stream.receive(#"范围","#) }
+        stream.receive(#""执行"],"op":"click"}"#)
+        stream.connect { items.append($0) }
+        #expect(items == ["核对范围"])
+    }
+    for prefix in [#"{"plan":["过期"]"#, #"{"plan":["过"#, ""] {
+        let abandoned = PlanPreview()
+        abandoned.receive(prefix)
+        abandoned.discard()
+        abandoned.connect { _ in Issue.record("An obsolete step became visible") }
+        abandoned.receive(#"期"]}"#)
+        abandoned.receive(#"{"plan":["过期"]}"#)
+    }
+}

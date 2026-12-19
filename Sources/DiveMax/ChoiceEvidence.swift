@@ -5,7 +5,6 @@ import Foundation
 enum ChoiceEvidence: Equatable {
     case corrected(String)
     case labels
-    case bars(tallest: Bool)
     case window
 
     static func route(_ text: String) -> Self? {
@@ -22,15 +21,6 @@ enum ChoiceEvidence: Equatable {
             else { return .window }
             return .corrected(name)
         }
-        let vertical =
-            #"^(?:请|请帮我|帮我|我要|我想)?(?:选择|选中|选|只点)(?:图中|图上|图表中|柱状图中)?最[高矮低短]的?(?:柱子|柱状条|柱形|立柱|柱)(?:正?下方|下面|底下|底部)的?(?:选项|按钮)[。!]?$"#
-        let english =
-            #"^(?:please)?(?:pick|choose)(?:the)?button(?:below|under|beneath)(?:the)?(?:tallest|highest|shortest|lowest)(?:bar|column)[.!]?$"#
-        if s.range(of: vertical, options: .regularExpression) != nil
-            || s.range(of: english, options: .regularExpression) != nil
-        {
-            return .bars(tallest: s.contains("最高") || s.contains("tallest") || s.contains("highest"))
-        }
         // A mapping to a named category can be resolved from labels. Retain
         // the window for spatial, appearance or comparison constraints.
         let categorical = ["对应的", "匹配的", "对应选项", "按名称", "根据名称", "basedonthelabel", "matchingcategory"]
@@ -45,7 +35,7 @@ enum ChoiceEvidence: Equatable {
     var needsPixels: Bool {
         switch self {
         case .corrected, .labels: return false
-        case .window, .bars: return true
+        case .window: return true
         }
     }
 
@@ -59,11 +49,6 @@ enum ChoiceEvidence: Equatable {
                 throw DiveError("无法唯一匹配最后指定的选项，请按名称或编号重新选择")
             }
             return (try ReplyFormat.choice.decode(target.hintID, scene: scene), "已忽略先前选择，请核对最后一项")
-        case .bars(let tallest):
-            guard scene.image != nil else { throw DiveError("比较柱高需要允许读取目标窗口图像") }
-            guard let target = try BarSelection.find(in: scene, tallest: tallest) else { return nil }
-            let tip = tallest ? "已比较柱高，请核对最高柱下的按钮" : "已比较柱高，请核对最矮柱下的按钮"
-            return (try ReplyFormat.choice.decode(target.hintID, scene: scene), tip)
         case .labels, .window:
             return nil
         }

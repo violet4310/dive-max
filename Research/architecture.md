@@ -1,4 +1,6 @@
-# 从 Skydive 的公开行为到 Dive Max
+# 早期桌面架构与证据范围
+
+本页保留 0.11 及以前的历史设计。0.12 的实现与对照见[持续视听和智能体循环](../Docs/Realtime.md)。已移除旧版离线推理和系统听写路径。本页中的单连接约束不适用于新版连续对话。
 
 核对日期为 2026-12-16。这里分开记录公开说明、可在本机复查的文件证据和本实验自己的实现。原版的程序结构只做了只读盘点。另通过原版正常界面，在独立 AppKit 测试窗口提交打字指令并记录结果。没有截取服务通信，没有复制原版实现、素材、账号凭据或模型。
 
@@ -71,8 +73,8 @@
 | [Cloud.swift](../Sources/DiveMax/Cloud.swift)、[EventStream.swift](../Sources/DiveMax/EventStream.swift) | 胜算云凭据绑定既定服务。临时网络会话禁用 Cookie、缓存和重定向。完整建议通过有界队列与操作核对并行 |
 | [Language.swift](../Sources/DiveMax/Language.swift)、[Pilot.swift](../Sources/DiveMax/Pilot.swift) | 引号内保留文字，分句按序执行，每次重新定位。同名控件拒绝猜测。最多 16 步，单次确认 45 秒后作废 |
 | [AXReader.swift](../Sources/DiveMax/AXReader.swift)、[WindowFeed.swift](../Sources/DiveMax/WindowFeed.swift) | 同一次扫描复用已读取的控件类型，标注去重先比位置再比文字。实际点击前独立重读。只有同名开关明确从开变关或从关变开才记作核实，混合或未知状态暂停后续步骤。原生名称精确匹配的操作跳过画面采集。Vision 补足自绘文字，跨屏保留负坐标。OCR 的高精度与快速识别各有并发上限，低置信度只标注 |
-| [SpeechStream.swift](../Sources/DiveMax/SpeechStream.swift)、[Voice.swift](../Sources/DiveMax/Voice.swift) | 新系统优先使用已安装的本地语音资源。旧系统仅启用支持本机处理的识别器。停用时结束输入、取消识别并丢弃旧回调 |
-| [LocalPlanner.swift](../Sources/DiveMax/LocalPlanner.swift)、[LocalModel.py](../Resources/LocalModel.py) | 小模型只选一个可见编号，操作类别由宿主判定。问答依据控件实际状态拼出。本机权重按需加载，空闲约 90 秒退出 |
+| [DuplexSession.swift](../Sources/DiveMax/DuplexSession.swift)、[Voice.swift](../Sources/DiveMax/Voice.swift) | 新版在云端处理连续视听和语音转写。新一轮开口时清空旧的待播音频 |
+| [AgentRun.swift](../Sources/DiveMax/AgentRun.swift)、[Planning.swift](../Sources/DiveMax/Planning.swift) | 模型给出下一步、目标状态或核对意见。执行前要完成解析和当前窗口核验 |
 | [Planner.swift](../Sources/DiveMax/Planner.swift)、[Policy.swift](../Sources/DiveMax/Policy.swift) | 配置可用时优先使用云端。非回环地址要求 HTTPS，不接受重定向。屏幕文字视作数据。模型不能直接调用脚本、按坐标操作或自行确认 |
 | [Desktop.swift](../Sources/DiveMax/Desktop.swift)、[Input.swift](../Sources/DiveMax/Input.swift) | 真实操作与画布共用调度。桌面默认预览，监测用户接管。文本通过选区写入，保留剪贴板。通过 AX 读回整段验证 |
 | [Spot.swift](../Sources/DiveMax/Spot.swift)、[Marks.swift](../Sources/DiveMax/Marks.swift) | 校验只读外框、候选绑定、跨屏坐标换算、临时图层 |

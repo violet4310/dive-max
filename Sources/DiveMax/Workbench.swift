@@ -4,21 +4,22 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class Workbench: ObservableObject {
-    enum Tab: String, CaseIterable { case studio = "画布", desktop = "桌面" }
+    enum Tab: String, CaseIterable { case desktop = "桌面", studio = "画布" }
     let pilot = Pilot()
+    let memory = TaskMemory()
     let studio = Studio()
     let voice = Voice()
     let marks = Marks()
-    private let speaker = AVSpeechSynthesizer()
     private var hint: Task<Void, Never>?
-    private var preparation: Task<Void, Never>?
-    private var primed: Scene?
-    private var pending: PendingChoice?
     #if DEBUG
-    var allowTentative = true
     var testVoicePort: UInt16?
+    // A separate non-activating process can stand in for the chosen app
+    // during an end-to-end audio replay. It must pass bindTestProcess.
+    var testPanel: PanelTrial?
+    var testBoard: Process?
+    weak var testExecutor: Desktop?
     #endif
-    @Published var tab = Tab.studio
+    @Published var tab: Tab
     @Published var draft = ""
     @Published var lastCommand = ""
     @Published var notes = ""
@@ -30,21 +31,20 @@ final class Workbench: ObservableObject {
     @Published var vision = false
     @Published var askEvery = false
     enum Mode: String, CaseIterable {
-        case cloud = "云端 API", live = "实时会话", service = "流式接口", local = "本机模型", off = "仅指令"
+        case cloud = "云端 API", live = "实时会话", service = "流式接口", off = "仅指令"
     }
-    let worker = MLXWorker()
     @Published var mode: Mode = CloudSettings.present ? .cloud : .off {
         didSet {
             guard mode != oldValue else { return }
+            memory.clear()
             stop()
             if mode != .live {
                 liveOptions.token = ""
                 liveOptions.shareImage = false
                 liveOptions.shareAudio = false
             }
-            handsFree = false
+            handsFree = mode == .cloud && cloud.shareAudio
             if mode != .cloud { cloud = CloudSettings() }
-            if mode != .local { Task { await worker.stop() } }
             if mode != .service {
                 model.token = ""
                 model.shareImage = false
@@ -55,15 +55,16 @@ final class Workbench: ObservableObject {
         switch mode {
         case .off: return nil
         case .cloud: return live
-        case .local: return LocalPlanner(worker: worker, pending: pending)
         case .service: return HTTPPlanner(options: model)
         case .live: return live
         }
     }
     @Published var cloud = CloudSettings() {
         didSet {
-            if oldValue.shareAudio && !cloud.shareAudio { handsFree = false }
-            if cloud != oldValue && mode == .cloud && (live != nil || pilot.active || voice.listening || voice.starting)
+            if oldValue != cloud { memory.clear() }
+            if oldValue.shareAudio != cloud.shareAudio { handsFree = cloud.shareAudio }
+            if cloud != oldValue && mode == .cloud
+                && (duplex != nil || live != nil || pilot.active || voice.listening || voice.starting)
             {
                 stop()
             }
@@ -75,13 +76,29 @@ final class Workbench: ObservableObject {
     @Published var liveOptions = LiveOptions() {
         didSet { if oldValue != liveOptions && live != nil { stop() } }
     }
-    @Published private(set) var liveStatus = ""
+    @Published var liveStatus = ""
+    // The workbench may show the most recent JPEG already written to the
+    // active duplex socket. Never capture a second image for the preview.
+    @Published var sentFrame: SentFrame?
+    struct SentFrame {
+        let image: NSImage
+        let number: Int
+    }
+
+    @Published var duplex: DuplexSession? {
+        didSet { pilot.microphone = duplex?.microphone }
+    }
+    @Published var nativeCaption = ""
+    var voiceTurn: Int?
+    var anticipation = SpeechPreparation()
+    var waitingForAnswer: Task<Void, Never>?
     private(set) var live: LiveTurn?
     @Published var handsFree = false {
         didSet { if oldValue && !handsFree && (voice.starting || voice.listening) { stop() } }
     }
-    @Published var language = "zh-CN"
-    @Published var speak = false
+    @Published var speak = true {
+        didSet { if duplex != nil && oldValue != speak { stop() } }
+    }
     @Published var prediction = ""
     @Published var shortcutsReady = true
     var showSettings: () -> Void = {}
@@ -102,15 +119,15 @@ final class Workbench: ObservableObject {
                 .joined(separator: " + ")
             return liveOptions.vendor.rawValue + " · " + (media.isEmpty ? "控件文字" : media)
         }
-        guard mode == .service else { return mode == .local ? "本机 · MLX" : "仅本机" }
+        guard mode == .service else { return "仅指令" }
         return model.shareImage ? "模型 · 窗口图像" : "模型 · 控件文字"
     }
 
-    init() {
+    init(tab: Tab = .studio) {
+        self.tab = tab
         voice.onPartial = { [weak self] text in
             guard let self else { return }
             if self.pilot.active { self.pilot.cancel("听到新指令，已取消旧任务") }
-            self.speaker.stopSpeaking(at: .immediate)
             self.draft = text
             self.predict(text)
         }
@@ -122,21 +139,37 @@ final class Workbench: ObservableObject {
             self.prediction = ""
             let scope = self.live?.speechScope
             self.send(text)
-            if self.handsFree, self.mode == .cloud, self.cloud.shareAudio, self.pilot.active, let scope {
+            #if DEBUG
+            if self.voice.simulateFollowUp, self.handsFree, self.mode == .cloud, self.cloud.shareAudio,
+                self.pilot.active, let scope
+            {
                 self.listenForNext(scope: scope)
             }
+            #endif
         }
         pilot.didFinish = { [weak self] level, message in
             guard let self else { return }
-            if self.mode == .cloud && self.handsFree
-                && (level == .failed || self.pilot.receipts.last?.level == .pending)
-            {
-                self.voice.stop()
+            guard let session = self.duplex, let turn = self.voiceTurn else { return }
+            let checked =
+                self.pilot.goalVerified
+                || (!self.pilot.receipts.isEmpty && self.pilot.receipts.allSatisfy { $0.level == .verified })
+            let result: String
+            if level == .failed || self.pilot.receipts.last?.level == .pending {
+                result = "任务已暂停，未核实完成。请用户查看界面"
+            } else if checked {
+                let details = self.pilot.receipts.suffix(3).map {
+                    $0.text.replacingOccurrences(of: #"#\d+\s*"#, with: "", options: .regularExpression)
+                        .replacingOccurrences(of: " · ", with: "，")
+                }.joined(separator: "。")
+                result = self.pilot.goalVerified ? "已核对。" + self.pilot.answer : details
+            } else if self.pilot.steps == 0 && message == "已回答" {
+                result = self.pilot.answer
+            } else {
+                result = "请用户核对界面。" + message
             }
-            guard self.speak, !self.voice.listening, !self.handsFree else { return }
-            let speech = AVSpeechUtterance(string: self.pilot.answer.isEmpty ? message : self.pilot.answer.brief(200))
-            speech.voice = AVSpeechSynthesisVoice(language: self.language)
-            self.speaker.speak(speech)
+            session.report(result, for: turn)
+            self.voiceTurn = nil
+
         }
     }
 
@@ -145,7 +178,6 @@ final class Workbench: ObservableObject {
     private func predict(_ text: String) {
         cancelHint()
         guard let steps = Commands.parse(text) else {
-            anticipate(text)
             return
         }
         prediction = steps.map(\.title).joined(separator: " → ")
@@ -180,35 +212,6 @@ final class Workbench: ObservableObject {
         }
     }
 
-    private func anticipate(_ text: String) {
-        #if DEBUG
-        guard allowTentative else { return }
-        #endif
-        guard mode == .local, voice.listening, text.count >= 5, text.count < 300,
-            let scene = primed, !pilot.active, !vision || tab == .studio,
-            case .choose(let clause) = Commands.agenda(text, semantic: true)?.first,
-            let packet = try? LocalPlanner.request(clause, scene: scene, op: ModelIntent.classify(clause).rawValue)
-        else { return }
-        hint = Task { [weak self] in
-            do { try await sleepMS(115) } catch { return }
-            guard let self, self.mode == .local, self.voice.listening, self.draft == text,
-                !self.pilot.active, self.pending?.packet != packet
-            else { return }
-            let worker = self.worker
-            self.pending = PendingChoice(
-                packet: packet, scene: scene,
-                job: Task { try await worker.ask(packet, tentative: true) })
-        }
-    }
-
-    private func clearPreparation(cancel: Bool = true) {
-        preparation?.cancel()
-        preparation = nil
-        if cancel { pending?.job.cancel() }
-        pending = nil
-        primed = nil
-    }
-
     private func cancelHint() {
         hint?.cancel()
         hint = nil
@@ -224,11 +227,16 @@ final class Workbench: ObservableObject {
         running = NSWorkspace.shared.runningApplications.filter {
             $0.activationPolicy == .regular && Desktop.allowed($0) && $0.localizedName != nil
         }.sorted { ($0.localizedName ?? "").localizedStandardCompare($1.localizedName ?? "") == .orderedAscending }
-        if target?.isTerminated == true { target = nil }
+        if target?.isTerminated == true { pick(nil) }
     }
 
     func pick(_ app: NSRunningApplication?) {
+        guard target != app else { return }
         stop()
+        memory.clear()
+        pilot.clearResult()
+        lastCommand = ""
+        if target != nil { draft = "" }
         target = app
         notes = ""
     }
@@ -236,42 +244,14 @@ final class Workbench: ObservableObject {
     func switchTo(_ new: Tab) {
         if tab != new {
             stop()
+            memory.clear()
+            pilot.clearResult()
             draft = ""
             notes = ""
             lastCommand = ""
             tab = new
         }
         if new == .desktop { refresh() }
-    }
-
-    // Precompute visible controls only. No tentative words, model actions,
-    // audio or images are sent to the local worker during preparation.
-    func prepareLocal(delayed: Bool = false) {
-        guard mode == .local, !pilot.active, preparation == nil else { return }
-        let tab = self.tab, target = self.target, planner = LocalPlanner(worker: worker)
-        preparation = Task { [weak self] in
-            defer { if !Task.isCancelled { self?.preparation = nil } }
-            do {
-                if delayed { try await sleepMS(240) }
-                guard let self, self.mode == .local, !self.pilot.active, tab == self.tab, self.target == target else {
-                    return
-                }
-                let scene: Scene
-                if tab == .studio {
-                    scene = try await self.studio.observe(vision: .none, image: false)
-                } else {
-                    guard let target, Desktop.allowed(target), AXIsProcessTrusted() else { return }
-                    let pid = target.processIdentifier
-                    let snapshot = try await Task.detached { try AXReader.scan(pid) }.value
-                    guard !snapshot.privateFields, self.target == target else { return }
-                    scene = Scene(scope: snapshot.scope, nodes: snapshot.nodes)
-                }
-                try Task.checkCancellation()
-                guard !self.pilot.active, self.mode == .local else { return }
-                self.primed = scene
-                await planner.prepare(scene)
-            } catch { return }
-        }
     }
 
     private func sessionOptions() throws -> LiveOptions {
@@ -361,21 +341,29 @@ final class Workbench: ObservableObject {
     }
 
     func stop() {
-        clearPreparation()
+        anticipation.clear()
+        waitingForAnswer?.cancel()
+        waitingForAnswer = nil
+        voiceTurn = nil
+        duplex?.close()
+        duplex = nil
+        sentFrame = nil
+        nativeCaption = ""
         pilot.cancel()
+        memory.discardInterruptedViews()
         live?.close()
         voice.stop()
         cancelHint()
-        speaker.stopSpeaking(at: .immediate)
         prediction = ""
     }
 
+    #if DEBUG
+    // Legacy reconnect fixtures still assert the original microphone guard.
     // Only reached after a final cloud transcript from an explicitly
     // started microphone session. No background socket while waiting.
     private func listenForNext(scope: String) {
         let tab = self.tab, target = self.target
         voice.begin(
-            language: language, continuous: false,
             wake: { [weak self] in
                 guard let self, self.mode == .cloud, self.handsFree, self.cloud.shareAudio,
                     self.tab == tab, self.target == target
@@ -396,66 +384,159 @@ final class Workbench: ObservableObject {
             })
     }
 
+    #endif
+
     func mic() {
         if voice.listening || voice.starting {
-            if voice.waiting || voice.starting || (handsFree && mode != .cloud) {
+            if duplex != nil || voice.waiting || voice.starting || (handsFree && mode != .cloud) {
                 stop()
             } else {
                 voice.finishTurn()
             }
         } else {
-            speaker.stopSpeaking(at: .immediate)
-            if pilot.active { pilot.cancel("语音接管") }
-            prepareLocal()
-            if (mode == .live && (liveOptions.shareAudio || liveOptions.shareImage))
-                || (mode == .cloud && cloud.shareAudio)
-            {
-                do {
-                    if tab == .desktop && target == nil { throw DiveError("请先选择目标应用") }
-                    let turn = try makeLive()
-                    voice.begin(
-                        language: language, continuous: false, forwarding: turn.cloudSpeech ? nil : turn.microphone(),
-                        remote: turn.cloudSpeech ? turn : nil, onReady: { [weak turn] in turn?.start() }
-                    )
-                } catch { notes = error.localizedDescription }
-            } else {
-                voice.begin(language: language, continuous: handsFree && mode != .live && mode != .cloud)
+            guard mode == .cloud, cloud.shareAudio else {
+                notes = "请在设置中选择云端 API 并开启实时语音"
+                return
             }
+            if pilot.active { pilot.cancel("语音接管") }
+            do {
+                if tab == .desktop && target == nil { throw DiveError("请先选择目标应用") }
+                if handsFree {
+                    let session = try makeDuplex()
+                    voice.begin(duplex: session, play: speak, onReady: { [weak session] in session?.start() })
+                    return
+                }
+                let turn = try makeLive()
+                voice.begin(remote: turn, onReady: { [weak turn] in turn?.start() })
+            } catch { notes = error.localizedDescription }
         }
     }
 
-    func send(_ text: String) {
+    // Only edits originating in the keyboard binding take ownership.
+    // Programmatic transcript updates must never cancel their own turn.
+    func editDraft(_ value: String) {
+        guard value != draft else { return }
+        draft = value
+        if let duplex {
+            duplex.setComposing(!value.isEmpty)
+        } else if pilot.active && !value.isEmpty {
+            pilot.cancel("正在输入新的指令，已停止旧任务")
+        }
+    }
+
+    func send(_ text: String, spokenTurn: Int? = nil, reference: ReferenceRequest? = nil) {
         let goal = text.trimmed
         guard !goal.isEmpty else { return }
+        if let reference {
+            guard mode == .cloud, tab == .desktop, target != nil,
+                !pilot.active, !voice.listening, !voice.starting, live == nil, duplex == nil,
+                spokenTurn == nil, reference.goal.trimmed == goal, !Policy.sensitive(goal),
+                TaskControl(goal) == nil, !ModelIntent.requestsLabel(goal), !ModelIntent.requestsSpot(goal)
+            else {
+                notes = "任务状态已改变或指令不适合引用资料，请重新检查"
+                return
+            }
+        }
         if Commands.stop(goal) {
             stop()
             draft = ""
             return
         }
-        if voice.listening || voice.starting {
+        if let session = duplex {
+            guard session.open else { return }
+            if let spokenTurn {
+                guard spokenTurn == session.generation else { return }
+                voiceTurn = spokenTurn
+            } else {
+                session.typedCorrection()
+                guard session.open else { return }
+                voiceTurn = nil
+            }
+        } else if voice.listening || voice.starting {
             if !voice.starting { voice.finishTurn() }
             return
         }
-        speaker.stopSpeaking(at: .immediate)
         voice.problem = nil
         notes = ""
         cancelHint()
         if pilot.active { pilot.cancel() }
+        if let control = TaskControl(goal), control.localReport {
+            // Use the same on-screen receipt for typed and spoken status.
+            // A status check cannot apply input, lose a pause or restart it.
+            let report: String
+            if control == .progress {
+                report = pilot.progressReport
+            } else if mode != .cloud || !cloud.remember || !cloud.indexFrames || duplex == nil {
+                report = "请在连续对话开始前开启记忆和按时间回看，并共享画面。"
+            } else if control == .unmarkFrame {
+                report = duplex?.markFrame(nil) == true ? "画面标记已清除。" : "当前无法清除标记。"
+            } else if let n = duplex?.markCurrent(turn: spokenTurn) {
+                report = "已标记第 \(n) 张共享画面，仍按原来的时间到期。"
+            } else {
+                report = "这次没有可标记的画面，请等画面发出后再试。"
+            }
+            lastCommand = goal
+            if let spokenTurn, let duplex {
+                duplex.report(report, for: spokenTurn)
+                voiceTurn = nil
+            } else {
+                draft = ""
+                notes = report
+            }
+            return
+        }
+        if (TaskControl(goal) == .resume || TaskControl(goal) == .restore)
+            && (mode != .cloud || !cloud.remember || live != nil)
+        {
+            notes = "需要启用云端 API 和同一窗口记忆。请重新说明目标。"
+            return
+        }
+        let frameRequest = FrameReference.parse(goal)
+        let timedHistory = frameRequest == nil ? nil : duplex?.history(for: goal)
+        if let frameRequest {
+            guard frameRequest != .ambiguous else {
+                notes = frameRequest.hint
+                return
+            }
+            guard mode == .cloud, cloud.remember, cloud.indexFrames, reference == nil, live == nil,
+                timedHistory?.request == frameRequest
+            else {
+                if frameRequest.points.contains(.marked) {
+                    notes = "请先开启按时间回看，说「记住这个画面」。在画面改变后、标记到期前再比较。"
+                    return
+                }
+                if frameRequest.comparing {
+                    notes = "需要两张不同的已共享画面。请先开启「按时间回看」，选择近 30 秒内两个有效的帧号或时间点。"
+                    return
+                }
+                notes = "找不到" + frameRequest.hint + "。请在连续共享前开启「按时间回看」，仅限 30 秒内已发出的画面。"
+                return
+            }
+        }
         var submitted = false
         defer {
-            clearPreparation(cancel: !submitted)
             if !submitted { live?.close() }
         }
         let world: Surface
-        if tab == .studio {
-            world = studio
+        #if DEBUG
+        let panel: Surface? = testPanel ?? (tab == .studio ? studio as Surface : nil)
+        #else
+        let panel: Surface? = tab == .studio ? studio : nil
+        #endif
+        if let panel {
+            world = panel
         } else {
             refresh()
             let launch: Bool
-            if case .action(let first) = Commands.agenda(goal, semantic: mode == .local)?.first {
+            let direct = mode == .cloud ? Commands.cloudAgenda(goal) : Commands.agenda(goal, semantic: false)
+            if case .action(let first) = direct?.first {
                 launch = first.op == .launch
             } else {
                 launch = false
+            }
+            if launch && reference != nil {
+                notes = "带资料的任务只能操作已选应用"
+                return
             }
             guard target != nil || launch else {
                 notes = "先选一个应用，或说「打开计算器」"
@@ -465,11 +546,26 @@ final class Workbench: ObservableObject {
                 notes = "请在设置中开启辅助功能"
                 return
             }
-            world = Desktop(
+            let desktop = Desktop(
                 target: launch ? nil : target, marks: marks, preview: preview,
+                shared: !launch && mode == .cloud && cloud.shareWindow ? duplex?.liveProducer : nil,
+                allowVisualAreas: !launch && mode == .cloud && live == nil && cloud.shareWindow
+                    && cloud.allowVisualAreas,
                 reviewing: { [weak self] in self?.pilot.approval != nil },
                 onStop: { [weak self] in self?.stop() },
                 onLaunch: { [weak self] app in self?.target = app })
+            #if DEBUG
+            if let testBoard {
+                guard !launch, duplex?.liveProducer != nil,
+                    (try? desktop.bindTestProcess(testBoard)) != nil
+                else {
+                    notes = "隔离测试窗口或授权画面不可用"
+                    return
+                }
+                testExecutor = desktop
+            }
+            #endif
+            world = desktop
             showPanel()
         }
         if mode == .live && live?.cloudSpeech != true {
@@ -489,18 +585,49 @@ final class Workbench: ObservableObject {
             }
         }
         var selected = planner
-        if mode == .cloud, live == nil, Commands.agenda(goal, semantic: false) == nil {
-            do { selected = HTTPPlanner(options: try cloud.chatOptions(studio: tab == .studio)) } catch {
+        if mode == .cloud, live == nil,
+            reference != nil || frameRequest != nil || TaskControl(goal) == .restore
+                || Commands.cloudAgenda(goal) == nil
+        {
+            do { selected = HTTPPlanner(options: try cloud.chatOptions(studio: tab == .studio, goal: goal)) } catch {
                 notes = error.localizedDescription
                 return
             }
         }
         lastCommand = goal
-        draft = ""
+        if spokenTurn == nil { draft = "" }
         submitted = true
-        let options = RunOptions(
-            pace: pace, preview: preview, vision: vision,
-            planner: selected, requireEveryStep: askEvery, speech: live?.speechContext)
+        var options = RunOptions(
+            pace: pace, preview: preview, vision: mode == .cloud ? false : vision,
+            planner: selected, requireEveryStep: askEvery || TaskControl(goal) == .restore, speech: live?.speechContext)
+        options.requiredScope = reference?.scope ?? duplex?.scope
+        if let timed = timedHistory?.timed {
+            options.requireEveryStep = true
+            if let second = timedHistory?.second {
+                notes = "只读对比第 \(timed.sent) 帧和第 \(second.sent) 帧，不执行操作。"
+            } else {
+                notes = "引用已发出的第 \(timed.sent) 帧。操作前将逐项核对当前窗口。"
+            }
+        }
+        if reference != nil {
+            options.requireEveryStep = true
+            notes = "只向本次任务提供勾选的文字，每一步都需核对"
+        }
+        options.fromMicrophone = spokenTurn != nil
+        if let spokenTurn, duplex?.recoveredTurn == spokenTurn {
+            // Independent recognition recovered missing audio. Require an
+            // individual decision for each desktop operation after review.
+            options.requireEveryStep = true
+            notes = "已用整句语音复核，请核对指令并逐步确认。"
+        }
+        options.memory = mode == .cloud && cloud.remember && reference == nil ? memory : nil
+        if mode == .cloud, let planner = selected as? HTTPPlanner {
+            let agent = AgentRun(
+                model: planner, memory: options.memory, overlapReview: true, reference: reference?.text)
+            if cloud.remember { agent.history = timedHistory ?? duplex?.history(for: goal) }
+            if let spokenTurn { agent.warmPlan = anticipation.take(spokenTurn) }
+            options.agent = agent
+        }
         pilot.submit(goal, to: world, options: options)
     }
 

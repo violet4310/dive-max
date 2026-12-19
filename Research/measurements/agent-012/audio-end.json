@@ -1,0 +1,160 @@
+{
+  "fingerprint": {
+    "binary": "20a908543e77ec65cef4b45a6eefc1c30d14baa423302882f296737870c69ee6",
+    "first": "4616759f65ce1b9c47f719bac6ee9276ce0d723823dec3f0955c2e52e9d6538c",
+    "second": "a9771c9467118fa49663b9fc83ca43fa6a5965ee7d6b88609a106efc3dad92ec",
+    "order": "5248574483d27d0d74186fdd32ebf36cddd4fe937c42873d6c1564b2078d5a01"
+  },
+  "trials": [
+    {
+      "index": 1,
+      "mode": "manual",
+      "commits": 2,
+      "active": true,
+      "firstASR": 1345,
+      "asr": 737,
+      "cancel": 81,
+      "frames": 3,
+      "audio": 190464,
+      "feedback": 1,
+      "turnCount": 2,
+      "overlap": 180,
+      "action": 3960,
+      "elapsed": 6252,
+      "status": true,
+      "keys": [
+        "click 海岸",
+        "click 星光"
+      ],
+      "stepsBeforeCorrection": 1,
+      "passed": true,
+      "recovered": false,
+      "replan": 0
+    },
+    {
+      "index": 2,
+      "mode": "auto",
+      "commits": 0,
+      "active": true,
+      "firstASR": 1629,
+      "asr": 1411,
+      "cancel": 89,
+      "frames": 3,
+      "audio": 208896,
+      "feedback": 1,
+      "turnCount": 2,
+      "overlap": 856,
+      "action": 1319,
+      "elapsed": 3138,
+      "status": true,
+      "keys": [
+        "click 海岸",
+        "click 星光"
+      ],
+      "stepsBeforeCorrection": 1,
+      "passed": true,
+      "recovered": false,
+      "replan": 0
+    },
+    {
+      "index": 3,
+      "mode": "auto",
+      "commits": 0,
+      "active": true,
+      "firstASR": 1536,
+      "asr": 1259,
+      "cancel": 83,
+      "frames": 3,
+      "audio": 172032,
+      "feedback": 1,
+      "turnCount": 2,
+      "overlap": 708,
+      "action": 3056,
+      "elapsed": 4702,
+      "status": true,
+      "keys": [
+        "click 海岸",
+        "click 星光"
+      ],
+      "stepsBeforeCorrection": 1,
+      "passed": true,
+      "recovered": false,
+      "replan": 0
+    },
+    {
+      "index": 4,
+      "mode": "manual",
+      "commits": 2,
+      "active": true,
+      "firstASR": 1133,
+      "asr": 1280,
+      "cancel": 78,
+      "frames": 3,
+      "audio": 172032,
+      "feedback": 1,
+      "turnCount": 2,
+      "overlap": 735,
+      "action": 1494,
+      "elapsed": 3177,
+      "status": true,
+      "keys": [
+        "click 海岸",
+        "click 星光"
+      ],
+      "stepsBeforeCorrection": 1,
+      "passed": true,
+      "recovered": false,
+      "replan": 0
+    },
+    {
+      "index": 5,
+      "mode": "manual",
+      "commits": 2,
+      "active": true,
+      "firstASR": 978,
+      "asr": 1040,
+      "cancel": 74,
+      "frames": 3,
+      "audio": 229376,
+      "feedback": 1,
+      "turnCount": 2,
+      "overlap": 466,
+      "action": 2822,
+      "elapsed": 4752,
+      "status": true,
+      "keys": [
+        "click 海岸",
+        "click 星光"
+      ],
+      "stepsBeforeCorrection": 1,
+      "passed": true,
+      "recovered": false,
+      "replan": 0
+    },
+    {
+      "index": 6,
+      "mode": "auto",
+      "commits": 0,
+      "active": true,
+      "firstASR": 1393,
+      "asr": 1412,
+      "cancel": 72,
+      "frames": 3,
+      "audio": 208896,
+      "feedback": 1,
+      "turnCount": 2,
+      "overlap": 814,
+      "action": 2772,
+      "elapsed": 4554,
+      "status": true,
+      "keys": [
+        "click 海岸",
+        "click 星光"
+      ],
+      "stepsBeforeCorrection": 1,
+      "passed": true,
+      "recovered": false,
+      "replan": 0
+    }
+  ]
+}

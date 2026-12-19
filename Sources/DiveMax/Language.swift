@@ -52,6 +52,69 @@ enum Commands {
         return steps.isEmpty || count > maxSteps ? nil : steps
     }
 
+    /// Keep the zero-network path for literal commands. A sentence that
+    /// happens to contain a replacement verb can instead be a request about
+    /// a property, or contain an important qualification after a comma.
+    static func cloudAgenda(_ text: String, namedEdits: Bool = false) -> [Part]? {
+        guard let list = agenda(text, semantic: false, namedEdits: namedEdits),
+            let phrases = parts(text)
+        else { return nil }
+        for phrase in phrases {
+            let body = phrase.trimmed.trimmingCharacters(in: CharacterSet(charactersIn: "。！!")).trimmed
+            guard let steps = parse(body) else { return nil }
+            let quoted = ["」", "”", "\"", "』"].contains { body.hasSuffix($0) }
+            if steps.count == 3 && steps[1] == Intent(.key, "cmd+a") && !quoted { return nil }
+            // A quoted last word does not quote a whole instruction.
+            if quoted, let last = steps.last,
+                body.hasSuffix("「" + last.value + "」")
+                    || body.hasSuffix("“" + last.value + "”") || body.hasSuffix("\"" + last.value + "\"")
+                    || body.hasSuffix("『" + last.value + "』")
+            {
+                continue
+            }
+            if body.range(
+                of:
+                    #"(?i)[.;:]\s*(?:then\s+)?(?:please\s+)?(?:press|click|select|enter|submit|type|move|check|open|fill|save)\b"#,
+                options: .regularExpression) != nil
+            {
+                return nil
+            }
+            if ModelIntent.dependsOnContext(body) || body.contains(where: { "，,。！？?!、".contains($0) })
+                || ModelIntent.classify(body) == .answer
+                || [
+                    "如果", "保持", "不变", "其余", "最后", "只需", "以外", "除外", "并且", "不要", "不用", "禁止", "分别", "instead", "except",
+                    " and ", " without ", " into ", " then ", " in the ", " on the ", " unless ", " if ",
+                ]
+                .contains(where: body.lowercased().contains)
+            {
+                return nil
+            }
+            if let step = steps.first, step.targeted {
+                let name = step.value
+                // Articles, relative clauses and ordinals often introduce a
+                // description, not a literal control title. A fully quoted
+                // title was already accepted above, including these words.
+                if name.range(
+                    of:
+                        #"(?i)^(?:(?:on|in|at|to)\s+)?(?:a|an|the|any|all|each|every|both|either|first|last|another|next|previous|some|one\s+of)\s+"#,
+                    options: .regularExpression) != nil
+                    || name.range(
+                        of:
+                            #"(?i)\s+(?:whose|which|that|where|with|beside|between|closest|under|above|below|nearest)\s+"#,
+                        options: .regularExpression) != nil
+                {
+                    return nil
+                }
+                if name.count > 36 || name.contains("的") || name.contains("并") || name.contains("所有")
+                    || name.hasPrefix("最") || name.hasPrefix("中") && body.contains("选中")
+                {
+                    return nil
+                }
+            }
+        }
+        return list
+    }
+
     static func parse(_ text: String) -> [Intent]? {
         guard !text.isEmpty, text.count <= 3000, let parts = parts(text), parts.count <= maxSteps else { return nil }
         var plan = [Intent]()
