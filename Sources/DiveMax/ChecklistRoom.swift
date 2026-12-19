@@ -54,7 +54,7 @@ import WebKit
         guard !NSApp.isActive, let rows = input["rows"] as? [String], rows.count == 6,
             let completed = input["completed"] as? [Int], completed.count == 2, Set(completed).count == 2,
             completed.allSatisfy(rows.indices.contains),
-            let sheet = input["sheet"] as? [String], (3...25).contains(sheet.count),
+            let sheet = input["sheet"] as? [String], sheet.isEmpty || (3...25).contains(sheet.count),
             (rows + sheet).allSatisfy({ !$0.isEmpty && $0.count <= 90 && !Policy.sensitive($0) }),
             Set(rows).count == rows.count
         else { throw AgentRecord.invalid }

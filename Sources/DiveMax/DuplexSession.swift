@@ -62,6 +62,7 @@ final class DuplexSession {
     private var recentImage: Stopwatch?
     private var clock = Stopwatch()
     private var lastActivity = Stopwatch()
+    let microphone = MicrophoneCapture()
     private var gate = SpeechOnset()
     private var speech = Utterance()
     private var integrity = SpeechIntegrity()
@@ -244,11 +245,27 @@ final class DuplexSession {
         }
     }
 
+    #if DEBUG
+    // Synthetic streams use the identical detector without a device tap.
     func push(_ pcm: Data) {
         guard open else { return }
+        _ = consume(microphone.receive(pcm))
+    }
+    #endif
+
+    func consume(_ packet: MicrophoneCapture.Packet) -> Bool {
+        let delivery = microphone.consume(packet)
+        guard delivery != .closed else { return false }
+        gate = packet.gate
+        push(packet, muted: delivery == .mute)
+        return true
+    }
+
+    private func push(_ packet: MicrophoneCapture.Packet, muted: Bool) {
+        let pcm = packet.data
+        guard open else { return }
         do {
-            let onset = gate.receive(pcm)
-            if holdingAudio {
+            if muted || holdingAudio {
                 waitingForQuiet = gate.recentlyVoiced
                 // Retain WSS and the video timeline. Never send the user's
                 // speech (or a tail of it) while a keyboard edit owns input.
@@ -259,16 +276,16 @@ final class DuplexSession {
             let decision = speech.advance(gate)
             if decision == .restart {
                 integrity.split()
-                timeline?.beganSpeaking(turn: generation)
+                timeline?.beganSpeaking(turn: generation, at: packet.referenceTime)
                 try interrupt()
             } else if case .deliver(let text) = decision {
                 try deliverFinal(text)
                 guard open else { return }
             } else if wasHearing && !speech.hearing {
                 try rejectSpeech("语音分段不清，未执行。请重新说完整目标。")
-            } else if onset {
+            } else if packet.onset {
                 let newTurn = speech.onset()
-                timeline?.beganSpeaking(turn: generation)
+                timeline?.beganSpeaking(turn: generation, at: packet.referenceTime)
                 if newTurn {
                     clearReview(keepPreRoll: true)
                     try interrupt()
@@ -373,6 +390,8 @@ final class DuplexSession {
 
     func setComposing(_ active: Bool) {
         guard open, composing != active else { return }
+        microphone.muteCapturedAudio()
+        mailbox.mutePendingAudio()
         composing = active
         waitingForQuiet = gate.recentlyVoiced
         if active {
@@ -395,6 +414,8 @@ final class DuplexSession {
             setComposing(false)
             return
         }
+        microphone.muteCapturedAudio()
+        mailbox.mutePendingAudio()
         waitingForQuiet = gate.recentlyVoiced
         timeline?.releaseSpeech()
         clearReview()
@@ -731,6 +752,7 @@ final class DuplexSession {
     func close() {
         guard open else { return }
         open = false
+        microphone.close()
         camera?.cancel()
         deadline?.cancel()
         feedbackTimer?.cancel()

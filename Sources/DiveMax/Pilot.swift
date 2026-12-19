@@ -101,6 +101,7 @@ final class Pilot: ObservableObject {
     private(set) var speech: SpeechContext?
     @Published private(set) var engine = "本机"
     private var stopwatch = Stopwatch()
+    weak var microphone: MicrophoneCapture?
     private var run: Task<Void, Never>?
     private var generation = 0
     private var surface: Surface?
@@ -291,12 +292,20 @@ final class Pilot: ObservableObject {
         // the new window. A direct command has no such check or handoff.
         if activeAgent == nil { options.memory?.discardPause() }
         if !restoring && activeAgent == nil { options.memory?.discardSwitches() }
+        let turn = microphone?.turn
         run = Task { [weak self] in
             guard let self, current == self.generation else { return }
             do {
-                let (message, keep) = try await self.execute(goal, plan, prior, world, options)
-                try Task.checkCancellation()
+                let (message, keep) = try await MicrophoneCapture.$current.withValue(turn) {
+                    try MicrophoneCapture.check()
+                    let result = try await self.execute(goal, plan, prior, world, options)
+                    try MicrophoneCapture.check()
+                    return result
+                }
                 self.end(current, message, .info, keep: keep)
+            } catch is MicrophoneCapture.Interrupted {
+                guard current == self.generation else { return }
+                self.cancel("语音输入已变化，旧任务已停止")
             } catch {
                 guard current == self.generation else { return }
                 self.end(current, error.localizedDescription, .failed, keep: false)
@@ -569,6 +578,7 @@ final class Pilot: ObservableObject {
                 }
                 scene = latest
             }
+            try MicrophoneCapture.check()
             keep = false
             switch step.op {
             case .point:
@@ -721,7 +731,7 @@ final class Pilot: ObservableObject {
                 }
             }
             if options.pace.delay > 0 { try await sleepMS(options.pace.delay) }
-            try Task.checkCancellation()
+            try await MicrophoneCapture.waitForOnset()
             if oneChoice {
                 let fresh = try await world.observe(vision: scan, image: scene.image != nil)
                 try Task.checkCancellation()
@@ -748,8 +758,9 @@ final class Pilot: ObservableObject {
                 }
                 scene = fresh
                 try agent.checkTimeBeforeDispatch()
-                agent.willApply(in: scene)
             }
+            try MicrophoneCapture.check()
+            agent?.willApply(in: scene)
             let dispatch = stopwatch.ms
             dispatchedWithoutReceipt = true
             do {

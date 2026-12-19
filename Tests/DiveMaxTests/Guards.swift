@@ -105,6 +105,7 @@ final class FakeWindow: Surface {
     var samples = [Scene]()
     var finished = false
     var marks = [Int]()
+    var onMark: (() -> Void)?
     var background = false
     func start() async throws {}
     func planIsStale(_ evidence: Scene) async throws -> Bool {
@@ -118,6 +119,7 @@ final class FakeWindow: Surface {
     func mark(_ items: [Node], numbered: Bool) throws {
         if background { throw DiveError("目标不在前台") }
         marks = items.map(\.id)
+        onMark?()
     }
     func apply(_ step: Intent, to target: Node?, in scene: Scene) async throws {
         guard scene.nodes == nodes else { throw DiveError("stale") }

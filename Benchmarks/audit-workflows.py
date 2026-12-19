@@ -47,6 +47,8 @@ def regrade(name, bundle):
             check(-1 <= result["firstActionMS"] <= result["elapsedMS"], tag + ": dispatch")
             if task.get("spoken"):
                 check(result["voice"].get("dualASR", False) == lock.get("dualASR", False), tag + ": ASR mode changed")
+                check(result["voice"].get("captureQueue", False) is task.get("captureQueue", False),
+                      tag + ": microphone queue changed")
                 check(not result["voice"].get("injected", False), tag + ": injected transcript in scored run")
                 heard = result["voice"]["transcripts"]
                 restored = result["voice"].get("asrRecovery", [])

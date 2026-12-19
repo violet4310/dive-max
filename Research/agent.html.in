@@ -55,6 +55,16 @@ footer{margin:19px 5px 0}
 #markFrames span{font-size:13px}#markOutcome.missed{background:#fcf0de;color:var(--amber)}
 @media(max-width:740px){#markFrames{grid-template-columns:repeat(2,1fr)}#markFrames div{padding:10px}}
 @media(max-width:560px){#pairFrames{grid-template-columns:repeat(2,1fr)}}
+#recordPick{flex-wrap:wrap}
+#recordRows{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:14px 0}
+#recordRows div{background:var(--bg);padding:11px;border-radius:9px;display:grid;gap:3px;font-size:14px}
+#recordRows small{color:var(--m)}
+#recordRows .match{background:var(--pale);color:var(--mint)}
+#recordRows .missed,#recordResult.missed{background:#fcf0de;color:var(--amber)}
+#recordTimeline{padding-left:0;list-style:none;font-size:14px}
+#recordTimeline li{border-bottom:1px solid var(--rule);display:flex;gap:8px;align-items:baseline;padding:8px 0}
+#recordTimeline time{min-width:70px;color:var(--m)}
+@media(max-width:820px){#recordRows{grid-template-columns:1fr}}
 </style>
 <body>
 <header class="mast"><div class="wrap">
@@ -123,6 +133,19 @@ footer{margin:19px 5px 0}
 <div id="markFrames" aria-label="五张海报的标题及开口时刻"></div>
 <p id="markOutcome" class="outcome" aria-live="polite"></p>
 <p class="small" id="markDetails"></p>
+</section>
+<section class="card" id="records">
+<div class="headnote">07　/　语音纠正与真实数据</div>
+<h2>改口后，哪些点击真的生效了？</h2>
+<p class="note">在新抽取的 UCI 汽车与租车记录上，根据两段合成口令完成修改。第二句在第一次操作回执后开始。这里单列三次离屏 WebKit 试验。</p>
+<div class="tabs" id="recordPick" aria-label="选择数据任务"></div>
+<blockquote id="recordSpeech"></blockquote>
+<p class="small" id="recordHeard"></p>
+<div id="recordRows" aria-label="六条记录的选择状态"></div>
+<p class="outcome" id="recordResult" aria-live="polite"></p>
+<p class="note" id="recordTiming"></p>
+<details><summary>查看确认、派发与网页回执</summary><ol id="recordTimeline"></ol></details>
+<p class="small">严格通过要求初次选择、最终清单、筛选视图和实际点击全部正确，还要有核实回执和语音反馈，逐次确认与生效次数必须相等。确认后被中断的操作也会影响严格分数。</p>
 </section>
 <footer class="small">数据来自随源码提供的相对时序和合成环境回执。测试使用自动确认，声音来自合成录音，网页内只放测试数据。所有筛选均在本页计算。点击数量不等于任务成功。</footer>
 </main>
@@ -326,6 +349,48 @@ group('markPick',['第一版 · 正向','第一版 · 反向','第二版 · 反�
   $('markOutcome').textContent=(r.passed?'通过。':'次序颠倒。')+'要求的顺序是「'+list(r.used)+'」。实际回答「'+r.reply+'」';
   $('markDetails').textContent='第二句录音末尾至文字回答约 '+secs(r.finals[1]-r.ends[1]+r.elapsed)+
     ' 秒，不含语音播完。绿框表示两次开口时已发出的最近画面。时间从会话开始计算。画布操作 '+r.steps+' 次。'
+});
+group('recordPick',data.records.map(r=>r.label),0,i=>{
+  const r=data.records[i],v=r.voice;
+  $('recordSpeech').textContent='第一句　'+r.goal+'　改口　'+r.change;
+  $('recordHeard').textContent='实际定稿　'+(v.transcripts.join('　/　')||'未收到');
+  const holder=$('recordRows'),log=$('recordTimeline');
+  holder.replaceChildren();
+  log.replaceChildren();
+  const flag=on=>on?'已选':'未选';
+  r.rows.forEach((name,j)=>{
+    const cell=document.createElement('div'),note=document.createElement('small');
+    const wanted=r.wanted.includes(j),actual=r.chosen.includes(j);
+    cell.className=!r.view||wanted!==actual?'missed':actual?'match':'';
+    note.textContent='初始'+flag(r.initial.includes(j))+'　目标'+flag(wanted)+'　'+(r.view?'结果'+flag(actual):'无回执');
+    cell.append(name,note);
+    holder.append(cell)
+  });
+  const view=x=>({All:'全部',Completed:'已完成',Active:'待办'})[x]||'无回执';
+  $('recordResult').className='outcome'+(r.score.passed?'':' missed');
+  $('recordResult').textContent=(r.score.passed?'严格通过。':'严格未通过。')+
+    (r.score.objective?'首步和最终状态正确。':'首步或最终状态未通过。')+
+    ' 要求显示「'+view(r.expected)+'」，实际「'+view(r.view)+'」。'+
+    ' 共确认 '+v.reviewTimes.length+' 次，网页记录 '+r.events.length+' 次点击。';
+  const base=v.speechStart[1],end=v.clipEnd[1],next=v.forwarded.find(t=>t>=v.final[1]);
+  const timings=[];
+  if(r.interruption>=base)timings.push('开始改口后 '+(r.interruption-base)+' 毫秒中断');
+  if(next>=end)timings.push('说完后 '+secs(next-end)+' 秒派发新操作');
+  if(r.completed>=end && r.score.verified)timings.push(secs(r.completed-end)+' 秒核实');
+  $('recordTiming').textContent=timings.length?timings.join('，')+'。':'未收到完整时间记录。';
+  const events=[];
+  for(const [key,title,names] of [['reviewTimes','确认',v.reviewNames],['forwarded','派发',r.events],['dispatch','收到网页回执',r.events]]){
+    v[key].forEach((t,j)=>events.push([t,title+'　'+names[j]]))
+  }
+  for(const [t,title] of [[base,'开始改口'],[r.interruption,'旧计划中断'],[end,'第二句说完'],[v.final[1],'云端转写定稿']]){
+    if(t>=0)events.push([t,title])
+  }
+  events.sort((a,b)=>a[0]-b[0]).forEach(([t,title])=>{
+    const row=document.createElement('li'),time=document.createElement('time');
+    time.textContent=secs(t)+' 秒';
+    row.append(time,title);
+    log.append(row)
+  });
 });
 </script>
 </body>

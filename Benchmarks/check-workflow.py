@@ -57,6 +57,36 @@ for seed in range(100):
         assert grade(task, dict(result, state=wrong))["falseSuccess"]
         assert not grade(task, dict(result, verified=False))["passed"]
         assert not grade(task, dict(result, sequence=moves + [moves[-1]], steps=len(moves)+1))["passed"]
+    # Independently recover the answer from the displayed labels.
+    # The actor does not receive this table or the source question.
+    records = module["records"](seed)
+    assert len({t["id"] for t in records}) == len(records) == 3
+    dates = set()
+    for entry in records:
+        initial = entry["trial"]["initial"]
+        choices = initial["rows"]
+        rows = [s.split(" · ") for s in choices]
+        assert len(rows) == len(set(choices)) == 6 and entry["captureQueue"]
+        a = [r[1].split()[-1] for r in rows]
+        b = [int(r[2].split()[-1]) for r in rows]
+        if entry["id"] != "weight-cut":
+            assert not dates.intersection(r[0] for r in rows)
+            dates.update(r[0] for r in rows)
+        if entry["id"] == "rental-mix":
+            first = a.index(max(a, key=int))
+            end = {first} | set(sorted(set(range(6))-{first}, key=b.__getitem__)[:2])
+        elif entry["id"] == "daily-groups":
+            first = b.index(max(b))
+            end = set()
+            for i in sorted(range(6),key=b.__getitem__):
+                if not any(a[i]==a[j] for j in end):
+                    end.add(i)
+        else:
+            first = b.index(max(b))
+            end = set([i for i in sorted(range(6),key=lambda i:-int(a[i])) if b[i]<=3000][:2])
+        assert first not in initial["completed"] and len(set(initial["completed"]) & end)==1
+        assert choices[first]==entry["oracle"]["first"] and sorted(choices[i] for i in end)==entry["oracle"]["final"]
+        assert not grade(entry, {})["passed"]
     voice = module["spoken"](seed)
     assert len(voice) == len({x["id"] for x in voice}) == 3
     for entry in voice:
@@ -76,4 +106,13 @@ for wrong in [dict(turns=1), dict(borrowed=[True, False]), dict(dispatch=[140, 2
               dict(afterReplyBytes=0), dict(frames=[10, 270]), dict(duringTask=False),
               dict(atInterruption=2), dict(feedback=2), dict(transcripts=["a", ""]), dict(interrupted=220)]:
     assert not duplex(dict(result, voice=dict(stream, **wrong)))
-print("PASS 4,900 workflow scoring fixtures and 300 speech task draws")
+# Distinguish a late reply from a late action and an extra authorization
+# from an extra click. All three can produce the same final checkboxes.
+web = dict(stream, sharedPage=[True,True], borrowed=[], forwarded=[130,250],
+           reviewTimes=[120,240], reviewNames=["one","two"])
+episode = dict(result, sequence=["one","two"],voice=web)
+assert duplex(episode,offscreen=True)
+for bad in [dict(sharedPage=[True,False]), dict(forwarded=[150,250]),dict(forwarded=[130,227]),
+            dict(reviewTimes=[129,160,245]),dict(reviewNames=["two","one"]),dict(reviewTimes=[131,245])]:
+    assert not duplex(dict(episode,voice=dict(web,**bad)),offscreen=True)
+print("PASS 4,900 workflow scoring fixtures and 600 speech task draws")

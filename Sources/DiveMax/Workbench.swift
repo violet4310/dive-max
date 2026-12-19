@@ -15,6 +15,7 @@ final class Workbench: ObservableObject {
     var testVoicePort: UInt16?
     // A separate non-activating process can stand in for the chosen app
     // during an end-to-end audio replay. It must pass bindTestProcess.
+    var testPanel: PanelTrial?
     var testBoard: Process?
     weak var testExecutor: Desktop?
     #endif
@@ -84,7 +85,9 @@ final class Workbench: ObservableObject {
         let number: Int
     }
 
-    @Published var duplex: DuplexSession?
+    @Published var duplex: DuplexSession? {
+        didSet { pilot.microphone = duplex?.microphone }
+    }
     @Published var nativeCaption = ""
     var voiceTurn: Int?
     var anticipation = SpeechPreparation()
@@ -515,8 +518,13 @@ final class Workbench: ObservableObject {
             if !submitted { live?.close() }
         }
         let world: Surface
-        if tab == .studio {
-            world = studio
+        #if DEBUG
+        let panel: Surface? = testPanel ?? (tab == .studio ? studio as Surface : nil)
+        #else
+        let panel: Surface? = tab == .studio ? studio : nil
+        #endif
+        if let panel {
+            world = panel
         } else {
             refresh()
             let launch: Bool

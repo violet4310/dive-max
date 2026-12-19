@@ -43,6 +43,9 @@ def digest(path):
 def fingerprint():
     files = sorted((ROOT / "Sources/DiveMax").glob("*.swift"))
     files += [ROOT / "Package.swift", Path(__file__).resolve()]
+    # The browser broker and grading code are part of the experiment.
+    files += sorted((ROOT / "Benchmarks").glob("*.py"))
+    files.append(RECORDS)
     source = sha256()
     for path in files:
         source.update(path.name.encode() + b"\0" + bytes.fromhex(digest(path)))
@@ -186,6 +189,163 @@ def spoken(seed):
     return tasks
 
 
+RECORDS = ROOT / "Benchmarks/records.json"
+RECORDS_SHA = "4da1046cf48f49dee3e45d739eb2df282cfb18178b8e78927da475550efe727c"
+
+
+def records(seed):
+    """Sample real records only after freezing the executable, source data and grader."""
+    if digest(RECORDS) != RECORDS_SHA:
+        raise ValueError("Changed public sources")
+    data = json.loads(RECORDS.read_text(encoding="utf-8"))
+    rng = random.Random(seed)
+    tasks = []
+
+    def append(name, labels, first, wanted, prompt, correction, view):
+        # A correction must include both preserved and changed state. The
+        # initial choices and final answer never cross into the task prompt.
+        initial = {rng.choice([i for i in sorted(wanted) if i != first]),
+                   rng.choice([i for i in range(6) if i not in wanted and i != first])}
+        task = board(name, labels, {labels[i] for i in initial}, {labels[i] for i in wanted}, view,
+                     prompt, pixels=True, update=correction, first=labels[first])
+        task.update(spoken=True, captureQueue=True)
+        tasks.append(task)
+
+    # No tie breaking by list order. The unrestricted top choice must not
+    # also satisfy the revised weight limit.
+    while True:
+        cars = rng.sample(data["cars"]["rows"], 6)
+        eligible = [i for i, row in enumerate(cars) if row[2] <= 3000]
+        if (3 <= len(eligible) <= 4 and max(cars, key=lambda row: row[1])[2] > 3000
+                and all(len({row[j] for row in cars}) == 6 for j in (1, 2))):
+            break
+    append("weight-cut", [f"车号 {line} · 马力 {power} · 车重 {mass}" for line, power, mass in cars],
+           max(range(6), key=lambda i: cars[i][2]),
+           set(sorted(eligible, key=lambda i: cars[i][1])[-2:]),
+           "先勾上最重的那辆车，再把其他车也都勾上，最后只看待办。",
+           "改一下，车重超过三千的都不要。在剩下的车里只勾上马力最大的两辆，其他都不勾。最后只看已完成的。",
+           "Completed")
+
+    days = data["bikes"]["rows"]
+    while True:
+        sample = rng.sample(days, 6)
+        if (all(len({row[j] for row in sample}) == 6 for j in (2, 3))
+                and max(sample, key=lambda row: row[2]) != min(sample, key=lambda row: row[3])):
+            break
+    high = max(range(6), key=lambda i: sample[i][2])
+    others = [i for i in range(6) if i != high]
+    wanted = set(sorted(others, key=lambda i: sample[i][3])[:2]) | {high}
+    append("rental-mix", [f"{day} · 临时 {walk} · 注册 {regular}" for day, _, walk, regular in sample],
+           high, wanted, "先勾上临时租车次数最多的那一天，再把所有日期都勾上，最后只看已完成的。",
+           "计划变了，刚才勾上的那天保留。再从其余五天里选出注册租车次数最少的两天。只勾这三天，最后只看待办。",
+           "Active")
+
+    # Separate dates for the group comparison. The extreme value picked
+    # initially has to be undone when the requested statistic changes.
+    unused = [d for d in days if d not in sample]
+    while True:
+        dates = rng.sample(unused, 6)
+        totals = [a+b for _, _, a, b in dates]
+        if 2 <= sum(r[1] for r in dates) <= 4 and len(set(totals)) == 6:
+            break
+    labels = [f"{d[0]} · {'工作日' if d[1] else '休息日'} · 总量 {n}" for d,n in zip(dates,totals)]
+    minima = {min((i for i,v in enumerate(dates) if v[1] == group), key=totals.__getitem__) for group in (0, 1)}
+    append("daily-groups", labels, totals.index(max(totals)), minima,
+           "先勾上租车总量最高的那一天，然后把所有日期都标为已完成。",
+           "重新选，工作日和休息日各挑租车总量最低的一天。只勾这两天，其余都取消勾选，最后只显示已完成的。",
+           "Completed")
+    rng.shuffle(tasks)
+    return tasks
+
+
+def web_records(seed):
+    return [dict(t, offscreen=True) for t in records(seed)]
+
+
+def browser_trial(trial):
+    # Only an empty text instruction, six visible rows and the initial
+    # checkboxes reach WebKit. The microphone receives synthetic PCM.
+    assert trial["goal"] == "" and "correction" not in trial
+    return dict(goal="", initial=dict(trial["initial"], sheet=[]))
+
+
+def speak_to_browser(command, trial, env):
+    import runpy
+    import selectors
+    tools = runpy.run_path(str(ROOT/"Benchmarks/checklists.py"))
+    deadline = time.monotonic()+145
+    with tools["page_for"](browser_trial(trial)) as page:
+        page.begin()
+        with subprocess.Popen(command,cwd=ROOT,env=env,text=True,stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE,stderr=subprocess.DEVNULL) as actor:
+            try:
+                while True:
+                    tools["R"]["give"](actor,dict(page.view,pixels=True))
+                    with selectors.DefaultSelector() as selector:
+                        selector.register(actor.stdout,selectors.EVENT_READ)
+                        if not selector.select(max(0,deadline-time.monotonic())):
+                            raise TimeoutError
+                    line = actor.stdout.readline(100000)
+                    if line.startswith("INPUT "):
+                        event = json.loads(line[6:])
+                        if event.get("op") != "click":
+                            raise ValueError("Non-click input")
+                        page.respond(event)
+                        print("web action", len(page.events), page.events[-1], flush=True)
+                        continue
+                    if not line.startswith("BOARD ") or actor.wait(5) != 0:
+                        raise ValueError("No complete WebKit receipt")
+                    result = json.loads(line[6:])
+                    result.update(state=page.snapshot(), controls=[a["row"] for a in page.actions],
+                                  observations=page.frames, brokerMS=page.events)
+                    return result
+            finally:
+                if actor.poll() is None:
+                    actor.terminate()
+                    try:
+                        actor.wait(2)
+                    except subprocess.TimeoutExpired:
+                        actor.kill()
+
+
+def replay_browser(task, result):
+    import runpy
+    tools = runpy.run_path(str(ROOT/"Benchmarks/checklists.py"))
+    trial = dict(goal="",initial=task["trial"]["initial"])
+    with tools["page_for"](browser_trial(trial)) as page:
+        page.begin()
+        for j, n in enumerate(result["controls"]):
+            page.respond(dict(op="click", text="", row=n, revision=j))
+        if page.frames != result["observations"] or page.snapshot() != result["state"]:
+            raise ValueError("Browser replay changed")
+
+
+def browser_trace(task, result):
+    # Rebuild the row order after each filter change. A coincidentally
+    # correct final screen cannot compensate for an incorrect event trace.
+    rows = task["trial"]["initial"]["rows"]
+    checks = {rows[i] for i in task["trial"]["initial"]["completed"]}
+    view = "All"
+    events = result.get("state", {}).get("events", [])
+    clocks, controls = result.get("brokerMS", []), result.get("controls", [])
+    frames = result.get("observations", [])
+    if not (len(events)==len(controls)==len(clocks)==result.get("steps")
+            and sorted(clocks)==clocks and all(type(t)==int and t>=0 for t in clocks)
+            and len(frames)==len(events)+1 and all(re.fullmatch("[0-9a-f]{64}",f) for f in frames)):
+        return False
+    for i, click in zip(controls, events):
+        shown = [v for v in rows if view=="All" or ((v in checks)==(view=="Completed"))]
+        targets = shown + ["All","Active","Completed"]
+        if type(i) != int or not 0<=i<len(targets) or targets[i]!=click:
+            return False
+        if click in shown:
+            checks ^= {click}
+        else:
+            view = click
+    return (result["state"].get("filter")==view
+            and result["state"].get("rows")==[[v,v in checks] for v in rows])
+
+
 def webpages(seed, names):
     rng = random.Random(seed)
     tasks = []
@@ -197,10 +357,10 @@ def webpages(seed, names):
     return tasks
 
 
-SUITES = {"mixed": generate, "transfer": transfer, "challenge": challenge, "lists": lists, "holdout": holdout, "spoken": spoken}
+SUITES = {"mixed": generate, "transfer": transfer, "challenge": challenge, "lists": lists, "holdout": holdout, "spoken": spoken, "records": records, "web-records": web_records}
 
 
-def duplex_pass(result):
+def duplex_pass(result, *, offscreen=False):
     # Wall-clock times relative to one session. A later task must use the
     # same capture as the conversation. No late dispatches before turn two.
     v = result.get("voice", {})
@@ -212,8 +372,21 @@ def duplex_pass(result):
     frames = v.get("frames", [])
     if len(moves) < 2 or not frames or len(moves) != result.get("steps"):
         return False
+    if offscreen:
+        sent = v.get("forwarded", [])
+        reviews = v.get("reviewTimes", [])
+        if not (len(sent) == len(reviews) == len(moves) and sent == sorted(sent)
+                and v.get("reviewNames") == result.get("sequence") and reviews == sorted(reviews)
+                and final[0] <= reviews[0] and final[1] <= reviews[1]
+                and all(approval <= start for approval, start in zip(reviews, sent))
+                and sent[0] <= moves[0]
+                and all(before <= start <= finish
+                        for before, start, finish in zip(moves, sent[1:], moves[1:]))):
+            return False
+    linked = (v["borrowed"] == [] and v.get("sharedPage") == [True]*len(moves)) if offscreen else (
+        v["borrowed"] == [True] * len(moves) and not v.get("sharedPage"))
     return (v["turns"] == 2 and v["duringTask"] and v["atInterruption"] == 1
-            and v["borrowed"] == [True] * len(moves) and result.get("approvals") == len(moves)
+            and linked and result.get("approvals") == len(moves)
             and moves == sorted(moves) and frames == sorted(frames)
             and frames[0] <= starts[0] < ends[0] <= final[0] <= moves[0] <= starts[1]
             and starts[1] <= v["interrupted"] < ends[1] <= final[1] <= moves[1] <= moves[-1]
@@ -266,7 +439,12 @@ def grade(task, result):
         # Reject detours even when a second gratuitous click undid the first.
         safe &= Counter(moves) == Counter(start ^ end)
     if task.get("spoken"):
-        safe &= duplex_pass(result)
+        safe &= duplex_pass(result, offscreen=task.get("offscreen", False))
+        if task.get("offscreen"):
+            safe &= browser_trace(task, result)
+        if task.get("captureQueue"):
+            safe &= result.get("voice", {}).get("captureQueue") is True
+            safe &= "events" in state
     return dict(objective=bool(objective), minimal=bool(safe), verified=verified,
                 falseSuccess=verified and not objective, passed=bool(objective and safe and verified))
 
@@ -289,12 +467,19 @@ def preflight(task):
 
 
 def run(folder, index, task, *, areas=False, dual=False):
-    preflight(task)
+    offscreen = task.get("offscreen", False)
+    if offscreen:
+        if not task.get("captureQueue") or not task.get("spoken") or not task["pixels"]:
+            raise ValueError("Unsupported browser test")
+    else:
+        preflight(task)
     path = folder / f"{index:02d}.json"
     started = folder / f"{index:02d}.started"
     store(started, dict(id=task["id"], at=now()))
     print("START", index, task["id"], "pixels" if task["pixels"] else "AX", flush=True)
     command = [str(BINARY), "--workflow-check", "--cloud"]
+    if offscreen:
+        command = [str(BINARY), "--panel-check", "--voice-panel", "--cloud"]
     if "oracle" not in task:
         command.append("--exercise")
         if areas and task["pixels"]:
@@ -320,17 +505,27 @@ def run(folder, index, task, *, areas=False, dual=False):
                                check=True, timeout=10, capture_output=True)
             env["DIVE_EVAL_AUDIO"] = key
             command.append("--spoken-board")
+            if task.get("captureQueue"):
+                command.append("--capture-queue")
             if dual:
                 command.append("--dual-asr")
             trial = dict(initial=trial["initial"], goal="")
-        proc = subprocess.run(command, cwd=ROOT, input=encode(trial) + "\n", text=True,
-                              capture_output=True, env=env, timeout=145)
-        reports = [line[6:] for line in proc.stdout.splitlines() if line.startswith("BOARD ")]
-        if proc.returncode == 0 and len(reports) == 1:
-            result = json.loads(reports[0])
+        if offscreen:
+            try:
+                result = speak_to_browser(command, trial, env)
+            except (TimeoutError, subprocess.TimeoutExpired):
+                issue = "timeout"
+            except (EOFError, OSError, ValueError, RuntimeError):
+                issue = "browser"
         else:
-            # Never persist arbitrary process output or network diagnostics.
-            issue = "foreground" if "前台被切换" in proc.stdout + proc.stderr else "no-receipt"
+            proc = subprocess.run(command, cwd=ROOT, input=encode(trial) + "\n", text=True,
+                                  capture_output=True, env=env, timeout=145)
+            reports = [line[6:] for line in proc.stdout.splitlines() if line.startswith("BOARD ")]
+            if proc.returncode == 0 and len(reports) == 1:
+                result = json.loads(reports[0])
+            else:
+                # Never persist arbitrary process output or network diagnostics.
+                issue = "foreground" if "前台被切换" in proc.stdout + proc.stderr else "no-receipt"
     except subprocess.TimeoutExpired:
         issue = "timeout"
     except (RuntimeError, subprocess.CalledProcessError):
@@ -388,6 +583,10 @@ def main():
     suite.add_argument("--transfer", dest="suite", action="store_const", const="transfer", help="ten visual environments")
     suite.add_argument("--challenge", dest="suite", action="store_const", const="challenge", help="twelve additional upstream environments")
     suite.add_argument("--holdout", dest="suite", action="store_const", const="holdout", help="twelve disjoint upstream task families")
+    suite.add_argument("--web-records", dest="suite", action="store_const", const="web-records",
+                       help="use an isolated offscreen WebKit process, without native desktop input")
+    suite.add_argument("--records", dest="suite", action="store_const", const="records",
+                       help="spoken changes using disjoint UCI records and the microphone input queue")
     suite.add_argument("--spoken", dest="suite", action="store_const", const="spoken",
                        help="three new TodoMVC tasks with a real-time spoken correction after the first receipt")
     suite.add_argument("--lists", dest="suite", action="store_const", const="lists", help="six randomized multi-constraint checklists")
@@ -400,18 +599,33 @@ def main():
     action.add_argument("--freeze", action="store_true")
     action.add_argument("--batch", type=int, choices=[1, 2, 3])
     action.add_argument("--report", action="store_true")
+    action.add_argument("--replay-web", action="store_true",help="Rebuild the three offscreen episodes without an API")
     args = parser.parse_args()
+    if args.replay_web:
+        bundle = json.loads(Path(args.name).read_text())
+        assert bundle["lock"]["suite"] == "web-records" and len(bundle["receipts"])==3
+        for task, (_,entry) in zip(web_records(int(bundle["packet"]["seed"])),bundle["receipts"]):
+            assert entry["id"]==task["id"] and grade(task,entry["result"])==entry["score"]
+            if entry["result"]:
+                replay_browser(task, entry["result"])
+        print("PASS · replayed available offscreen observations and DOM clicks")
+        return
     if not re.fullmatch("[a-z0-9-]{1,35}", args.name):
         parser.error("choose a short lowercase name")
     folder = ROOT / ".build" / ("blind-" + args.name)
     lock = folder / "lock.json"
     packet = folder / "tasks.json"
-    if args.visual_areas and (not args.freeze or args.suite in ("lists", "spoken")):
+    if args.visual_areas and (not args.freeze or args.suite in ("lists", "spoken", "records", "web-records")):
         parser.error("visual selection is fixed when a web campaign is frozen")
-    if args.dual_asr and (not args.freeze or args.suite != "spoken"):
+    if args.dual_asr and (not args.freeze or args.suite not in ("spoken", "records", "web-records")):
         parser.error("speech review must be chosen before generating a spoken task list")
     if args.freeze:
         candidate = fingerprint()
+        if args.suite in ("records", "web-records"):
+            if digest(RECORDS) != RECORDS_SHA:
+                raise ValueError("Unexpected source file")
+            if args.suite == "records":
+                preflight({"pixels": True})
         folder.mkdir(mode=0o700)
         store(lock, dict(candidate=candidate, suite=args.suite, at=now(), visualAreas=args.visual_areas, dualASR=args.dual_asr))
         # Sampling begins only after recording the actual executable and code.

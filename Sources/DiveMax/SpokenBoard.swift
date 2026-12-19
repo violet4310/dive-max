@@ -7,11 +7,6 @@ import AppKit
     static func run(child: Process, target: NSRunningApplication, page: AXPage, front: pid_t?) async throws -> [String:
         Any]
     {
-        guard let value = ProcessInfo.processInfo.environment["DIVE_EVAL_AUDIO"], let id = UUID(uuidString: value)
-        else {
-            throw DiveError("缺少本次语音回放")
-        }
-        let clips = try (0...1).map { try DuplexCheck.packets("board-\(id.uuidString)-\($0)") }
         let pid = child.processIdentifier
         func intact() throws {
             guard child.isRunning, target.processIdentifier == pid, !target.isActive,
@@ -20,17 +15,53 @@ import AppKit
                 AXReader.text(root.window, kAXTitleAttribute) == TaskBoard.title
             else { throw DiveError("隔离窗口发生变化") }
         }
+        let desk = Workbench(tab: .desktop)
+        desk.testBoard = child
+        desk.target = target
+        let picture = LivePicture(application: target)
+        try picture.bindTestProcess(child)
+        return try await replay(desk: desk, scope: page.scope, picture: picture, intact: intact) {
+            let current = try AXReader.scan(pid)
+            guard !current.privateFields, !current.truncated, current.scope == page.scope else {
+                throw AgentRecord.invalid
+            }
+            return current.nodes
+        }
+    }
+
+    static func run(panel: PanelTrial) async throws -> [String: Any] {
+        let desk = Workbench(tab: .desktop)
+        desk.testPanel = panel
+        let picture = LivePicture(panel: panel)
+        // The isolated page lives in a separate process. Never select a
+        // running application or permit this actor to fall back to AX.
+        return try await replay(
+            desk: desk, scope: panel.scope, picture: picture,
+            intact: { [weak desk] in
+                guard NSApp.activationPolicy() == .prohibited, !NSApp.isActive,
+                    desk?.testPanel === panel, desk?.target == nil, panel.view.image != nil,
+                    panel.view.scope == panel.scope
+                else { throw AgentRecord.invalid }
+            }, controls: { panel.view.nodes })
+    }
+
+    private static func replay(
+        desk: Workbench, scope: String, picture: LivePicture,
+        intact: @escaping () throws -> Void, controls: () throws -> [Node]
+    ) async throws -> [String: Any] {
+        guard let value = ProcessInfo.processInfo.environment["DIVE_EVAL_AUDIO"], let id = UUID(uuidString: value)
+        else {
+            throw DiveError("缺少本次语音回放")
+        }
+        let clips = try (0...1).map { try DuplexCheck.packets("board-\(id.uuidString)-\($0)") }
         try intact()
         let audit = CommandLine.arguments.contains("--audit-fixture")
         if audit {
             setbuf(stdout, nil)
             print("wire initialized")
         }
-        let desk = Workbench(tab: .desktop)
         let pilot = desk.pilot
         desk.mode = .cloud
-        desk.testBoard = child
-        desk.target = target
         desk.pace = .fast
         desk.preview = false
         desk.askEvery = true
@@ -40,10 +71,8 @@ import AppKit
         // Use the same restricted vocabulary of input operations for the
         // live observer and the executor. Otherwise exact equality correctly
         // discards *every* speculative request in this isolated environment.
-        let picture = LivePicture(application: target)
-        try picture.bindTestProcess(child)
         let session = try DuplexSession(
-            options: desk.cloud.voiceOptions(studio: false), scope: page.scope,
+            options: desk.cloud.voiceOptions(studio: false), scope: scope,
             picture: picture, rememberPictures: true, checkTranscript: CommandLine.arguments.contains("--dual-asr"),
             validate: intact)
         desk.bind(session)
@@ -76,9 +105,15 @@ import AppKit
         }
         var spoken = [String](), finals = [Int](), starts = [Int](), ends = [Int]()
         var frames = [Int](), clicks = [String](), times = [Int](), borrowed = [Bool]()
+        var sharedPage = [Bool](), forwarded = [Int]()
+        // Keep legacy completion times for old receipts. WebKit may
+        // acknowledge an input well after it has left the actor.
+        desk.testPanel?.didDispatch = { forwarded.append(clock.ms) }
+        defer { desk.testPanel?.didDispatch = nil }
         var interrupted = -1, turnOneCount = 0, interruptedActive = false
         var firstLead = 0
-        var approvals = 0, priorReplans = 0, priorApproval = 0, priorVerification = 0
+        var reviewTimes = [Int](), reviewNames = [String]()
+        var priorReplans = 0, priorApproval = 0, priorVerification = 0
         var firstAudio = -1, secondBytes = 0, completed = -1
         let onFinal = session.onFinal, onInterrupt = session.onInterrupt, onFrame = session.onFrame
         session.onFinal = { [weak session] text, token in
@@ -114,12 +149,16 @@ import AppKit
             if audit { print("wire applied", clock.ms) }
             clicks.append(step.op == .click ? node?.label ?? "" : step.op.rawValue)
             times.append(clock.ms)
-            if let lease = session?.liveProducer, let executor = desk?.testExecutor {
+            if let panel = desk?.testPanel {
+                sharedPage.append(picture.panel === panel)
+            } else if let lease = session?.liveProducer, let executor = desk?.testExecutor {
                 borrowed.append(executor.testIsBorrowing(lease))
             } else {
                 borrowed.append(false)
             }
         }
+        let queued = CommandLine.arguments.contains("--capture-queue")
+        let feed = DuplexCheck.input(for: desk, session: session, queued: queued)
         session.start()
         if audit { print("wire session start") }
         while session.open && !session.connected && clock.ms < 10_000 { try await sleepMS(20) }
@@ -127,21 +166,21 @@ import AppKit
         let silence = Data(count: 640)
         func send(_ pcm: Data) async throws {
             guard session.open else { throw DiveError("语音连接已结束") }
+            try feed(pcm)
             if let prompt = pilot.approval {
                 try intact()
-                let current = try AXReader.scan(pid)
-                guard !current.privateFields, !current.truncated, current.scope == page.scope,
-                    let node = current.nodes.first(where: {
+                guard
+                    let node = try controls().first(where: {
                         $0.hint == prompt.details || prompt.details.hasPrefix($0.hint + "  ·  ")
                     }),
                     !prompt.grouped, prompt.action.hasPrefix("点击 "), pilot.approval?.id == prompt.id,
                     node.kind == .toggle
                         || (node.kind == .button && ["All", "Active", "Completed"].contains(node.label))
                 else { throw DiveError("隔离语音评测只接受清单和筛选控件") }
-                approvals += 1
+                reviewTimes.append(clock.ms)
+                reviewNames.append(node.label)
                 pilot.accept(prompt.id)
             }
-            session.push(pcm)
             try await sleepMS(20)
         }
         func play(_ index: Int) async throws {
@@ -178,7 +217,10 @@ import AppKit
         let correction = starts.count > 1 ? starts[1] : -1
         let next = (times.dropFirst(turnOneCount).first).flatMap { correction >= 0 ? $0 - correction : nil } ?? -1
         let live: [String: Any] = [
-            "speechStart": starts, "clipEnd": ends, "final": finals, "transcripts": spoken,
+            "reviewTimes": reviewTimes, "reviewNames": reviewNames,
+            "forwarded": forwarded, "sharedPage": sharedPage, "captureQueue": queued, "speechStart": starts,
+            "clipEnd": ends, "final": finals,
+            "transcripts": spoken,
             "interrupted": interrupted, "duringTask": interruptedActive, "atInterruption": turnOneCount,
             "dispatch": times, "borrowed": borrowed, "frames": frames, "audioIn": session.audioBytes,
             "afterReplyBytes": secondBytes, "firstReply": firstAudio, "feedback": session.feedbackCount,
@@ -191,7 +233,7 @@ import AppKit
             "visualAreas": false,
             "verified": !pilot.active && spoken.count == 2 && pilot.goalVerified, "sequence": clicks,
             "steps": times.count,
-            "approvals": approvals, "replans": priorReplans + pilot.replans,
+            "approvals": reviewTimes.count, "replans": priorReplans + pilot.replans,
             "elapsedMS": completed < 0 ? clock.ms : completed,
             "firstActionMS": times.first ?? -1, "correctionMS": correction, "nextActionAfterCorrectionMS": next,
             "corrected": spoken.count == 2 && interruptedActive, "status": pilot.status,

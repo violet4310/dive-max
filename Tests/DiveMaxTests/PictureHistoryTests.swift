@@ -436,3 +436,30 @@ private struct CompareEvidence: AgentModel {
     crowded.clear()
     #expect(crowded.mark == nil)
 }
+
+@MainActor @Test func delayedOnsetUsesPicturesAlreadySentAtCaptureTime() throws {
+    let history = PictureHistory(scope: "studio", indexed: true)
+    let end = ContinuousClock.now
+    let speaking = end.advanced(by: .milliseconds(-220))
+    history.append(Data([3]), number: 3, at: end.advanced(by: .milliseconds(-460)))
+    history.append(Data([4]), number: 4, at: end.advanced(by: .milliseconds(-175)))
+    history.append(Data([5]), number: 5, at: end.advanced(by: .milliseconds(-50)))
+    // The view changed during voice detection and one more time before
+    // the UI consumed the audio. Neither picture existed at speech start.
+    let mic = MicrophoneCapture()
+    let sound = [Int16](repeating: 1200, count: 320).withUnsafeBytes { Data($0) }
+    let packets = (0..<4).map { mic.receive(sound, at: speaking.advanced(by: .milliseconds($0 * 20))) }
+    let start = packets.first { $0.onset }
+    let detected = try #require(start)
+    #expect(detected.referenceTime == speaking)
+    history.beganSpeaking(turn: 1, at: detected.referenceTime)
+    #expect(history.markCurrent(turn: 1) == 3)
+    history.releaseSpeech()
+    history.beganSpeaking(turn: 2, at: end.advanced(by: .milliseconds(-66)))
+    let pair = try #require(history.snapshot(for: "请比较刚才标记的画面和现在的画面。", spokenTurn: 2))
+    #expect(pair.timed?.sent == 3 && pair.second?.sent == 4)
+    #expect(pair.changes == [Data([3]), Data([4])])
+    history.releaseSpeech()
+    history.beganSpeaking(turn: 3, at: end.advanced(by: .seconds(-2)))
+    #expect(history.markCurrent(turn: 3) == nil)
+}

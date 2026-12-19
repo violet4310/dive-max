@@ -111,6 +111,36 @@ def speech(batch):
     return data
 
 
+def record_trials():
+    bundle=read("run-web-records-az")
+    AUDIT["regrade"]("web-records-az",bundle)
+    titles={"weight-cut":"车重与马力","daily-groups":"按日期分组","rental-mix":"两类租车量"}
+    data=[]
+    for task,(_,receipt) in zip(bundle["packet"]["tasks"],bundle["receipts"]):
+        trial=task["trial"]
+        result=receipt["result"]
+        v=result.get("voice",{})
+        state=result.get("state",{})
+        events=state.get("events",[])
+        if result:
+            assert AUDIT["suite"]["browser_trace"](task,result)
+            assert events==result["sequence"] and len(events)==len(v["forwarded"])==len(v["dispatch"])
+            assert result["approvals"]==len(v["reviewTimes"])==len(v["reviewNames"])
+        rows=trial["initial"]["rows"]
+        # Do not infer an earlier click from a granted confirmation.
+        # Only the independent page log can establish which inputs landed.
+        chosen=[rows.index(name) for name,checked in state.get("rows",[]) if checked]
+        data.append(dict(label=titles[task["id"]],goal=trial["goal"],change=trial["correction"],
+            initial=trial["initial"]["completed"],wanted=[rows.index(x) for x in task["oracle"]["final"]],
+            rows=rows,chosen=chosen,view=state.get("filter"),expected=task["oracle"]["view"],
+            score=receipt["score"],issue=receipt["issue"],events=events,
+            voice={k:v.get(k,[]) for k in ["transcripts","speechStart","clipEnd","final",
+                                          "reviewNames","reviewTimes","forwarded","dispatch"]},
+            interruption=v.get("interrupted",-1),completed=v.get("completed",-1)))
+    assert len(data)==3
+    return data
+
+
 def desk_trials():
     # Only positions and relative times remain. Replay every click so an
     # edited end state cannot silently disagree with the interactive trace.
@@ -147,7 +177,7 @@ def main():
             for t in read("timed-pictures")["attempts"]]
     pairs=AUDIT["frame_pairs"]()
     marks=AUDIT["bookmark_comparisons"]()
-    data=dict(waves=waves,turns=series,frames=stamps,desk=desk_trials(),pairs=pairs,marks=marks,
+    data=dict(waves=waves,turns=series,frames=stamps,desk=desk_trials(),records=record_trials(),pairs=pairs,marks=marks,
               metrics={k:median(v[k] for v in series) for k in ("cancel","asr","action","done")})
     packed=json.dumps(data,ensure_ascii=False,separators=(",",":")).replace("<",r"\u003c")
     doc=(ROOT/"Research"/"agent.html.in").read_text(encoding="utf-8")
@@ -156,7 +186,7 @@ def main():
     output.parent.mkdir(exist_ok=True)
     output.write_text(doc.replace("__RESULTS__",packed),encoding="utf-8")
     print(f"PASS · {sum(len(cases)*len(AGENTS) for cases in waves)} comparison records, "
-          f"{len(series)} spoken corrections, {len(stamps)} timeline replays, {len(data['desk'])} page traces")
+          f"{len(series)} spoken corrections, 3 unseen record sets, {len(stamps)} timeline replays, {len(data['desk'])} page traces")
 
 
 if __name__=="__main__":

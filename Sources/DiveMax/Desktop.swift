@@ -128,6 +128,7 @@ final class Desktop: Surface {
     func activate(_ target: NSRunningApplication) async throws {
         guard Self.allowed(target) else { throw DiveError("目标应用受到保护") }
         if !target.isActive {
+            try MicrophoneCapture.check()
             _ = target.activate(options: [])
             let timer = Stopwatch()
             var requestedOpen = false
@@ -139,6 +140,7 @@ final class Desktop: Surface {
                     let config = NSWorkspace.OpenConfiguration()
                     config.activates = true
                     config.createsNewApplicationInstance = false
+                    try MicrophoneCapture.check()
                     let broughtForward = try await NSWorkspace.shared.openApplication(
                         at: bundleURL, configuration: config)
                     guard broughtForward.processIdentifier == target.processIdentifier else {
@@ -151,7 +153,7 @@ final class Desktop: Surface {
     }
 
     private func ready(_ app: NSRunningApplication, front: Bool = true) throws {
-        try Task.checkCancellation()
+        try MicrophoneCapture.check()
         #if DEBUG
         if let fixture, fixture.isRunning, fixture.processIdentifier == app.processIdentifier { return }
         #endif
@@ -447,6 +449,7 @@ final class Desktop: Surface {
         resetObservation()
         let config = NSWorkspace.OpenConfiguration()
         config.activates = true
+        try MicrophoneCapture.check()
         let target = try await NSWorkspace.shared.openApplication(at: url, configuration: config)
         try Task.checkCancellation()
         guard target.bundleIdentifier?.lowercased() == bundle.lowercased() else { throw DiveError("应用标识不匹配") }
@@ -495,6 +498,7 @@ final class Desktop: Surface {
         // Slider increments may be non-unit ticks or percentages. Send
         // one absolute value, never repeated gestures or a corrective write.
         guard target.sliderRange == nil, relative, AXReader.useUnitSteps(from: start, to: amount) else {
+            try MicrophoneCapture.check()
             guard
                 AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, NSNumber(value: amount))
                     == .success
@@ -512,8 +516,11 @@ final class Desktop: Surface {
                     fresh.elements[target.id] == element, !fresh.privateFields, !fresh.truncated
                 else { throw DiveError("调整期间界面有变化，已暂停，请核对此前的数值") }
             }
-            guard !AXReader.secure(element), AXReader.number(element) == value,
-                AXUIElementPerformAction(element, action as CFString) == .success
+            guard !AXReader.secure(element), AXReader.number(element) == value else {
+                throw DiveError("当前控件无法继续调整，请核对数值")
+            }
+            try MicrophoneCapture.check()
+            guard AXUIElementPerformAction(element, action as CFString) == .success
             else { throw DiveError("当前控件无法继续调整，请核对数值") }
             let wait = Stopwatch()
             while AXReader.number(element) == value && wait.ms < 300 { try await sleepMS(14) }
@@ -529,7 +536,7 @@ final class Desktop: Surface {
         try Task.checkCancellation()
         guard !preview else { throw DiveError("预览模式不允许执行") }
         await Task.yield()
-        try Task.checkCancellation()
+        try await MicrophoneCapture.waitForOnset()
         #if DEBUG
         if fixture != nil && ![.click, .focus, .type, .adjust].contains(step.op) {
             throw DiveError("此输入不能用于隔离窗口")
@@ -572,6 +579,7 @@ final class Desktop: Surface {
             }
         }
         try ready(app)
+        try MicrophoneCapture.check()
         switch step.op {
         case .adjust:
             guard let element, let target, target.kind == .number, let amount = step.amount else {
@@ -661,6 +669,7 @@ final class Desktop: Surface {
                         with: step.value) == expectedValue
                 else { throw DiveError("选区或目标已变化，未执行") }
             }
+            try MicrophoneCapture.check()
             let attribute = whole ? kAXValueAttribute : kAXSelectedTextAttribute
             guard AXUIElementSetAttributeValue(element, attribute as CFString, step.value as CFString) == .success
             else {

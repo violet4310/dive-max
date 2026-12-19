@@ -102,25 +102,33 @@ struct SpeechOnset {
     private var quiet = 0
     private var talking = false
     private(set) var lastVoice: Stopwatch?
+    // Confirm an onset only after sustained energy, then refer back to
+    // the first voiced packet rather than the end of the detection window.
+    private(set) var voicedSince: ContinuousClock.Instant?
     private(set) var voicedBytes = 0
     // After a typed correction, avoid forwarding only the tail of a
     // sentence that started while microphone transmission was suspended.
+    var considering: Bool { !talking && voiced > 0 }
     var recentlyVoiced: Bool { lastVoice != nil && quiet < 360 * 32 }
 
-    mutating func receive(_ data: Data) -> Bool {
+    mutating func receive(_ data: Data, at now: ContinuousClock.Instant = .now) -> Bool {
         guard !data.isEmpty, data.count <= 640, data.count.isMultiple(of: 2) else { return false }
         let energy = data.withUnsafeBytes { raw -> Double in
             let samples = raw.bindMemory(to: Int16.self)
             return samples.reduce(0) { $0 + Double($1) * Double($1) } / Double(samples.count)
         }
         if energy > 380 * 380 {
+            if voiced == 0 { voicedSince = now }
             voiced += data.count
             voicedBytes += data.count
             quiet = 0
             lastVoice = Stopwatch()
         } else {
             quiet += data.count
-            if quiet >= 60 * 32 { voiced = 0 }
+            if quiet >= 60 * 32 {
+                voiced = 0
+                voicedSince = nil
+            }
             if quiet >= 360 * 32 { talking = false }
         }
         if !talking && voiced >= 80 * 32 {
@@ -326,6 +334,12 @@ struct MediaOutbox {
     // Queued tool results and TTS requests belong to the interrupted turn.
     // Preserve microphone continuity and the latest live picture.
     mutating func interrupt() { commands.removeAll() }
+
+    // A typed correction also retires microphone data waiting for the
+    // socket writer. Preserve timing and size without replaying the words.
+    mutating func mutePendingAudio() {
+        for index in audio.indices { audio[index] = Data(count: audio[index].count) }
+    }
 
     mutating func pop(videoAllowed: Bool) -> Packet? {
         if !commands.isEmpty { return .control(commands.removeFirst()) }

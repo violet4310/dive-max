@@ -334,3 +334,207 @@ private let audioPacket = [Int16](repeating: 2400, count: 320).withUnsafeBytes {
     #expect((!turn.takeEnd(gate, queuedAudio: 0)) == true)
     #expect(turn.finish("item", text: "late", gate: gate) == .waiting)
 }
+
+private func microphoneBuffer(milliseconds: Int, voiced: Bool = true) throws -> AVAudioPCMBuffer {
+    let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1))
+    let frames = AVAudioFrameCount(milliseconds * 48)
+    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
+    buffer.frameLength = frames
+    let samples = try #require(buffer.floatChannelData?[0])
+    for i in 0..<Int(frames) { samples[i] = voiced ? Float(sin(Double(i) * 0.08)) * 0.42 : 0 }
+    return buffer
+}
+
+@MainActor @Test func queuedSpeechBeforeDispatchStopsAnOldClick() async throws {
+    let desk = Workbench(), window = FakeWindow()
+    desk.mode = .cloud
+    desk.cloud.token = "fixture"
+    desk.cloud.shareAudio = true
+    let session = try desk.makeDuplex()
+    defer { desk.stop() }
+    let input = DuplexInput(session: session) { Issue.record("The bounded input should not overflow") }
+    desk.voice.attachTestStream(input)
+    let utterance = try microphoneBuffer(milliseconds: 140)
+    // Reproduce the capture/dispatch race deterministically. The actor
+    // cannot dequeue these packets until the synchronous draw returns.
+    window.nodes = [Node(id: 1, label: "展开", kind: .button)]
+    window.sandbox = true
+    var observed = false
+    window.onMark = {
+        observed = true
+        input.feed(utterance)
+    }
+    desk.pilot.submit("点击展开", to: window, options: .init(pace: .fast))
+    try await waitUntil { !desk.pilot.active }
+    #expect(observed)
+    #expect(window.actions.isEmpty)
+    #expect(desk.pilot.firstActionMS == nil && desk.pilot.steps == 0)
+}
+
+@MainActor @Test func consideringShortNoiseResumesOnlyAfterSilence() async throws {
+    let mic = MicrophoneCapture()
+    _ = mic.receive(audioPacket)
+    // The producer runs on the same actor so it cannot clear the
+    // tentative onset until the asynchronous gate actually yields.
+    let noise = Task { @MainActor in
+        for _ in 0..<3 { _ = mic.receive(Data(count: 640)) }
+    }
+    try await MicrophoneCapture.$current.withValue(mic.turn) {
+        try await MicrophoneCapture.waitForOnset()
+        // One more packet reveals whether the quiet reset has happened.
+        #expect(!mic.receive(Data(count: 640)).gate.considering)
+    }
+    await noise.value
+}
+
+@MainActor @Test func consideringConfirmedSpeechNeverResumesAnOldAction() async throws {
+    let mic = MicrophoneCapture()
+    _ = mic.receive(audioPacket)
+    let speech = Task { @MainActor in
+        for _ in 0..<3 { _ = mic.receive(audioPacket) }
+    }
+    await MicrophoneCapture.$current.withValue(mic.turn) {
+        await #expect(throws: MicrophoneCapture.Interrupted.self) {
+            try await MicrophoneCapture.waitForOnset()
+        }
+    }
+    await speech.value
+}
+
+@MainActor @Test func consideringStalledCaptureFailsClosed() async throws {
+    let mic = MicrophoneCapture()
+    _ = mic.receive(audioPacket)
+    await MicrophoneCapture.$current.withValue(mic.turn) {
+        await #expect(throws: MicrophoneCapture.Interrupted.self) {
+            try await MicrophoneCapture.waitForOnset()
+        }
+    }
+    #expect(mic.turn.valid)
+}
+
+@Test func pendingOnsetCannotAuthorizeAnOldOrNewTurn() throws {
+    let capture = MicrophoneCapture()
+    let initial = capture.turn
+    let sound = [Int16](repeating: 1024, count: 320).withUnsafeBytes { Data($0) }
+    let quiet = Data(count: 640)
+    let packets = (0..<4).map { _ in capture.receive(sound) }
+    #expect(packets.map(\.onset) == [false, false, false, true])
+    #expect(!initial.valid && !capture.turn.valid)
+    for packet in packets.dropLast() {
+        #expect(capture.consume(packet) == .forward)
+        #expect(!capture.turn.valid)
+    }
+    #expect(capture.consume(packets[3]) == .forward)
+    let new = capture.turn
+    #expect(!initial.valid && new.valid)
+    for _ in 0..<20 { #expect(capture.consume(capture.receive(quiet)) == .forward) }
+    // A second speaker may start while the first correction is still queued.
+    let pending = (0..<4).map { _ in capture.receive(sound) }
+    for _ in 0..<20 { _ = capture.receive(quiet) }
+    let next = (0..<4).map { _ in capture.receive(sound) }
+    for packet in pending { _ = capture.consume(packet) }
+    #expect(!capture.turn.valid && !new.valid)
+    for packet in next { _ = capture.consume(packet) }
+    #expect(capture.turn.valid && !new.valid)
+    capture.close()
+    #expect(!capture.turn.valid)
+    #expect(capture.consume(capture.receive(quiet)) == .closed)
+}
+
+@Test func keyboardRetiresQueuedAudioAndAnOldTaskNeverRegainsItsTurn() async throws {
+    let capture = MicrophoneCapture()
+    let older = capture.turn
+    let queued = (0..<6).map { _ in capture.receive(audioPacket) }
+    capture.muteCapturedAudio()
+    #expect(capture.turn.valid && !older.valid)
+    for packet in queued { #expect(capture.consume(packet) == .mute) }
+    let next = capture.receive(Data(count: 640))
+    #expect(capture.consume(next) == .forward)
+    try await MicrophoneCapture.$current.withValue(capture.turn) {
+        try MicrophoneCapture.check()
+        for _ in 0..<20 { _ = capture.consume(capture.receive(Data(count: 640))) }
+        for _ in 0..<4 { _ = capture.consume(capture.receive(audioPacket)) }
+        await Task.yield()
+        #expect(throws: MicrophoneCapture.Interrupted.self) { try MicrophoneCapture.check() }
+        #expect(capture.turn.valid)
+    }
+    // Local typing outside the voice task must still work normally.
+    try MicrophoneCapture.check()
+}
+
+@MainActor @Test func queuedShortSoundAndSilenceDoNotBlockAnOrdinaryInput() async throws {
+    let desk = Workbench(), window = FakeWindow()
+    desk.mode = .cloud
+    desk.cloud.token = "fixture"
+    desk.cloud.shareAudio = true
+    let session = try desk.makeDuplex()
+    defer { desk.stop() }
+    let input = DuplexInput(session: session) { Issue.record("unexpected overflow") }
+    desk.voice.attachTestStream(input)
+    let short = try microphoneBuffer(milliseconds: 40)
+    let quiet = try microphoneBuffer(milliseconds: 240, voiced: false)
+    window.nodes = [Node(id: 1, label: "展开", kind: .button)]
+    window.sandbox = true
+    window.onMark = {
+        input.feed(short)
+        input.feed(quiet)
+    }
+    desk.pilot.submit("点击展开", to: window, options: .init(pace: .fast))
+    try await waitUntil { !desk.pilot.active }
+    #expect(window.actions.count == 1)
+    #expect(session.microphone.turn.valid)
+}
+
+@MainActor @Test func microphoneOverflowStopsBeforeBufferedSpeechCanRun() async throws {
+    let desk = Workbench()
+    desk.mode = .cloud
+    desk.cloud.token = "fixture"
+    desk.cloud.shareAudio = true
+    let session = try desk.makeDuplex()
+    defer { desk.stop() }
+    var failures = 0
+    var interruptions = 0
+    session.onInterrupt = { interruptions += 1 }
+    let input = DuplexInput(session: session) { failures += 1 }
+    desk.voice.attachTestStream(input)
+    let pending = session.microphone.turn
+    // Exceed 96 packets before the actor can drain. Receipt of any
+    // queued packet would ordinarily interrupt or close this mock session.
+    input.feed(try microphoneBuffer(milliseconds: 2200))
+    #expect(!pending.valid && !session.microphone.turn.valid)
+    try await waitUntil { failures > 0 }
+    #expect(failures == 1 && interruptions == 0 && session.open)
+}
+
+@MainActor @Test func captureBetweenApprovalAndDispatchPreventsTheClick() async throws {
+    let desk = Workbench(), window = FakeWindow()
+    desk.mode = .cloud
+    desk.cloud.token = "fixture"
+    desk.cloud.shareAudio = true
+    let session = try desk.makeDuplex()
+    defer { desk.stop() }
+    let input = DuplexInput(session: session) { Issue.record("unexpected overflow") }
+    desk.voice.attachTestStream(input)
+    desk.pilot.submit("点击发布", to: window, options: .init(pace: .fast))
+    try await waitUntil { desk.pilot.approval != nil }
+    let id = try #require(desk.pilot.approval?.id)
+    desk.pilot.accept(id)
+    input.feed(try microphoneBuffer(milliseconds: 125))
+    try await waitUntil { !desk.pilot.active }
+    #expect(desk.pilot.approval == nil && window.actions.isEmpty)
+}
+
+@Test func typingMutesUnsentAudioWithoutChangingTheWireClock() throws {
+    var outbox = MediaOutbox()
+    try outbox.push(.audio(audioPacket), ready: true)
+    try outbox.push(.audio(Data([4, 6])), ready: true)
+    try outbox.push(.image(Data([8])), ready: true)
+    outbox.mutePendingAudio()
+    try outbox.push(.audio(audioPacket), ready: true)
+    #expect(outbox.audioBytes == 1282)
+    #expect(outbox.pop(videoAllowed: false) == .audio(Data(count: 640)))
+    #expect(outbox.pop(videoAllowed: false) == .audio(Data(count: 2)))
+    #expect(outbox.pop(videoAllowed: false) == .audio(audioPacket))
+    #expect(outbox.audioBytes == 0)
+    #expect(outbox.pop(videoAllowed: true) == .image(Data([8])))
+}

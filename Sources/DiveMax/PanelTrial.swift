@@ -31,16 +31,26 @@ import SwiftUI
         let revision: Int
     }
 
-    private var view = Scene(scope: "isolated-panel", nodes: [])
+    private(set) var view = Scene(scope: "isolated-panel", nodes: [])
     private var instruction: String?
     private var reference: ReferenceText?
     private var pixels = false
+    var didDispatch: (() -> Void)?
     private var changes = 0
     private var revision = -1
+    private var spoken = false
 
     private func receive(_ line: String? = nil) throws {
         guard let input = line ?? readLine(), input.utf8.count < 500_000 else { throw DiveError("测试窗口输入中断") }
         let page = try JSONDecoder().decode(Page.self, from: Data(input.utf8))
+        if spoken {
+            guard page.instruction == nil, page.reference == nil, page.jpeg != nil, page.viewport != true,
+                page.revision == revision + 1,
+                page.rows.allSatisfy({
+                    $0.role == "toggle" || ($0.role == "button" && ["All", "Active", "Completed"].contains($0.title))
+                })
+            else { throw AgentRecord.invalid }
+        }
         guard page.revision > revision, (1...(page.jpeg == nil ? 12 : 90)).contains(page.rows.count) else {
             throw DiveError("测试窗口内容无效")
         }
@@ -151,10 +161,20 @@ import SwiftUI
             "row": target.id - 1, "op": step.op.rawValue, "text": step.op == .type ? step.value : "",
             "revision": revision,
         ]
-        print("INPUT", try HTTPPlanner.json(request))
+        let encoded = try HTTPPlanner.json(request)
+        try MicrophoneCapture.check()
+        if spoken { didDispatch?() }
+        print("INPUT", encoded)
         fflush(stdout)
         changes += 1
-        try receive()
+        if spoken {
+            // Reading the browser reply can take hundreds of milliseconds.
+            // Keep microphone delivery and cancellation running throughout.
+            guard let line = await Task.detached(operation: { readLine() }).value else { throw AgentRecord.invalid }
+            try receive(line)
+        } else {
+            try receive()
+        }
     }
 
     func verify(_ step: Intent, target: Node?, before: Scene) async throws -> ResultCheck {
@@ -220,6 +240,17 @@ import SwiftUI
         if CommandLine.arguments.contains("--web-actor") {
             print("READY")
             fflush(stdout)
+        }
+        if CommandLine.arguments.contains("--voice-panel") {
+            guard CommandLine.arguments.contains("--cloud"), CommandLine.arguments.contains("--capture-queue"),
+                NSApp.activationPolicy() == .prohibited
+            else { throw AgentRecord.invalid }
+            room.spoken = true
+            try room.receive()
+            let outcome = try await SpokenBoard.run(panel: room)
+            print("BOARD", try HTTPPlanner.json(outcome))
+            fflush(stdout)
+            return
         }
         try room.receive()
         let memory = room.reference == nil ? TaskMemory() : nil

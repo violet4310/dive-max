@@ -20,6 +20,8 @@ enum NativeInput {
         else {
             throw DiveError("不支持此按键")
         }
+        // A down/up pair is one gesture. Once started, always release it.
+        try MicrophoneCapture.check()
         for event in [down, up] {
             event.flags = key.hasPrefix("cmd+") ? .maskCommand : []
             post(event, pid: pid)
@@ -55,6 +57,7 @@ enum NativeInput {
                     wheel1: scroll == "up" ? 440 : -440, wheel2: 0, wheel3: 0)
             else { throw DiveError("无法创建滚动事件") }
             event.location = pt
+            try MicrophoneCapture.check()
             post(event, pid: pid)
         } else {
             guard
@@ -65,6 +68,7 @@ enum NativeInput {
             else {
                 throw DiveError("无法创建点击事件")
             }
+            try MicrophoneCapture.check()
             for event in [down, up] {
                 event.setIntegerValueField(.mouseEventClickState, value: 1)
                 post(event, pid: pid)

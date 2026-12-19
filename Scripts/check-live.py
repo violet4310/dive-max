@@ -114,7 +114,9 @@ class Live(BaseHTTPRequestHandler):
             pcm = base64.b64decode(item["audio"])
             assert 0 < len(pcm) <= 640 and len(pcm)%2 == 0
             heard += len(pcm)
-            if heard <= 640 * 10:
+            # Five additional loud blocks remained in the microphone
+            # queue when editing ended. Their bytes are still private.
+            if heard <= 640 * 15:
                 assert not any(pcm), "microphone speech leaked during keyboard edit"
                 if heard == 5 * 640:
                     self.send({"type":asr+"started","item_id":"retired"})

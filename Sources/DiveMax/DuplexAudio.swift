@@ -1,30 +1,126 @@
 import AVFoundation
 import Foundation
+import os
 
-/// Bound the hop off the audio thread as well as the socket writer. If the
-/// main queue stalls, a single overflow closes the session, with no silent
-/// gap in a later instruction.
+/// Capture and UI processing run on different threads. A speech onset
+/// must invalidate outstanding actions even if the UI is still drawing a
+/// target. The shared state contains only counters and energy history.
+final class MicrophoneCapture: Sendable {
+    struct Packet: Sendable {
+        let data: Data
+        let number: Int
+        let gate: SpeechOnset
+        let onset: Bool
+        let referenceTime: ContinuousClock.Instant
+    }
+
+    private struct State: Sendable {
+        var gate = SpeechOnset()
+        var number = 0
+        var detected = 0
+        var processed = 0
+        var mutedThrough = 0
+        var closed = false
+    }
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    func receive(_ data: Data, at now: ContinuousClock.Instant = .now) -> Packet {
+        state.withLock { value in
+            value.number += 1
+            let onset = value.gate.receive(data, at: now)
+            if onset { value.detected = value.number }
+            let reference = onset ? value.gate.voicedSince ?? now : now
+            return Packet(data: data, number: value.number, gate: value.gate, onset: onset, referenceTime: reference)
+        }
+    }
+
+    // A keypress supersedes speech already captured, including audio
+    // waiting to cross the actor boundary. Never upload it after typing.
+    func muteCapturedAudio() {
+        state.withLock {
+            $0.mutedThrough = $0.number
+            $0.processed = $0.detected
+        }
+    }
+
+    enum Delivery { case forward, mute, closed }
+    func consume(_ packet: Packet) -> Delivery {
+        state.withLock { value in
+            guard !value.closed else { return .closed }
+            if packet.number <= value.mutedThrough { return .mute }
+            if packet.onset { value.processed = packet.number }
+            return .forward
+        }
+    }
+
+    func close() { state.withLock { $0.closed = true } }
+
+    struct Turn: Sendable {
+        fileprivate let source: MicrophoneCapture
+        fileprivate let onset: Int
+        var valid: Bool { source.state.withLock { !$0.closed && $0.detected == onset } }
+        fileprivate func pending() throws -> Bool {
+            try source.state.withLock {
+                guard !$0.closed, $0.detected == onset else { throw Interrupted() }
+                return $0.gate.considering
+            }
+        }
+    }
+    var turn: Turn { Turn(source: self, onset: state.withLock { $0.processed }) }
+
+    struct Interrupted: Error {}
+    // Bind the same turn across re-observation, approval and the native
+    // input calls. A new utterance can never refresh an old action.
+    @TaskLocal static var current: Turn?
+    // During the detection window, yield without holding the microphone
+    // lock. A click can resume after a short noise. A stalled tap must
+    // never authorize input based on an unresolved burst of sound.
+    @MainActor static func waitForOnset() async throws {
+        try Task.checkCancellation()
+        guard let current, try current.pending() else { return }
+        let limit = ContinuousClock.now.advanced(by: .milliseconds(400))
+        while true {
+            try await Task.sleep(for: .milliseconds(6))
+            try Task.checkCancellation()
+            // The tap may already have observed silence while the UI was
+            // busy. Only time out an unresolved onset. A new turn throws.
+            guard try current.pending() else { return }
+            guard ContinuousClock.now < limit else { throw Interrupted() }
+        }
+    }
+    static func check() throws {
+        try Task.checkCancellation()
+        if let current, !current.valid { throw Interrupted() }
+    }
+}
+
+/// Bound the hop off the audio thread as well as the socket writer. An
+/// overflow invalidates the permit immediately. AsyncStream alone would
+/// still deliver all its old buffered packets before surfacing the error.
 final class DuplexInput: AudioSink {
     private let input: LivePCM
-    private let frames: AsyncThrowingStream<Data, Error>.Continuation
+    private let frames: AsyncStream<MicrophoneCapture.Packet>.Continuation
+    private let capture: MicrophoneCapture
     private let consumer: Task<Void, Never>
 
     @MainActor init(session: DuplexSession, failure: @escaping @MainActor () -> Void) {
-        let (packets, frames) = AsyncThrowingStream<Data, Error>.makeStream(bufferingPolicy: .bufferingOldest(96))
+        let (packets, frames) = AsyncStream<MicrophoneCapture.Packet>.makeStream(bufferingPolicy: .bufferingOldest(96))
+        let capture = session.microphone
         self.frames = frames
+        self.capture = capture
         input = LivePCM(rate: 16_000) { packet in
-            if case .dropped = frames.yield(packet) {
-                frames.finish(throwing: DiveError("音频输入处理不及时"))
+            if case .dropped = frames.yield(capture.receive(packet)) {
+                capture.close()
+                frames.finish()
             }
         }
         consumer = Task { @MainActor [weak session] in
-            do {
-                for try await packet in packets {
-                    guard !Task.isCancelled, let session, session.open else { return }
-                    session.push(packet)
+            for await packet in packets {
+                guard !Task.isCancelled, let session, session.open else { return }
+                guard session.consume(packet) else {
+                    failure()
+                    return
                 }
-            } catch {
-                if !Task.isCancelled { failure() }
             }
         }
     }
@@ -32,8 +128,9 @@ final class DuplexInput: AudioSink {
     func feed(_ buffer: AVAudioPCMBuffer) { input.feed(buffer) }
     func finishInput() async throws { close() }
     func close() {
-        frames.finish()
         consumer.cancel()
+        capture.close()
+        frames.finish()
     }
     deinit { close() }
 }

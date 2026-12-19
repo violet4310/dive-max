@@ -232,6 +232,14 @@ import AVFoundation
                     turn.click();
                     if(!$('words').textContent || !$('end').textContent || $('track').children.length!==4)return false
                   }
+                  if ($('recordPick').children.length!==3) return false;
+                  for(const b of $('recordPick').children) {
+                    b.click();
+                    if(!$('recordSpeech').textContent || !$('recordResult').textContent
+                       || $('recordRows').children.length!==6 || !$('recordTimeline').children.length
+                       || /NaN|undefined/.test($('records').textContent)) return false;
+                  }
+                  $('recordPick').children[0].click();
                   const deskCounts=[];
                   for (const task of $('deskPick').children){
                     task.click();deskCounts.push($('deskSteps').children.length);

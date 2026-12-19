@@ -12,6 +12,12 @@ final class LivePicture {
     private(set) var scope: String?
 
     #if DEBUG
+    private(set) weak var panel: PanelTrial?
+    init(panel: PanelTrial) {
+        studio = nil
+        desktop = nil
+        self.panel = panel
+    }
     private var simulatedFrame: (() -> Data)?
     init(testSource: @escaping () -> Data) {
         studio = nil
@@ -51,9 +57,15 @@ final class LivePicture {
             image = data
         } else {
             #if DEBUG
-            guard let simulatedFrame else { throw DiveError("没有选择共享窗口") }
-            image = simulatedFrame()
-            scope = "simulator"
+            if let panel, let data = panel.view.image {
+                image = data
+                latestScene = panel.view
+                scope = panel.scope
+            } else {
+                guard let simulatedFrame else { throw DiveError("没有选择共享窗口") }
+                image = simulatedFrame()
+                scope = "simulator"
+            }
             #else
             throw DiveError("没有选择共享窗口")
             #endif
@@ -88,6 +100,9 @@ final class LivePicture {
         if let desktop { _ = try desktop.currentFrame() }
     }
     func planningSnapshot() async throws -> Scene? {
+        #if DEBUG
+        if let panel { return panel.view }
+        #endif
         if let studio { return try await studio.observe(vision: .none, image: true) }
         guard let desktop, let latestScene, try await !desktop.planIsStale(latestScene) else { return nil }
         return latestScene

@@ -341,6 +341,29 @@ import AppKit
         print("PASS · speech refers to a prior picture; one verified action with the current title intact")
     }
 
+    static func input(for desk: Workbench, session: DuplexSession, queued: Bool) -> (Data) throws -> Void {
+        // Replay through the real converter and tap-to-UI queue. This
+        // feeds owned sample buffers, never a microphone or speaker.
+        let stream =
+            queued
+            ? DuplexInput(session: session) { [weak desk] in
+                desk?.voice.problem = "模拟音频队列溢出"
+            } : nil
+        if let stream { desk.voice.attachTestStream(stream) }
+        let format = AVAudioFormat(standardFormatWithSampleRate: 16000, channels: 1)
+        return { packet in
+            guard session.open else { throw DiveError(desk.notes) }
+            if let stream {
+                guard let format, let buffer = StreamPlayer.samples(packet, format: format) else {
+                    throw DiveError("无法模拟实时音频缓冲区")
+                }
+                stream.feed(buffer)
+            } else {
+                session.push(packet)
+            }
+        }
+    }
+
     static func run(port: UInt16? = nil, interrupt: Bool = false) async throws {
         let desk = Workbench()
         desk.mode = .cloud
@@ -417,11 +440,12 @@ import AppKit
             }
             onInterrupt()
         }
+        let feed = input(
+            for: desk, session: session, queued: port != nil || CommandLine.arguments.contains("--capture-queue"))
         session.start()
         let silence = Data(count: 640)
         func send(_ packet: Data) async throws {
-            guard session.open else { throw DiveError(desk.notes) }
-            session.push(packet)
+            try feed(packet)
             try await sleepMS(20)
         }
         while !session.connected && session.open && timer.ms < 9000 { try await sleepMS(20) }
@@ -431,8 +455,11 @@ import AppKit
             // The peer must receive zeros in place of the loud test packet.
             desk.editDraft("修改中")
             for _ in 0..<10 { try await send(Data(repeating: 0x22, count: 640)) }
-            for _ in 0..<24 { try await send(silence) }
+            // End the edit before the consumer sees this second burst.
+            // The server must still receive silence for all five packets.
+            for _ in 0..<5 { try feed(Data(repeating: 0x22, count: 640)) }
             desk.editDraft("")
+            for _ in 0..<24 { try await send(silence) }
             guard session.open, finals.isEmpty, bytes.isEmpty, desk.studio.undoStack.isEmpty,
                 !desk.pilot.active, session.turnCount == 0
             else { throw DiveError("编辑时收到了旧回复") }

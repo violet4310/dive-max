@@ -122,7 +122,9 @@ import Foundation
     func beganSpeaking(turn: Int, at now: Instant = .now) {
         guard onset?.turn != turn else { return }
         expire()
-        onset = (turn, changes.last?.serial, now)
+        // Audio can reach this actor after a newer image. A post-onset
+        // frame cannot stand in for the one the speaker was referring to.
+        onset = (turn, changes.last { $0.sent <= now }?.serial, now)
     }
 
     func releaseSpeech() {
