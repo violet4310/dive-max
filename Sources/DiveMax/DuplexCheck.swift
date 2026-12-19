@@ -173,11 +173,18 @@ import AppKit
         let atSpeech = CommandLine.arguments.contains("--onset")
         let indexed = CommandLine.arguments.contains("--indexed")
         let seconds = CommandLine.arguments.contains("--seconds")
-        guard !(atSpeech && indexed), !seconds || indexed else { throw AgentRecord.invalid }
+        let compare = CommandLine.arguments.contains("--compare-frames")
+        let pictures = CommandLine.arguments.contains("--pictures")
+        let moving = CommandLine.arguments.contains("--moving")
+        guard !pictures || (compare && !seconds), !moving || compare else { throw AgentRecord.invalid }
+        guard !(atSpeech && indexed), !(seconds || compare) || indexed else { throw AgentRecord.invalid }
         desk.cloud.indexFrames = indexed
         let count = indexed ? 3 : atSpeech ? (CommandLine.arguments.contains("--brief") ? 1 : 4) : 0
         let request = try packets(
-            indexed ? (seconds ? "duplex-seconds" : "duplex-number") : atSpeech ? "duplex-onset" : "duplex-history")
+            compare
+                ? (seconds ? "compare-times" : pictures ? "compare-pictures" : "compare-frames")
+                : indexed
+                    ? (seconds ? "duplex-seconds" : "duplex-number") : atSpeech ? "duplex-onset" : "duplex-history")
         desk.studio.poster = Poster(place: places[0], title: titles[0])
         let session = try desk.makeDuplex()
         defer { desk.stop() }
@@ -185,6 +192,7 @@ import AppKit
         var finalTime: Int?, historyAtRequest = 0, anchor: Int?
         var viewsAtRequest = 0
         var sent = [Int](), spokenAt: Int?, referenced: Int?, offset: Int?
+        var other: PictureHistory.Snapshot.Timed?
         if indexed {
             let frame = session.onFrame
             session.onFrame = { data, n in
@@ -212,6 +220,7 @@ import AppKit
             anchor = snapshot?.speechStartFrame
             referenced = snapshot?.timed?.sent
             offset = snapshot?.timed?.beforeMS
+            other = snapshot?.second
             viewsAtRequest = session?.frameCount ?? 0
             finalTime = timer.ms
             receive(text, turn)
@@ -233,7 +242,7 @@ import AppKit
             guard session.frameCount > i else { throw DiveError("视频帧未到达") }
             // Hold the middle view across the 2s lookback point, then
             // change it before speech and three more times during speech.
-            let hold = indexed && i == 1 ? 124 : 38
+            let hold = compare && seconds && i == 0 ? 152 : indexed && i == 1 ? 124 : 38
             for _ in 0..<hold { try await send(silence) }
         }
         let target = places[atSpeech || indexed ? 1 : 0]
@@ -250,9 +259,17 @@ import AppKit
             try await send(block)
         }
         let end = timer.ms
+        var updates = 0
+        var external = desk.studio.poster
         while timer.ms < end + 30_000
             && (finalTime == nil || desk.pilot.active || session.feedbackCount == 0 || session.playedBytes < 6400)
         {
+            if compare, finalTime != nil, historyAtRequest != 2, !desk.pilot.active { break }
+            if moving, let finalTime, desk.pilot.active, updates < 4, timer.ms - finalTime > 140 + 560 * updates {
+                external = Poster(place: places[updates % places.count], title: "动态画面 " + String(updates + 1))
+                desk.studio.poster = external
+                updates += 1
+            }
             try await send(silence)
         }
         print(
@@ -262,6 +279,38 @@ import AppKit
             "firstAction", desk.pilot.firstActionMS ?? -1, "elapsed", desk.pilot.elapsed,
             "steps", desk.pilot.steps, "verified", desk.pilot.goalVerified, "feedback", session.feedbackCount,
             "down", session.playedBytes, "status", desk.pilot.status)
+        if compare {
+            // Ask in reverse order so a parser or a model that silently
+            // assumes chronology cannot get credit. No production code
+            // receives the expected titles or an answer set.
+            let reply = desk.pilot.answer
+            let observed = titles.compactMap { name in
+                reply.range(of: name).map { (name, $0.lowerBound) }
+            }.sorted { $0.1 < $1.1 }.map(\.0)
+            let expectedNames = [titles[1], titles[0]]
+            let current = moving ? external : Poster(place: places[2], title: titles[initial + count - 1])
+            print(
+                "compared", seconds ? "seconds" : pictures ? "pictures" : "number", "sent", sent, "onset",
+                spokenAt ?? -1,
+                "references", referenced ?? -1, other?.sent ?? -1, "offsets", offset ?? -1, other?.beforeMS ?? -1,
+                "expected", expectedNames, "observed", observed, "answer", reply.brief(120),
+                "untouched", desk.studio.poster == current, "updates", updates, "replans", desk.pilot.replans)
+            guard let spokenAt, let offset, let other, indexed, sent.count >= initial + count,
+                !moving || (updates > 0 && sent.count > initial + count && desk.pilot.replans == 0),
+                changed == count, viewsAtRequest == initial + count, referenced == 2, other.sent == 1,
+                abs(spokenAt - sent[1] - offset) <= 60, abs(spokenAt - sent[0] - other.beforeMS) <= 60,
+                !seconds
+                    || (sent[0] <= spokenAt - 5000 && sent[1] > spokenAt - 5000 && sent[1] <= spokenAt - 2000
+                        && sent[2] > spokenAt - 2000),
+                session.open, session.turnCount == 1, historyAtRequest == 2, observed == expectedNames,
+                !desk.pilot.active, desk.pilot.steps == 0, desk.studio.poster == current, desk.studio.undoStack.isEmpty,
+                session.feedbackCount == 1, session.playedBytes >= 6400
+            else { throw DiveError("两张历史画面的时间、答案顺序或只读约束未通过") }
+            desk.stop()
+            await session.waitUntilClosed()
+            print("PASS · two named past images, reverse request order, read only, one spoken reply")
+            return
+        }
         if atSpeech {
             print("timing overlap", desk.pilot.overlapMS, "firstToken", desk.pilot.firstTokenMS ?? -1)
             print(
@@ -299,6 +348,7 @@ import AppKit
         desk.speak = false
         desk.pace = .fast
         if CommandLine.arguments.contains("--cold") { desk.cloud.prepareWhileSpeaking = false }
+        desk.cloud.prepareChecks = CommandLine.arguments.contains("--prepare-checks")
         let during = port == nil && CommandLine.arguments.contains("--during")
         let follow = port == nil && !during && !interrupt && CommandLine.arguments.contains("--refer")
         let desert = CommandLine.arguments.contains("--alternate")

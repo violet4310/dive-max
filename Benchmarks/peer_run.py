@@ -65,10 +65,17 @@ def service(live):
     key = runpy.run_path(str(ROOT/"Scripts"/"visual-trial.py"))["key"]() if live else None
     session = secrets.token_hex(24)
     gate = threading.Lock()
-    frames, stats = set(), dict(requests=0, failed=0)
+    frames, stats = set(), dict(requests=0, failed=0, refused=0)
     class Relay(BaseHTTPRequestHandler):
         def log_message(self,*args):
             pass
+
+        def refuse(self, code):
+            # A local validation failure never reached the provider.
+            # Report it even when zero requests make it through the gate.
+            with gate:
+                stats["refused"] += 1
+            return self.send_error(code)
 
         def do_POST(self):
             link = None
@@ -79,10 +86,10 @@ def service(live):
                 self.connection.settimeout(15)
                 size = int(self.headers.get("Content-Length", "0"))
                 if not 0 < size < 3_000_000:
-                    return self.send_error(413)
+                    return self.refuse(413)
                 body = json.loads(self.rfile.read(size))
                 if body.get("model") != MODEL or body.get("stream") is not True:
-                    return self.send_error(400)
+                    return self.refuse(400)
                 payload = {k:body[k] for k in ("model","messages","tools","stream") if k in body}
                 for message in payload["messages"]:
                     if isinstance(message.get("content"),list):
@@ -91,9 +98,10 @@ def service(live):
                                 continue
                             uri = part["image_url"]["url"]
                             if part["type"] != "image_url" or not uri.startswith("data:image/jpeg;base64,") or image_id(uri.split(",",1)[1]) not in frames:
-                                return self.send_error(422)
+                                return self.refuse(422)
                 with gate:
                     if stats["requests"] >= 32:
+                        stats["refused"] += 1
                         return self.send_error(429)
                     stats["requests"] += 1
                     turn = stats["requests"]
@@ -211,6 +219,15 @@ def resolve(view, event):
             left,top,w,h=box
             return left <= x < left+w and top <= y < top+h
         overlap=[i for i,row in enumerate(rows) if hit(row["box"])]
+        if len(overlap)>1:
+            # A list row, its toolbar and the icon inside can all contain
+            # the same click. Accept a unique innermost control. Crossing
+            # boxes, coincident siblings and empty hits remain ambiguous.
+            def contains(outer, inner):
+                left,top,w,h=outer
+                x0,y0,width,height=inner
+                return (left<=x0 and top<=y0 and x0+width<=left+w and y0+height<=top+h)
+            overlap=[i for i in overlap if all(contains(rows[j]["box"],rows[i]["box"]) for j in overlap)]
         if len(overlap)!=1:
             return None
         n=overlap[0]
@@ -235,6 +252,7 @@ def peer_run(peer, page, live=False, diagnostic=False):
                 stamp=image_id(packet["jpeg"])
                 images.append(stamp)
                 frames.add(stamp)
+                frames.update(getattr(page, "admissible", ()))
                 return packet
 
             try:

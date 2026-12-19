@@ -461,7 +461,7 @@ final class Pilot: ObservableObject {
                     if candidate.op == .answer {
                         let fresh = try await world.observe(vision: scan, image: image)
                         try Task.checkCancellation()
-                        guard scene.sameEvidence(as: fresh) else { throw AgentRun.Stale() }
+                        try agent.validateAnswer(scene, now: fresh)
                         if ModelIntent.classify(goal) != .answer {
                             record(.pending, candidate.value)
                             return ("需要你核对或补充信息", false)

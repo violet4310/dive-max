@@ -11,6 +11,12 @@ REVISION = "63ef788082fc5f51bd8f134ff8135831f6621457"
 ROOT = Path(__file__).resolve().parents[1] / ".build/wob"
 SOURCE = f"https://raw.githubusercontent.com/Farama-Foundation/MiniWoB-plusplus/{REVISION}/miniwob/html/"
 FILES = {
+    "miniwob/buy-ticket.html": "fbb1bfcc569c6b9c1ce7b2fdbf46f7e4a3abddbc14b7cee1134cf6cfd6601bf3",
+    "miniwob/generate-number.html": "9e911715129bdfbc579bd20e4938d80667de8fc1a76d04181a85f032dcb7551f",
+    "miniwob/count-sides.html": "507646195382fb14bbdc7c18137bc6d16af4b58ee479cbdb5c0aaf371015503e",
+    "miniwob/form-sequence.html": "27b9ae3726812211a0c55a8f26ebc5599d05d654df91fdebcde41b8143cfb585",
+    "miniwob/email-inbox-delete.html": "1b025017f9660b370534487e0284d5eb3646a0c0a28b242c7a1b53bc7b468ee4",
+    "miniwob/click-tab-2-medium.html": "da48717ecd9ba9bb89973378169625381df3a6eaaa0661300a88d8fcc396572a",
     "common/special/tic-tac-toe/x.png": "379da923f1a933c5b9b7766791f5a30151c978afdffb59670ef5fbc5944195e8",
     "common/special/tic-tac-toe/o.png": "69cf28b082bcf4eeff65f9ceb4bc8600b6e2a7c6f8acdaceb30435b98137ec87",
     "common/special/social-media/more.png": "042ccf7b9d9fd3ee4947dd8b5b00016b21e331df78292680c57af2893ffe8c04",

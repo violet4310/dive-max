@@ -1,11 +1,12 @@
 #if DEBUG
+import CryptoKit
 import WebKit
 
 /// A separate, offline WebKit referee. It owns the seed, hidden environment
 /// and score. No navigation, system input or access to a user's documents.
 /// The only command is an index into the last published visible controls.
 @MainActor enum ExerciseRoom {
-    private static let scan = #"""
+    private static let controlScan = #"""
         const clean = text => (text || "").replace(/\s+/g," ").trim().slice(0,76);
         const items = [], regions = new Set();
         for (const e of document.querySelectorAll("body *")) {
@@ -13,6 +14,30 @@ import WebKit
           const style = getComputedStyle(e);
           if (style.visibility !== "visible" || style.display === "none" ||
               +style.opacity === 0 || e.disabled || e.getAttribute("aria-disabled")==="true") continue;
+          // A click-only client cannot type an arbitrary keyboard event.
+          // Publish four directional actions on a fully visible, single-
+          // handle track. Only the on-screen position is measured. Neither
+          // the widget model nor the requested value enters this mapping.
+          const slider=keyboard && e.closest(".ui-slider-horizontal");
+          if(slider){
+            if(e!==slider || slider.classList.contains("ui-state-disabled")) continue;
+            const handles=slider.querySelectorAll(".ui-slider-handle");
+            if(handles.length!==1 || handles[0].tabIndex<0)continue;
+            const rect=slider.getBoundingClientRect(), knob=handles[0].getBoundingClientRect();
+            if(rect.width<32 || rect.height<3 || rect.left<0 || rect.right>160 ||
+                rect.top<0 || rect.bottom>210 || knob.width<=0 || knob.height<=0)continue;
+            const center=knob.left+knob.width/2;
+            const pos=Math.max(0,Math.min(100,Math.round(100*(center-rect.left)/rect.width)));
+            const segments=["Home","ArrowLeft","ArrowRight","End"].map((key,i)=>{
+              const left=rect.left+i*rect.width/4;
+              const hit=document.elementFromPoint(left+rect.width/8,rect.top+rect.height/2);
+              const box=[left,rect.top,rect.width/4,rect.height].map(v=>Math.round(v*4));
+              return hit && slider.contains(hit) ? {role:"button", title:"Slider key "+key,
+                  state:"thumb at "+pos+"%",box,key} : null;
+            });
+            if(segments.every(Boolean))items.push(...segments);
+            continue;
+          }
           const native=e.matches("a[href],button,input,[role=button],[role=tab],[role=option],[role=menuitem],[role=checkbox]");
           // Event presence lets custom controls be represented. No event bodies,
           // DOM identifiers, values hidden by CSS or evaluator metadata are read.
@@ -41,9 +66,9 @@ import WebKit
         return items
         """#
 
-    private static func next() async throws -> [String: Any] {
+    static func next(limit: Int = 320) async throws -> [String: Any] {
         guard let line = await Task.detached(operation: { readLine() }).value,
-            line.utf8.count <= 320,
+            line.utf8.count <= limit,
             let obj = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]
         else {
             throw DiveError("缺少网页测评输入")
@@ -51,9 +76,31 @@ import WebKit
         return obj
     }
 
-    private static func emit(_ object: [String: Any]) throws {
+    static func emit(_ object: [String: Any]) throws {
         print(try HTTPPlanner.json(object))
         fflush(stdout)
+    }
+
+    static func snapshot(_ view: WKWebView) async throws -> Data {
+        let shot = WKSnapshotConfiguration()
+        // The WebKit thumbnail inherits the host backing scale even
+        // offscreen. Normalize it to the exact geometry seen by every peer.
+        shot.snapshotWidth = NSNumber(value: 640 / (NSScreen.main?.backingScaleFactor ?? 1))
+        shot.afterScreenUpdates = false
+        let frame = try await view.takeSnapshot(configuration: shot)
+        guard let tiff = frame.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
+            bitmap.pixelsWide == 640, bitmap.pixelsHigh == 840,
+            let jpeg = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.88]),
+            jpeg.count <= 320_000
+        else { throw DiveError("网页截图尺寸无效") }
+        return jpeg
+    }
+
+    // The scoring process also recognizes legitimate downsized past
+    // views. Do not give an actor permission to add arbitrary images.
+    static func historyID(_ jpeg: Data) throws -> String {
+        let thumbnail = try Frame.transmissionJPEG(jpeg)
+        return SHA256.hash(data: thumbnail.base64EncodedData()).map { String(format: "%02x", $0) }.joined()
     }
 
     static func run() async throws {
@@ -62,6 +109,8 @@ import WebKit
             seed > 0, seed <= Int(Int32.max), !NSApp.isActive
         else { throw AgentRecord.invalid }
         let extended = start["viewport"] as? Bool == true
+        let keys = start["sliderKeys"] as? Bool == true
+        let scan = "const keyboard=\(keys ? "true" : "false");\n" + controlScan
         let html = try WebExercise.source(name)
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
@@ -107,20 +156,10 @@ import WebKit
             }
             let visible = try await view.callAsyncJavaScript(scan, arguments: [:], in: nil, contentWorld: .page)
             guard let rows = visible as? [[String: Any]], rows.count <= 90 else { throw AgentRecord.invalid }
-            let shot = WKSnapshotConfiguration()
-            // The WebKit thumbnail inherits the host backing scale even
-            // offscreen. Normalize it to the exact geometry seen by every peer.
-            shot.snapshotWidth = NSNumber(value: 640 / (NSScreen.main?.backingScaleFactor ?? 1))
-            shot.afterScreenUpdates = false
-            let frame = try await view.takeSnapshot(configuration: shot)
-            guard let tiff = frame.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
-                bitmap.pixelsWide == 640, bitmap.pixelsHigh == 840,
-                let jpeg = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.88]),
-                jpeg.count <= 320_000
-            else { throw DiveError("网页截图尺寸无效") }
+            let jpeg = try await snapshot(view)
             try emit([
                 "rows": rows, "revision": revision, "jpeg": jpeg.base64EncodedString(),
-                "width": 640, "height": 840, "goal": goal,
+                "width": 640, "height": 840, "goal": goal, "historyID": try historyID(jpeg),
             ])
             let action = try await next()
             if action["close"] as? Bool == true { return }
@@ -154,6 +193,30 @@ import WebKit
                 now.isEqual(to: rows), !NSApp.isActive
             else { throw DiveError("网页在点选前变动") }
             let x = Double(box[0] * 2 + box[2]) / 8, y = Double(box[1] * 2 + box[3]) / 8
+            if keys, let key = rows[row]["key"] as? String {
+                // Only the same four predetermined keys in this isolated
+                // document. Never enter text or access the system keyboard.
+                let sent = try await view.callAsyncJavaScript(
+                    """
+                    const code=({Home:36,ArrowLeft:37,ArrowRight:39,End:35})[key];
+                    const track=document.elementFromPoint(x,y)?.closest(".ui-slider-horizontal");
+                    const handles=track?.querySelectorAll(".ui-slider-handle");
+                    if(WOB_DONE_GLOBAL || !code || handles?.length!==1 || handles[0].tabIndex<0)return false;
+                    const handle=handles[0];
+                    handle.focus({preventScroll:true});
+                    if(document.activeElement!==handle)return false;
+                    for(const type of ["keydown","keyup"]){
+                        const event=new KeyboardEvent(type,{key,code:key,keyCode:code,which:code,
+                            bubbles:true,cancelable:true,view:window});
+                        if(event.keyCode!==code)return false;
+                        handle.dispatchEvent(event);
+                    }
+                    return true;
+                    """, arguments: ["x": x, "y": y, "key": key], in: nil, contentWorld: .page)
+                guard sent as? Bool == true else { throw AgentRecord.invalid }
+                revision += 1
+                continue
+            }
             let sent = try await view.callAsyncJavaScript(
                 """
                 if (WOB_DONE_GLOBAL) return false;

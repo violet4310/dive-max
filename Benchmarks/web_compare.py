@@ -28,19 +28,29 @@ TRANSFER = ("click-checkboxes-large","scroll-text-2","identify-shape",
             "tic-tac-toe","social-media","click-collapsible-2-nodelay")
 
 
-def sample(seed,viewport=False,transfer=False):
+MULTISTEP = ("buy-ticket","generate-number","count-sides",
+             "form-sequence","email-inbox-delete","click-tab-2-medium")
+
+
+def families(transfer, multistep):
+    check(not (transfer and multistep), "Ambiguous environment group")
+    return MULTISTEP if multistep else TRANSFER if transfer else FAMILIES
+
+
+def sample(seed,viewport=False,transfer=False,multistep=False,slider_keys=False):
     rng = random.Random(int(seed))
-    names = list(TRANSFER if transfer else FAMILIES)
+    names = list(families(transfer,multistep))
     orders = list(permutations(AGENTS))
     rng.shuffle(names)
     rng.shuffle(orders)
-    return [dict(name=name,seed=rng.randrange(1,2**31),order=list(order),**({"viewport":True} if viewport else {}))
+    return [dict(name=name,seed=rng.randrange(1,2**31),order=list(order),**({"viewport":True} if viewport else {}),
+                 **({"sliderKeys":True} if slider_keys else {}))
             for name,order in zip(names,orders)]
 
 
-def candidate(transfer=False):
+def candidate(transfer=False,multistep=False):
     paths = [Path(__file__), HERE/"panels.py",ROOT/"Scripts"/"prepare-miniwob.py"]
-    paths += [ROOT/".build"/"wob"/(name+".html") for name in (TRANSFER if transfer else FAMILIES)]
+    paths += [ROOT/".build"/"wob"/(name+".html") for name in families(transfer,multistep)]
     return dict(**C["candidate"](), environment={p.name:P["digest"](p) for p in paths},
                 provider=R["MODEL"])
 
@@ -54,8 +64,10 @@ class Page:
         self.score = None
         self.started = None
         self.goal = ""
+        self.allowed = None
+        self.admissible = set()
         self.viewport=task.get("viewport",False)
-        self.read(dict(name=task["name"],seed=task["seed"],viewport=self.viewport))
+        self.read(dict(name=task["name"],seed=task["seed"],viewport=self.viewport,sliderKeys=task.get("sliderKeys",False)))
         check(not self.terminal,"Episode already ended")
 
     def read(self, command):
@@ -70,8 +82,15 @@ class Page:
         # The live page might change its prompt. Never replace the task on
         # the planner's behalf or release the hidden source name and seed.
         self.view = {k:reply[k] for k in ("width","height","rows","jpeg","revision")}
+        self.allow_images(self.view,reply["historyID"])
         self.frames.append(stamp(self.view))
         self.counts.append(len(self.view["rows"]))
+
+    def allow_images(self, view, thumbnail):
+        check(re.fullmatch("[0-9a-f]{64}",thumbnail),"Unexpected historical image")
+        self.admissible.update([thumbnail, R["image_id"](view["jpeg"])])
+        if self.allowed is not None:
+            self.allowed.update(self.admissible)
 
     @property
     def terminal(self):
@@ -129,20 +148,26 @@ def episode(task):
                     proc.kill()
 
 
+def own(page, live):
+    # Enforce the same upstream provider, request budget and image allowlist
+    # as the other clients, even for verification calls and retries.
+    with R["service"](live) as (config, frames, stats, port):
+        page.allowed = frames
+        frames.update(page.admissible)
+        raw = P["transact"](page, True, "web-pair", paired=(config,port))
+        result = raw["result"]
+        if result:
+            check(result.get("model")==R["MODEL"],"Unexpected model switch")
+        return dict(reason=raw["issue"] or ("verified" if result.get("verified") else "unverified"),
+                    missed=0, **stats)
+
+
 def run(task, agent, index):
     with episode(task) as page:
         start=stamp([stamp(page.goal),page.frames[0]])
-        if agent=="dive":
-            report=P["transact"](page,True,"web-pair")
-            detail=report["result"]
-            if detail:
-                check(detail["model"]==R["MODEL"],"Model changed")
-            reason="reward" if page.terminal else report["issue"] or "ended"
-            extra=dict()
-        else:
-            report=R["peer_run"](agent,page,live=True)
-            reason=report["reason"]
-            extra={k:report[k] for k in ("missed","failed","requests")}
+        report=own(page,True) if agent=="dive" else R["peer_run"](agent,page,live=True)
+        reason="reward" if page.terminal else report["reason"]
+        extra={k:report[k] for k in ("missed","failed","requests","refused")}
         # Clock stops at the common broker on reward, before the adapter's
         # local shutdown and cleanup. Only input arrival times are compared.
         return dict(agent=agent,index=index,reason=reason,score=page.score,initial=start,
@@ -158,18 +183,27 @@ def jobs(tasks):
             yield (i,agent,task)
 
 
-def verify(bundle, replay=False):
+def verify(bundle, replay=False, *, partial=False):
     lock, tasks, rows = (bundle[k] for k in ("lock","tasks","records"))
-    check(bundle["commit"]==stamp([lock,tasks]) and sample(lock["seed"],lock.get("viewport",False),lock.get("transfer",False))==tasks,"Schedule mismatch")
+    check(bundle["commit"]==stamp([lock,tasks]) and sample(lock["seed"],lock.get("viewport",False),lock.get("transfer",False),lock.get("multistep",False),lock.get("sliderKeys",False))==tasks,"Schedule mismatch")
     check(lock["candidate"]["provider"]==R["MODEL"] and len(rows)<=18,"Unexpected provider or attempt count")
+    # The runner inspects an ordered prefix before each attempt. A report
+    # or a replay must account for everyone, including failed launches.
+    check((partial and not replay) or len(rows)==18,"Incomplete web campaign")
     equivalent={}
     for (i,agent,task),r in zip(jobs(tasks),rows):
         check((r["index"],r["agent"])==(i,agent),"Unexpected participant")
         if r["reason"]=="environment":
             check(r["objective"] is False and not r["events"] and r["elapsed"]==-1,"Missing attempt")
             continue
+        if lock.get("sharedBroker"):
+            check(all(type(r[k])==int and r[k]>=0 for k in ("failed","requests","missed","refused"))
+                  and r["failed"]<=r["requests"]<=32,"Broker stats")
         frames,counts,actions,events,score=(r[k] for k in ("frames","counts","actions","events","score"))
-        check(len(actions)==len(events)<=18 and sorted(events)==events,"Clicks or clocks")
+        check(type(r["elapsed"])==int and r["elapsed"]>=0 and all(type(t)==int for t in events),
+              "Invalid elapsed time")
+        check(type(r["objective"])==bool and len(actions)==len(events)<=18 and sorted(events)==events,
+              "Clicks or clocks")
         check(len(frames)==len(counts)==len(actions)+(score is None) and len(frames)>0,"View count")
         check(all(type(n)==int and 0<=n<=90 for n in counts),"Unexpected target count")
         check(all((type(k)==int and 0<=k<counts[j]) or (task.get("viewport") and k in ("up","down")) for j,k in enumerate(actions)),"Invalid click")
@@ -180,7 +214,7 @@ def verify(bundle, replay=False):
             # Players taking the same path must see the very same images
             # and controls. Record departures from this condition explicitly.
             key=(i,tuple(actions[:j]))
-            check(equivalent.setdefault(key,(frame,r["goal"]))==(frame,r["goal"]),"Unequal observations")
+            check(equivalent.setdefault(key,(frame,r["goal"],counts[j]))==(frame,r["goal"],counts[j]),"Unequal observations")
         if score is not None:
             check(score["done"] is True and score["episodes"]==1 and -1<=score["raw"]<=1,"Invalid episode")
             check(r["reason"]=="reward" and actions,"Missing terminal receipt")
@@ -191,7 +225,8 @@ def verify(bundle, replay=False):
                 for j,n in enumerate(actions):
                     page.respond(dict(op="click",text="",row=n,revision=j) if type(n)==int else
                                  dict(op="scroll",direction=n,revision=j))
-                check(page.score==score and page.frames==frames and stamp(page.goal)==r["goal"],"Replay changed")
+                check(page.score==score and page.frames==frames and page.counts==counts
+                      and stamp(page.goal)==r["goal"],"Replay changed")
     for who in AGENTS:
         results=[r for r in rows if r["agent"]==who]
         first=[r["events"][0] for r in results if r["events"]]
@@ -221,18 +256,34 @@ def smoke():
             check(page.terminal and page.objective()==(order[0]=="ONE"),"Bad positive or negative control")
     check(starts[0]==starts[1],"Nonrepeatable browser")
     print("PASS · offscreen WebKit controls and raw rewards")
+    # The same arrow keys should move a real handle in both directions.
+    # No reward or hidden widget value is needed for this transport test.
+    with episode(dict(name="form-sequence", seed=60120, viewport=True, sliderKeys=True)) as page:
+        page.begin()
+        positions=[]
+        for j,key in enumerate(("Home","ArrowRight","End","ArrowLeft")):
+            row=next(i for i,r in enumerate(page.view["rows"]) if r.get("key")==key)
+            page.respond(dict(op="click",text="",row=row,revision=j))
+            states={r["state"] for r in page.view["rows"] if r.get("key")}
+            check(len(states)==1,"Slider keys disagree on track position")
+            positions.append(int(re.search("[0-9]+",states.pop()).group()))
+        lo,right,hi,left=positions
+        check(lo<right<hi and lo<left<hi,"Keyboard event missed the live track")
+    print("PASS · slider endpoints and bidirectional steps")
 
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("name")
-    parser.add_argument("--transfer",action="store_true",help="Freeze the six additional website families")
+    group=parser.add_mutually_exclusive_group()
+    group.add_argument("--multistep",action="store_true",help="Freeze the six additional external tasks")
+    group.add_argument("--transfer",action="store_true",help="Freeze the six additional website families")
     action=parser.add_mutually_exclusive_group(required=True)
     for name in ("smoke","freeze","next","report","replay"):
         action.add_argument("--"+name,action="store_true")
     args=parser.parse_args()
-    if args.transfer and not args.freeze:
-        parser.error("--transfer only applies to --freeze")
+    if (args.transfer or args.multistep) and not args.freeze:
+        parser.error("Task groups only apply to --freeze")
     if args.smoke:
         return smoke()
     if args.replay:
@@ -241,23 +292,24 @@ def main():
     os.environ["DIVE_CLOUD_MODEL"]=R["MODEL"]
     folder=ROOT/".build"/("webcompare-"+args.name)
     if args.freeze:
-        pins=candidate(args.transfer)
+        pins=candidate(args.transfer,args.multistep)
         folder.mkdir(mode=0o700)
         store(folder/"candidate.json",pins)
         lock=dict(at=now(),seed=str(secrets.randbits(128)),candidate=pins,viewport=True)
         lock["transfer"]=args.transfer
-        tasks=sample(lock["seed"],True,args.transfer)
+        lock.update(multistep=args.multistep,sharedBroker=True,sliderKeys=True)
+        tasks=sample(lock["seed"],True,args.transfer,args.multistep,True)
         store(folder/"schedule.json",dict(lock=lock,tasks=tasks,commit=stamp([lock,tasks])))
         print("Frozen",stamp([lock,tasks]),pins["binary"])
         return
     data=json.loads((folder/"schedule.json").read_text())
     data["records"]=[json.loads(p.read_text()) for p in sorted(folder.glob("??.json"))]
-    verify(data)
+    verify(data,partial=not args.report)
     if args.report:
         if len(data["records"])==18 and not (folder/"report.json").exists():
             store(folder/"report.json",data)
         return
-    check(candidate(data["lock"].get("transfer",False))==data["lock"]["candidate"],"Candidate changed")
+    check(candidate(data["lock"].get("transfer",False),data["lock"].get("multistep",False))==data["lock"]["candidate"],"Candidate changed")
     # Exactly one participant. Never retry a started attempt or substitute
     # another task for a failure.
     num=len(data["records"])
@@ -273,7 +325,7 @@ def main():
     store(folder/f"{num+1:02}.json",record)
     print("END",i,agent,record["objective"],record["reason"],len(record["events"]),record["elapsed"])
     data["records"].append(record)
-    verify(data)
+    verify(data,partial=True)
 
 
 if __name__=="__main__":

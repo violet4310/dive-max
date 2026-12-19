@@ -340,6 +340,7 @@ private struct FrameReview: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { _ in
             let numbers = session.availableFrames
+            let first = session.markedFrame
             let number = pin ?? numbers.last
             let sample = number.flatMap { session.picture($0) }
             VStack(alignment: .leading, spacing: 12) {
@@ -377,17 +378,38 @@ private struct FrameReview: View {
                     Button("最新") { pin = nil }.disabled(pin == nil)
                 }
                 HStack {
-                    Text("当前窗口仍在共享。选择后可补充指令。").font(.caption).foregroundStyle(.secondary)
+                    Button(first == nil ? "选为起点" : "清除起点") {
+                        guard desk.duplex === session, !pilot.active else { return }
+                        session.markFrame(first == nil ? number : nil)
+                    }
+                    .disabled(pilot.active || (first == nil && sample == nil))
+                    .help("标记这张已发送的画面供稍后比较，不延长保留时间")
+                    if let first {
+                        let valid = numbers.contains(first)
+                        Text(valid ? "起点 · 第 \(first) 帧" : "起点已到期")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("当前窗口仍在共享。").font(.caption).foregroundStyle(.secondary)
+                    }
                     Spacer()
-                    Button("引用这张图") {
+                    Button(first == nil ? "引用这张图" : "比较两张图") {
                         guard let number, desk.duplex === session, session.picture(number) != nil,
                             !pilot.active, desk.draft.isEmpty
                         else { return }
-                        // Draft only. The ordinary keyboard interruption and
-                        // final frame check still run when issuing a request.
-                        desk.editDraft("回看共享的第 \(number) 帧，")
+                        // Draft only. Keep frame numbers, never retain JPEGs
+                        // in UI state or silently replace an expired pin.
+                        if let first {
+                            guard first != number, first == session.markedFrame, session.picture(first) != nil else {
+                                return
+                            }
+                            desk.editDraft("比较共享的第 \(first) 帧和第 \(number) 帧，有哪些不同？")
+                        } else {
+                            desk.editDraft("回看共享的第 \(number) 帧，")
+                        }
                         dismiss()
-                    }.disabled(sample == nil || pilot.active || !desk.draft.isEmpty)
+                    }.disabled(
+                        sample == nil || pilot.active || !desk.draft.isEmpty
+                            || first.map { $0 == number || !numbers.contains($0) } == true)
                 }
             }.padding(16).frame(width: 422)
         }

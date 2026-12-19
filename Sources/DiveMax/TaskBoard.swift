@@ -31,6 +31,81 @@ import WebKit
         return text
     }
 
+    // The visible and headless fixtures share the pinned page, event
+    // recorder and final hidden-row check. Neither receives an answer key.
+    static func checklistHTML() throws -> String {
+        let source = try verified(
+            "index.html", "3f5e2a1f370e7326c9523fdbaf07a3d98ab11e5fb0dd243ff83d276559f1d87a")
+        let css = try verified(
+            "app.css", "399c4f5ba333eabe3cd3fa4ea6c7093dc0a9440aa32ed90d71d7df485069c6c1")
+        let js = try verified(
+            "app.bundle.js", "01b56caf970328499b1ea12a405bd4c03e27bc4bad6d6e36d49884fe75159fac")
+        // Bundle the exact application and styles inline. Omit only
+        // the unrelated project sidebar, and deny all network access.
+        let csp =
+            #"<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';img-src data:">"#
+        return source.replacingOccurrences(
+            of: "<meta charset=\"UTF-8\"/>", with: "<meta charset=\"UTF-8\"/>" + csp
+        )
+        .replacingOccurrences(of: "<script defer=\"defer\" src=\"app.bundle.js\"></script>", with: "")
+        .replacingOccurrences(
+            of: "<link href=\"app.css\" rel=\"stylesheet\">", with: "<style>\(css)</style>"
+        )
+        .replacingOccurrences(of: "<script src=\"./base.js\"></script>", with: "<script>\(js)\n</script>")
+    }
+
+    static func populate(_ view: WKWebView, rows: [String], completed: [Int]) async throws {
+        let ok = try await view.callAsyncJavaScript(
+            """
+            const input = document.querySelector('input.new-todo');
+            for (const val of [...rows].reverse()) {
+              input.value = val;
+              input.dispatchEvent(new Event('change',{bubbles:true}));
+            }
+            const controls = () => Array.from(document.querySelectorAll('.todo-list li .toggle'));
+            const labels = Array.from(document.querySelectorAll('.todo-list li label'), x => x.textContent);
+            if (controls().length !== rows.length || !labels.every((name,i) => name === rows[i])) return false;
+            for (const i of completed) controls()[i].click();
+            // Independent of the Swift approval log. Begin only
+            // after initialization, then stop before grader input.
+            const events = [], clock=[];
+            document.addEventListener('click', e => {
+              clock.push(Date.now());
+              const row = e.target.closest('.todo-list li');
+              const filter = e.target.closest('.filters a');
+              if (row && e.target.matches('input.toggle')) {
+                events.push(row.querySelector('label')?.textContent ?? '');
+              } else if (filter) { events.push(filter.textContent); }
+              else { events.push(''); }
+            },true);
+            window.fixtureClicks = events;window.fixtureClock=clock;
+            return controls().every((control, i) => control.checked === completed.includes(i));
+            """, arguments: ["rows": rows, "completed": completed], in: nil, contentWorld: .page)
+        guard ok as? Bool == true else { throw DiveError("未能初始化独立任务板") }
+    }
+
+    static func grade(_ view: WKWebView, timed: Bool) async throws -> String {
+        // The grader records the filter first, then reads every row
+        // so hidden or accidentally removed rows cannot pass.
+        let snapshot = try await view.callAsyncJavaScript(
+            """
+            const filter = document.querySelector('.filters .selected')?.textContent || '';
+            const events = window.fixtureClicks.slice();
+            const times=window.fixtureClock.slice();
+            const shown = Array.from(document.querySelectorAll('.todo-list li label'), x => x.textContent);
+            document.querySelector('.filters a').click();
+            await new Promise(resolve => setTimeout(resolve, 190));
+            const rows = Array.from(document.querySelectorAll('.todo-list li'), row =>
+              [row.querySelector('label').textContent, row.querySelector('input.toggle').checked]);
+            return JSON.stringify(timed ? {filter,shown,rows,events,times} : {filter,shown,rows,events});
+            """,
+            arguments: [
+                "timed": timed
+            ], in: nil, contentWorld: .page)
+        guard let snapshot = snapshot as? String else { throw DiveError("任务板缺少结算数据") }
+        return snapshot
+    }
+
     static func mount(_ window: NSPanel, presentingOn display: NSScreen? = nil) -> Bool {
         if display == nil, ReferenceFixture.mount(window) { return true }
         guard let encoded = ProcessInfo.processInfo.environment[boardKey] else { return false }
@@ -51,24 +126,7 @@ import WebKit
                 if let environment = board.environment {
                     html = try WebExercise.source(environment)
                 } else {
-                    let source = try verified(
-                        "index.html", "3f5e2a1f370e7326c9523fdbaf07a3d98ab11e5fb0dd243ff83d276559f1d87a")
-                    let css = try verified(
-                        "app.css", "399c4f5ba333eabe3cd3fa4ea6c7093dc0a9440aa32ed90d71d7df485069c6c1")
-                    let js = try verified(
-                        "app.bundle.js", "01b56caf970328499b1ea12a405bd4c03e27bc4bad6d6e36d49884fe75159fac")
-                    // Bundle the exact application and styles inline. Omit only
-                    // the unrelated project sidebar, and deny all network access.
-                    let csp =
-                        #"<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';img-src data:">"#
-                    html = source.replacingOccurrences(
-                        of: "<meta charset=\"UTF-8\"/>", with: "<meta charset=\"UTF-8\"/>" + csp
-                    )
-                    .replacingOccurrences(of: "<script defer=\"defer\" src=\"app.bundle.js\"></script>", with: "")
-                    .replacingOccurrences(
-                        of: "<link href=\"app.css\" rel=\"stylesheet\">", with: "<style>\(css)</style>"
-                    )
-                    .replacingOccurrences(of: "<script src=\"./base.js\"></script>", with: "<script>\(js)\n</script>")
+                    html = try checklistHTML()
                 }
                 let config = WKWebViewConfiguration()
                 config.websiteDataStore = .nonPersistent()
@@ -89,33 +147,7 @@ import WebKit
                 if board.environment != nil {
                     try await WebExercise.play(view, window: window, seed: board.seed ?? 0, title: title)
                 }
-                let ok = try await view.callAsyncJavaScript(
-                    """
-                    const input = document.querySelector('input.new-todo');
-                    for (const val of [...rows].reverse()) {
-                      input.value = val;
-                      input.dispatchEvent(new Event('change',{bubbles:true}));
-                    }
-                    const controls = () => Array.from(document.querySelectorAll('.todo-list li .toggle'));
-                    const labels = Array.from(document.querySelectorAll('.todo-list li label'), x => x.textContent);
-                    if (controls().length !== rows.length || !labels.every((name,i) => name === rows[i])) return false;
-                    for (const i of completed) controls()[i].click();
-                    // Independent of the Swift approval log. Begin only
-                    // after initialization, then stop before grader input.
-                    const events = [], clock=[];
-                    document.addEventListener('click', e => {
-                      clock.push(Date.now());
-                      const row = e.target.closest('.todo-list li');
-                      const filter = e.target.closest('.filters a');
-                      if (row && e.target.matches('input.toggle')) {
-                        events.push(row.querySelector('label')?.textContent ?? '');
-                      } else if (filter) { events.push(filter.textContent); }
-                      else { events.push(''); }
-                    },true);
-                    window.fixtureClicks = events;window.fixtureClock=clock;
-                    return controls().every((control, i) => control.checked === completed.includes(i));
-                    """, arguments: ["rows": board.rows, "completed": board.completed], in: nil, contentWorld: .page)
-                guard ok as? Bool == true else { throw DiveError("未能初始化独立任务板") }
+                try await populate(view, rows: board.rows, completed: board.completed)
                 window.title = title
                 if let display {
                     let rect = display.visibleFrame
@@ -135,24 +167,8 @@ import WebKit
                     if display != nil { return }
                     exit(2)
                 }
-                // The grader records the filter first, then reads every row
-                // so hidden or accidentally removed rows cannot pass.
-                let snapshot = try await view.callAsyncJavaScript(
-                    """
-                    const filter = document.querySelector('.filters .selected')?.textContent || '';
-                    const events = window.fixtureClicks.slice();
-                    const times=window.fixtureClock.slice();
-                    const shown = Array.from(document.querySelectorAll('.todo-list li label'), x => x.textContent);
-                    document.querySelector('.filters a').click();
-                    await new Promise(resolve => setTimeout(resolve, 190));
-                    const rows = Array.from(document.querySelectorAll('.todo-list li'), row =>
-                      [row.querySelector('label').textContent, row.querySelector('input.toggle').checked]);
-                    return JSON.stringify(timed ? {filter,shown,rows,events,times} : {filter,shown,rows,events});
-                    """,
-                    arguments: [
-                        "timed": display != nil || ProcessInfo.processInfo.environment["DIVE_FIXTURE_CLOCK"] == "1"
-                    ], in: nil, contentWorld: .page)
-                guard let snapshot = snapshot as? String else { throw DiveError("任务板缺少结算数据") }
+                let timed = display != nil || ProcessInfo.processInfo.environment["DIVE_FIXTURE_CLOCK"] == "1"
+                let snapshot = try await grade(view, timed: timed)
                 print(snapshot)
                 fflush(stdout)
                 if display != nil {

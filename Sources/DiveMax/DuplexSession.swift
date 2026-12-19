@@ -33,7 +33,22 @@ final class DuplexSession {
     private var pendingSelection: (jpeg: Data, names: [String])?
     func history(for goal: String) -> PictureHistory.Snapshot? {
         guard open, connected, supportsPlanning else { return nil }
-        return timeline?.snapshot(for: goal)
+        return timeline?.snapshot(for: goal, spokenTurn: submittedTurn)
+    }
+    var markedFrame: Int? {
+        guard open, connected, supportsPlanning else { return nil }
+        return timeline?.mark
+    }
+
+    @discardableResult
+    func markFrame(_ number: Int?) -> Bool {
+        guard open, connected, supportsPlanning, (try? validate()) != nil else { return false }
+        return timeline?.setMark(number) == true
+    }
+
+    func markCurrent(turn: Int?) -> Int? {
+        guard open, connected, supportsPlanning, turn == submittedTurn, (try? validate()) != nil else { return nil }
+        return timeline?.markCurrent(turn: turn)
     }
     var availableFrames: [Int] {
         guard open, connected, supportsPlanning else { return [] }

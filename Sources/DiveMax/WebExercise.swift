@@ -7,6 +7,12 @@ import WebKit
 /// after the agent has stopped. No DOM selector enters the planning path.
 @MainActor enum WebExercise {
     static let hashes = [
+        "buy-ticket": "3fe824df986782f1c1bc7e304fd718095988dc14045f2c56d7ca920179e73688",
+        "generate-number": "de5a8412cd9a7462b6a71b94a4177e5f34e9c1adcd2f382617f2a0b5ba97cee1",
+        "count-sides": "210d5d1c29c4b9b41ee573cbf69627d5acd1fefe95c92556d0f63e26b9e8f68e",
+        "form-sequence": "5e556dc72ccd66c1d916d1614f6e4f7915899f1fe0a1cc94bc142a0a58b3cd8d",
+        "email-inbox-delete": "605468c27877d5c305831355e5325b913dfb6ae7bcfdc0ddd86cea2da8a47e5a",
+        "click-tab-2-medium": "4c75fafdc4e07af99918cfe31eedeb7eedd681204b67e92a09b9dfc794f1634c",
         "click-checkboxes-large": "07ace8e31c32990f4fb3ebcd50da509c50cf21cb723eb6e32e8ca32efd491804",
         "scroll-text-2": "142c16963b02fdc8f47b4f18685a23a8b766fcd8a345f2ad97f1d76e62292740",
         "identify-shape": "5626b05afeb2d66b6f2e0c1aba8a470afb8a32771c07cae2f5e44dcdcb8b62ba",

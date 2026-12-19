@@ -484,7 +484,7 @@ final class Desktop: Surface {
         _ element: AXUIElement, target: Node, to amount: Int,
         page: AXPage, app: NSRunningApplication
     ) async throws {
-        guard let start = Int(target.state), AXReader.canAdjust(element, to: amount),
+        guard let start = Int(target.state), AXReader.canAdjust(element, to: amount, sliderRange: target.sliderRange),
             AXReader.number(element) == start
         else { throw DiveError("数值范围或当前值有变化，已停止") }
         let sign = amount > start ? 1 : -1
@@ -492,7 +492,9 @@ final class Desktop: Surface {
         var actions: CFArray?
         let relative =
             AXUIElementCopyActionNames(element, &actions) == .success && (actions as? [String] ?? []).contains(action)
-        guard relative, AXReader.useUnitSteps(from: start, to: amount) else {
+        // Slider increments may be non-unit ticks or percentages. Send
+        // one absolute value, never repeated gestures or a corrective write.
+        guard target.sliderRange == nil, relative, AXReader.useUnitSteps(from: start, to: amount) else {
             guard
                 AXUIElementSetAttributeValue(element, kAXValueAttribute as CFString, NSNumber(value: amount))
                     == .success
@@ -717,6 +719,14 @@ final class Desktop: Surface {
             }
             if let target, let element = page.elements[target.id] {
                 if step.op == .adjust, target.kind == .number, let value = step.amount {
+                    if target.sliderRange != nil {
+                        if let updated = AXReader.node(element, id: target.id, page: current),
+                            updated.confirmsSlider(from: target, amount: value)
+                        {
+                            return .verified("滑杆数值已核对 " + String(value))
+                        }
+                        continue
+                    }
                     if !AXReader.secure(element), AXReader.number(element) == value {
                         return .verified("数值已核对 " + String(value))
                     }

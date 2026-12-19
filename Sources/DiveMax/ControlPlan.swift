@@ -186,7 +186,7 @@ struct ControlPlan {
             guard live.count == reviewedContext.count,
                 zip(reviewedContext, live).allSatisfy({ a, b in
                     a.kind == b.kind && a.label == b.label && a.frame == b.frame && a.state == b.state
-                        && a.valueRevision == b.valueRevision && a.help == b.help
+                        && a.valueRevision == b.valueRevision && a.sliderRange == b.sliderRange && a.help == b.help
                 })
             else { throw AgentRun.Stale(reason: "提交前的界面内容有变化，需重新核对") }
         }

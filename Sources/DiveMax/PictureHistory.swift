@@ -17,12 +17,25 @@ import Foundation
             let beforeMS: Int
         }
         var timed: Timed?
-        var selectedIndex: Int? { timed != nil ? 0 : includeOnset ? onset : nil }
+        var second: Timed?
+        var request: FrameReference? {
+            guard let timed else { return nil }
+            if let second { return .comparison(timed.reference, second.reference) }
+            return timed.reference
+        }
+        var selectedIndex: Int? {
+            guard second == nil else { return nil }
+            return timed != nil ? 0 : includeOnset ? onset : nil
+        }
 
         /// Packet order reflects what was sent, not a synchronized camera
         /// clock. Explicit onset requests also keep a static start frame:
         /// the window may change before the next network request.
         var referenceIndices: [Int] {
+            // A comparison is a separate, read-only request. Put each
+            // image in the same position as its reference in the question.
+            // Action planning below still gets chronological history.
+            if timed != nil, second != nil { return [0, 1] }
             if timed != nil { return [0] }
             if includeOnset, let onset, onset == changes.indices.last {
                 return Array(changes.indices.suffix(2))
@@ -36,7 +49,8 @@ import Foundation
 
         func past(in scene: Scene, allowImages: Bool) -> [Data] {
             guard allowImages, scope == scene.scope, !scene.truncated, !scene.captureResumed, let current = scene.image,
-                !current.isEmpty, ContinuousClock.now < deadline, !changes.isEmpty
+                !current.isEmpty, ContinuousClock.now < deadline, !changes.isEmpty,
+                changes.count == selected.count, second == nil || (timed != nil && changes.count == 2)
             else { return [] }
             // Freeze the reference sequence for the whole turn. Recomputing
             // the slice after an edit would change what "first" refers to.
@@ -49,6 +63,36 @@ import Foundation
     private var changes = [Change]()
     private let indexed: Bool
     private var nextSerial = 0
+    // A bookmark is only a serial. It never copies a JPEG, extends
+    // retention, or exempts the selected frame from capacity eviction.
+    private var markedSerial: Int?
+    var mark: Int? {
+        guard let markedSerial, availableFrames.contains(markedSerial) else { return nil }
+        return markedSerial
+    }
+
+    @discardableResult
+    func setMark(_ serial: Int?) -> Bool {
+        markedSerial = nil
+        guard indexed else { return false }
+        if let serial, !availableFrames.contains(serial) { return false }
+        markedSerial = serial
+        return true
+    }
+
+    private func received(at turn: Int?) -> Int? {
+        if let turn {
+            // Do not silently substitute a later frame if the microphone
+            // did not witness the start of this particular utterance.
+            return onset?.turn == turn ? onset?.serial : nil
+        }
+        return changes.last?.serial
+    }
+
+    func markCurrent(turn: Int?) -> Int? {
+        let serial = received(at: turn)
+        return setMark(serial) ? serial : nil
+    }
     private var onset: (turn: Int, serial: Int?, time: Instant)?
     private let ttl: Duration
     private var expiry: Task<Void, Never>?
@@ -115,29 +159,43 @@ import Foundation
         return changes.suffix(3).map { ($0.serial, $0.sent, $0.jpeg) }
     }
 
-    func snapshot(for goal: String) -> Snapshot? {
+    func snapshot(for goal: String, spokenTurn: Int? = nil) -> Snapshot? {
         guard ModelIntent.dependsOnContext(goal) else { return nil }
         expire()
         if let requested = FrameReference.parse(goal) {
             guard indexed else { return nil }
             let current = ContinuousClock.now
             let origin = onset?.time ?? current
-            let item: Change?
-            switch requested {
-            case .sent(let number):
-                item = changes.first { $0.serial == number }
-            case .seconds(let seconds):
-                guard seconds <= 30 else { return nil }
-                let cutoff = origin.advanced(by: .seconds(-seconds))
-                item = changes.last { $0.sent <= cutoff }
-            case .ambiguous: return nil
+            func locate(_ reference: FrameReference) -> Change? {
+                switch reference {
+                case .sent(let number):
+                    return changes.first { $0.serial == number }
+                case .seconds(let seconds):
+                    guard (1...30).contains(seconds) else { return nil }
+                    let cutoff = origin.advanced(by: .seconds(-seconds))
+                    return changes.last { $0.sent <= cutoff }
+                case .marked: return changes.first { $0.serial == mark }
+                case .atRequest:
+                    let serial = received(at: spokenTurn)
+                    return changes.first { $0.serial == serial }
+                case .ambiguous, .comparison: return nil
+                }
             }
-            guard let item, item.expires > current else { return nil }
-            let elapsed = item.sent.duration(to: origin).components
-            let ms = Int(elapsed.seconds) * 1000 + Int(elapsed.attoseconds / 1_000_000_000_000_000)
+            let points = requested.points
+            let items = points.compactMap(locate)
+            // A change-only stream can point both times to the same sent
+            // picture. That is insufficient evidence of what happened between.
+            guard items.count == points.count, Set(items.map(\.serial)).count == items.count,
+                let deadline = items.map(\.expires).min(), deadline > current
+            else { return nil }
+            let marks = zip(points, items).map { ref, item in
+                let elapsed = item.sent.duration(to: origin).components
+                let ms = Int(elapsed.seconds) * 1000 + Int(elapsed.attoseconds / 1_000_000_000_000_000)
+                return Snapshot.Timed(reference: ref, sent: item.serial, beforeMS: ms)
+            }
             return Snapshot(
-                scope: scope, changes: [item.jpeg], selected: [item.selected], deadline: item.expires,
-                onset: nil, includeOnset: false, timed: .init(reference: requested, sent: item.serial, beforeMS: ms))
+                scope: scope, changes: items.map(\.jpeg), selected: items.map(\.selected), deadline: deadline,
+                onset: nil, includeOnset: false, timed: marks.first, second: marks.dropFirst().first)
         }
         // Choose the same three pictures even when a longer history is
         // available. Extra retention never expands ordinary API requests.
@@ -174,6 +232,7 @@ import Foundation
         expiry?.cancel()
         expiry = nil
         releaseSpeech()
+        markedSerial = nil
         changes.removeAll()
     }
 }

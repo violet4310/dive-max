@@ -18,17 +18,39 @@ struct ReferenceGrid: Equatable, Sendable {
         }
     }
 
-    init?(_ lines: [String]) {
-        let eligible = Self.separators.filter { token in
-            lines.filter { $0.contains(token) }.count >= 3
+    // A secondary mark can be part of a name inside a pipe-delimited
+    // field. Accept words only, not disguised quantities or another table.
+    private static func nameSeparator(_ mark: String, in line: String) -> Bool {
+        guard mark != "|", line.contains("|") else { return false }
+        return line.components(separatedBy: "|").filter { $0.contains(mark) }.allSatisfy { cell in
+            cell.components(separatedBy: mark).allSatisfy { word in
+                word.contains(where: \.isLetter) && !word.contains(where: \.isNumber)
+            }
         }
-        guard eligible.count == 1, let token = eligible.first else { return nil }
+    }
+
+    static func delimiter(_ lines: [String]) -> String? {
+        let eligible = separators.filter { token in
+            lines.lazy.filter { $0.contains(token) }.prefix(3).count == 3
+        }
+        if eligible.count == 1 { return eligible.first }
+        guard eligible.contains("|"), eligible.count == 2,
+            let mark = eligible.first(where: { $0 != "|" }),
+            lines.filter({ $0.contains(mark) }).allSatisfy({ nameSeparator(mark, in: $0) }),
+            lines.contains(where: { $0.contains("|") && !$0.contains(mark) })
+        else { return nil }
+        return "|"
+    }
+
+    init?(_ lines: [String]) {
+        guard let token = Self.delimiter(lines) else { return nil }
         let indices = lines.indices.filter { lines[$0].contains(token) }
         guard let start = indices.first, (3...25).contains(indices.count) else { return nil }
         for other in Self.separators where other != token {
             for line in lines where line.contains(other) {
                 // Keep annotations in the original excerpt. Do not silently
                 // drop numeric cells written with a second delimiter.
+                if token == "|", line != lines[start], Self.nameSeparator(other, in: line) { continue }
                 guard !line.contains(token),
                     !line.components(separatedBy: other).contains(where: {
                         ColumnEvidence.number($0.trimmed) != nil
@@ -95,6 +117,20 @@ struct ReferenceGrid: Equatable, Sendable {
             parts.append([year, m, day])
         }
         return checkedDates(parts, y: 0, m: 1, d: 2)
+    }
+
+    /// Order an explicitly yearless month/day column without supplying a
+    /// real year. Require one visible calendar run; an apparent year wrap
+    /// is not evidence of which entries belong to which year.
+    static func monthDays(_ values: [String]) -> [Int]? {
+        guard values.count >= 3, let first = values.first else { return nil }
+        let chinese = first.hasSuffix("日")
+        let expanded = values.map { chinese ? "2000年" + $0 : $0 + ", 2000" }
+        guard let full = namedDates(expanded) else { return nil }
+        let dates = full.map { $0 % 10000 }
+        let ascending = dates.sorted()
+        guard dates == ascending || dates == ascending.reversed() else { return nil }
+        return dates
     }
 
     /// Distinguish day/month only when the whole column establishes one

@@ -30,6 +30,7 @@ struct CloudSettings: Equatable {
     var allowVisualAreas = false
     var shareAudio = false
     var prepareWhileSpeaking = true
+    var prepareChecks = false
     var checkTranscript = false
     var remember = true { didSet { if !remember { indexFrames = false } } }
     var indexFrames = false

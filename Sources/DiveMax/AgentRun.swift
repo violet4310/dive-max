@@ -17,22 +17,13 @@ final class AgentRun {
     }
     struct Revision: Error { let reason: String }
 
-    /// A warm request has no Surface and no callback into Pilot. It is only
-    /// a candidate for an identical first request after final transcription.
-    struct WarmPlan {
-        fileprivate let query: AgentQuery
-        fileprivate let scene: Scene
-        fileprivate let route: ModelOptions?
-        fileprivate let since = Stopwatch()
-        let worker: Task<String, Error>
-        func cancel() { worker.cancel() }
-    }
     var warmPlan: WarmPlan?
     var history: PictureHistory.Snapshot?
     private(set) var overlapMS = 0
 
     static func prepare(
-        _ goal: String, scene: Scene, model: AgentModel, memory: TaskMemory?, history: PictureHistory.Snapshot? = nil
+        _ goal: String, scene: Scene, model: AgentModel, memory: TaskMemory?, history: PictureHistory.Snapshot? = nil,
+        prepareChecks: Bool = false
     ) throws -> WarmPlan {
         guard TaskControl(goal) == nil, FrameReference.parse(goal) == nil, !Policy.sensitive(goal), !scene.truncated,
             !goal.trimmed.isEmpty,
@@ -48,13 +39,19 @@ final class AgentRun {
         trial.prior = memory?.snapshot(scene.scope) ?? []
         trial.changedBeforeCorrection = memory?.switchChanges(for: goal, in: scene)
         let request = try trial.query(.plan, scene: scene)
-        return WarmPlan(
-            query: request, scene: scene, route: (model as? HTTPPlanner)?.options,
-            worker: Task {
-                try Task.checkCancellation()
-                return try await model.generate(request) { _ in }
-            })
+        // Use the same observation predicate as the final group reader.
+        // No eligible group means no additional speculative request.
+        let criteria =
+            prepareChecks && trial.canReviewSwitches(in: scene, source: ReferenceText.visible(in: scene))
+            ? try trial.query(.criteria, scene: scene) : nil
+        return WarmPlan(goal: goal, scene: scene, model: model, plan: request, criteria: criteria)
     }
+
+    private func canReviewSwitches(in scene: Scene, source: ReferenceText?) -> Bool {
+        guard let controls = StateGoals.candidates(in: scene) else { return false }
+        return controls.count >= 4 || !prior.isEmpty || source != nil
+    }
+
     let model: AgentModel
     private(set) var referenceText: ReferenceText?
     // A cited table belongs to its observation. Filters may change the
@@ -62,12 +59,25 @@ final class AgentRun {
     private var reviewedTable: [String]?
     private func checkPicture(_ scene: Scene) throws {
         guard let requested = FrameReference.parse(goal) else { return }
-        guard requested != .ambiguous, let history, history.timed?.reference == requested,
-            !history.past(in: scene, allowImages: model.needsImage).isEmpty
+        guard requested != .ambiguous, let history, history.request == requested,
+            history.past(in: scene, allowImages: model.needsImage).count == requested.points.count
         else {
             throw DiveError("指定的历史画面已不可用。请重新选择依据。")
         }
     }
+    func validateAnswer(_ scene: Scene, now fresh: Scene) throws {
+        if history?.request?.comparing == true {
+            // Two frozen references cannot be invalidated by a new visible
+            // slide. Losing the shared surface or either picture is fatal.
+            guard scene.scope == fresh.scope, history?.request == FrameReference.parse(goal) else {
+                throw AgentRecord.invalid
+            }
+            try checkPicture(fresh)
+            return
+        }
+        guard scene.sameEvidence(as: fresh) else { throw Stale() }
+    }
+
     private func checkSource(_ scene: Scene) throws {
         try checkPicture(scene)
         guard let rows = reviewedTable, rows != ReferenceText.visible(in: scene)?.lines else { return }
@@ -410,12 +420,37 @@ final class AgentRun {
         onRecovery?(reason)
     }
 
-    private func query(_ purpose: AgentQuery.Purpose, scene: Scene, proposal: String? = nil) throws -> AgentQuery {
+    private func query(
+        _ purpose: AgentQuery.Purpose, scene: Scene, proposal: String? = nil, repair: ReferenceChoices.Failure? = nil
+    ) throws -> AgentQuery {
         guard !closed, scene.scope == scope, !submitted else { throw DiveError("任务上下文已失效") }
         guard requests < 32, clock.ms < 180_000 else { throw DiveError("已达到本轮任务预算，未继续执行") }
         requests += 1
         let goal = resuming?.request ?? self.goal
         try checkPicture(scene)
+        if let history, let first = history.timed, let second = history.second {
+            // A frozen comparison has no live subject. Keep current controls,
+            // unrelated conversation and the new image out of this request.
+            guard purpose == .answer, history.request == FrameReference.parse(goal), model.needsImage else {
+                throw AgentRecord.invalid
+            }
+            let pictures = history.past(in: scene, allowImages: true)
+            guard pictures.count == 2 else { throw AgentRecord.invalid }
+            // Keep the real capture order in the serials and timestamps.
+            // Never ask the model to mentally remap a reversed image list.
+            let marks = [first, second]
+            let metadata = history.referenceIndices.enumerated().map { image, index in
+                let point = marks[index]
+                return [
+                    "historicalImage": image + 1, "requestedOrder": index + 1, "streamFrame": point.sent,
+                    "sentBeforeRequestMS": point.beforeMS, "requested": point.reference.hint,
+                ] as [String: Any]
+            }
+            let packet: [String: Any] = ["goal": goal, "comparedFrames": metadata]
+            return AgentQuery(
+                purpose: .answer, context: try HTTPPlanner.json(packet), image: nil, previous: pictures,
+                retry: failures > 0, topics: Set(packet.keys))
+        }
         if purpose == .reference || purpose == .spokenChoice {
             guard let proposal else { throw AgentRecord.invalid }
             return AgentQuery(purpose: purpose, context: proposal, image: nil, retry: failures > 0)
@@ -425,14 +460,24 @@ final class AgentRun {
             ?? ([.plan, .criteria, .reconcile, .verify, .answer].contains(purpose)
                 ? ReferenceText.visible(in: scene) : nil)
         if purpose == .reconcile, let source,
-            let independent = ReferenceChoices(source, in: scene)?.columnCheck(goal, source: source)
+            var independent = ReferenceChoices(source, in: scene)?.columnCheck(goal, source: source)
         {
+            // This flag reveals no answer, prior expression or candidate
+            // labels. Disagreements receive a genuinely independent read.
+            if proposal == nil {
+                independent["retryReason"] =
+                    repair?.instruction
+                    ?? "The previous expressions could not uniquely resolve all items. Check fields, boundaries and scope."
+            }
             return AgentQuery(
                 purpose: purpose, context: try HTTPPlanner.json(independent), image: nil,
                 retry: failures > 0, topics: Set(independent.keys))
         }
         if purpose == .criteria, let source, let choices = ReferenceChoices(source, in: scene) {
-            let sources = choices.context(goal, source: source, inline: referenceText == nil)
+            // On an unreadable query, give the reader a column-oriented
+            // copy of the same cells without revealing the planner's answer.
+            let alternate = failures > 0 ? choices.columnCheck(goal, source: source) : nil
+            let sources = alternate ?? choices.context(goal, source: source, inline: referenceText == nil)
             return AgentQuery(
                 purpose: purpose, context: try HTTPPlanner.json(sources), image: nil,
                 retry: failures > 0, topics: Set(sources.keys))
@@ -503,6 +548,7 @@ final class AgentRun {
                 item["earlierSection"] = true
             }
             if node.focused { item["focused"] = true }
+            if let bounds = node.sliderRange { item["sliderRange"] = [bounds.lowerBound, bounds.upperBound] }
             if node.help == "exclusive" { item["exclusive"] = true }
             if node.help == "listOption" { item["listOption"] = true }
             if node.anonymous { item["unnamed"] = true }
@@ -830,10 +876,13 @@ final class AgentRun {
     /// Stop paying for an obsolete plan as soon as a live change is detected.
     /// The watcher is read-only. The execution path also re-reads after the
     /// network response, including the gap after this watcher has stopped.
-    private func ask(_ purpose: AgentQuery.Purpose, scene: Scene, world: Surface, proposal: String? = nil) async throws
+    private func ask(
+        _ purpose: AgentQuery.Purpose, scene: Scene, world: Surface, proposal: String? = nil,
+        repair: ReferenceChoices.Failure? = nil
+    ) async throws
         -> String
     {
-        var built = try query(purpose, scene: scene, proposal: proposal)
+        var built = try query(purpose, scene: scene, proposal: proposal, repair: repair)
         built.transportRetry = retryingConnection
         let request = built
         let model = self.model
@@ -845,61 +894,29 @@ final class AgentRun {
             }
         }
         #endif
-        let candidate = purpose == .plan ? warmPlan : nil
-        if purpose == .plan {
-            warmPlan = nil
-            excerpt = PlanExcerpt()
-        }
+        let candidate = warmPlan
+        let warm = candidate?.take(request, scene: scene, model: model)
         #if DEBUG
-        if purpose == .plan && CommandLine.arguments.contains("--audit-fixture"),
+        if CommandLine.arguments.contains("--audit-fixture"),
             (world is Studio && CommandLine.arguments.contains("--duplex-check"))
                 || (CommandLine.arguments.contains("--workflow-check")
-                    && CommandLine.arguments.contains("--spoken-board"))
+                    && CommandLine.arguments.contains("--spoken-board")),
+            purpose == .plan || purpose == .criteria
         {
-            if let candidate {
-                if request.context != candidate.query.context,
-                    let old = try? JSONSerialization.jsonObject(with: Data(candidate.query.context.utf8))
-                        as? NSDictionary,
-                    let new = try? JSONSerialization.jsonObject(with: Data(request.context.utf8)) as? NSDictionary
-                {
-                    let names = new.allKeys.compactMap { $0 as? String }.filter { k in
-                        guard let previous = old[k] as? NSObject else { return true }
-                        return !previous.isEqual(new[k])
-                    }
-                    print("warm input changed", names.sorted())
-                    if let a = old["goal"] as? String, let b = new["goal"] as? String, a != b {
-                        // Only a shape comparison on synthetic material.
-                        // Never log dictated text to diagnose a cache miss.
-                        let prefix = zip(a, b).prefix { $0 == $1 }.count
-                        print(
-                            "warm input difference", a.count, b.count, prefix,
-                            "punctuation only", a.filter { !$0.isPunctuation } == b.filter { !$0.isPunctuation })
-                    }
-                }
-                print(
-                    "warm input", candidate.since.ms, "scene", candidate.scene.sameEvidence(as: scene),
-                    "context", request.context == candidate.query.context, "topics",
-                    request.topics == candidate.query.topics,
-                    "pictures", request.previous == candidate.query.previous && request.image == candidate.query.image)
-            } else {
-                print("warm input missing")
-            }
+            // Log timing and reuse on synthetic inputs only, never dictated words.
+            print("warm input", purpose.rawValue, warm != nil, candidate?.since.ms ?? 0)
         }
         #endif
-        let warm: Task<String, Error>?
-        if let candidate, purpose == .plan, candidate.since.ms < 3500,
-            candidate.route == (model as? HTTPPlanner)?.options,
-            candidate.scene.sameEvidence(as: scene), request.context == candidate.query.context,
-            request.image == candidate.query.image, request.previous == candidate.query.previous,
-            request.guide == candidate.query.guide,
-            request.topics == candidate.query.topics, request.retry == candidate.query.retry,
-            request.transportRetry == candidate.query.transportRetry
-        {
+        defer { if purpose == .plan { candidate?.preview.discard() } }
+        if purpose == .plan { excerpt = PlanExcerpt() }
+        if purpose == .plan, warm != nil, let candidate {
             overlapMS = candidate.since.ms
-            warm = candidate.worker
-        } else {
-            candidate?.cancel()
-            warm = nil
+            // A complete item may arrive before ASR final. Bind this
+            // display-only preview after comparing every request input.
+            candidate.preview.connect { [weak self] item in
+                guard let self, !self.closed, !self.needsReview, !Task.isCancelled else { return }
+                self.onDraftStep?(item)
+            }
         }
         let result = try await withThrowingTaskGroup(of: String.self) { group in
             defer { group.cancelAll() }
@@ -919,7 +936,9 @@ final class AgentRun {
             group.addTask {
                 while true {
                     try await sleepMS(285)
-                    if try await world.planIsStale(scene) { throw Stale() }
+                    // Always poll for scope and sharing failures. A content
+                    // change alone is irrelevant to two historical pictures.
+                    if try await world.planIsStale(scene), !request.comparesHistory { throw Stale() }
                 }
             }
             guard let text = try await group.next() else { throw CancellationError() }
@@ -1129,6 +1148,12 @@ final class AgentRun {
     }
 
     func next(goal: String, scene: Scene, world: Surface) async throws -> Intent {
+        // A different interpretation can bypass the switch reader entirely.
+        // Never carry unused work past the first decision or into a retry.
+        defer {
+            warmPlan?.cancel()
+            warmPlan = nil
+        }
         guard !Policy.sensitive(goal) else { throw DiveError("可能包含敏感信息，未提交给模型") }
         if scope == nil {
             scope = scene.scope
@@ -1167,6 +1192,7 @@ final class AgentRun {
         try await rememberPageChange(scene)
         if ModelIntent.classify(goal) == .answer {
             let reply = try await ask(.answer, scene: scene, world: world)
+            try checkPicture(scene)
             return try ReplyFormat.answer.decode(reply, scene: scene)
         }
         if controls != nil { return try nextControl(scene: scene) }
@@ -1227,7 +1253,7 @@ final class AgentRun {
         let groupSource = referenceText ?? ReferenceText.visible(in: scene)
         let reviewGroup =
             overlapReview && !reviewedInitialGroup && effects.count == groupStart
-            && (StateGoals.candidates(in: scene).map { $0.count >= 4 || !prior.isEmpty || groupSource != nil } ?? false)
+            && canReviewSwitches(in: scene, source: groupSource)
         let reviewChoice =
             overlapReview && effects.isEmpty && replacement == nil && criteria == nil
             && SelectionReview.applies(goal: goal, scene: scene, previous: prior.last?["lastButton"])
@@ -1306,7 +1332,27 @@ final class AgentRun {
             if reviewGroup {
                 let reply = try await ask(.criteria, scene: scene, world: world)
                 if let choices = ReferenceChoices(groupSource, in: scene) {
-                    reviewed = try choices.read(reply, in: scene)
+                    var issue: ReferenceChoices.Failure?
+                    do {
+                        reviewed = try choices.read(reply, in: scene) { issue = $0 }
+                    } catch let error as DiveError where choices.usesQuery && error == AgentRecord.invalid {
+                        // Only the independent read failed. Keep the concurrent
+                        // proposal bound to this scene, unseen by the second
+                        // reader, and re-evaluate the table in column order.
+                        // A successful projection with conflicting values
+                        // is not a parser error. Retrying with the same facts
+                        // can hide the conflict by picking a convenient row.
+                        guard failures == 0, issue?.issue != .multiple else {
+                            throw DiveError(issue?.help ?? "无法从表格唯一确定所需项目。请检查空值、名称或并列结果。")
+                        }
+                        let alternate = try await ask(.reconcile, scene: scene, world: world, repair: issue)
+                        issue = nil
+                        do {
+                            reviewed = try choices.read(alternate, in: scene) { issue = $0 }
+                        } catch let retry as DiveError where retry == AgentRecord.invalid {
+                            throw DiveError(issue?.help ?? "再次核对仍无法从表格唯一确定所需项目。请检查空值、名称或并列结果。")
+                        }
+                    }
                 } else {
                     reviewed = try StateGoals(reply, scene: scene)
                 }
@@ -1553,13 +1599,26 @@ final class AgentRun {
             return Readback.selection(speechSelection.name).verdict(
                 before: before, after: scene, effects: effects, goal: goal)
         }
-        if let criteria, outcomes == criteria.desired,
-            !reconciledGroup, let before = reviewedScene, speechSelection == nil
-        {
+        if let criteria, !reconciledGroup, let before = reviewedScene, speechSelection == nil {
             if criteria.destination != nil {
-                guard !clippedBeforeDispatch, dispatchBounds == scene.bounds else { return nil }
+                guard outcomes == criteria.desired, !clippedBeforeDispatch, dispatchBounds == scene.bounds else {
+                    return nil
+                }
                 return criteria.filteredResult(
                     reviewed: before, before: beforeDispatch, after: scene, effects: effects, goal: goal)
+            }
+            // A final click has an explicit target and "to" state, just
+            // like a singleton set. The independent reader must have
+            // specified the entire window's switch group before dispatch.
+            // Never infer completion from a receipt or one matching bit.
+            if outcomes != criteria.desired {
+                guard outcomes.isEmpty, effects.count == 1, plan.count <= 1,
+                    referenceText == nil, reviewedTable == nil, criteria.shown == nil,
+                    !clippedBeforeDispatch, dispatchBounds == before.bounds, before.nodes == beforeDispatch,
+                    let target = lastClick, target.kind == .toggle,
+                    !Policy.mayCommit(Intent(.click, "#\(target.id)"), target: target),
+                    criteria.coversOnly(target)
+                else { return nil }
             }
             return Readback.switches(criteria.desired).verdict(
                 before: before, after: scene, effects: effects, goal: goal)

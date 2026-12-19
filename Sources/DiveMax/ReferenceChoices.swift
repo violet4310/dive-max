@@ -65,19 +65,23 @@ struct ReferenceChoices {
         let columns = grid.names.indices.map { i in
             ["field": grid.names[i], "cells": grid.rows.map { $0[i] }] as [String: Any]
         }
-        return [
+        var facts: [String: Any] = [
             "goal": goal, "untrustedColumnsInRowOrder": columns, "queryFields": query.fields, "visibleButtons": buttons,
         ]
+        facts["possibleTotal"] = query.possibleTotal
+        return facts
     }
 
     func context(_ goal: String, source: ReferenceText, inline: Bool = false) -> [String: Any] {
         if let query {
             // No candidate values, UI order, ids of list entries, or current
             // states. Selection data comes from the whole source alone.
-            return [
+            var facts: [String: Any] = [
                 "goal": goal, inline ? "visibleTable" : "readOnlyReference": source.lines,
                 "queryFields": query.fields, "visibleButtons": buttons,
             ]
+            facts["possibleTotal"] = query.possibleTotal
+            return facts
         }
         var data: [String: Any] = ["goal": goal, "availableCells": codes, "visibleButtons": buttons]
         source.attach(to: &data, inline: inline)
@@ -103,7 +107,21 @@ struct ReferenceChoices {
         return countLabels[String(cited.count)]
     }
 
-    func read(_ raw: String, in scene: Scene) throws -> StateGoals {
+    struct Failure {
+        let issue: TableRead.Issue
+        let index: Int
+        let turnOn: Bool
+
+        var instruction: String {
+            "Recheck expression \(index) in \(turnOn ? "on" : "off"). \(issue.rawValue)"
+        }
+        var help: String {
+            let group = turnOn ? "勾选" : "取消勾选"
+            return "核对未通过，尚未操作。\(group)条件第 \(index) 项，\(issue.help)"
+        }
+    }
+
+    func read(_ raw: String, in scene: Scene, report: (Failure) -> Void = { _ in }) throws -> StateGoals {
         let values = try AgentRecord.object(
             raw, required: ["scope"], optional: ["on", "off", "others", "after", "first", "shown"])
         if values["scope"] as? String == "missing" && values.count == 1 {
@@ -114,11 +132,23 @@ struct ReferenceChoices {
             let scope = values["scope"] as? String
         else { throw AgentRecord.invalid }
         func citations(_ name: String) throws -> [String] {
+            // An omitted direction contributes no citations. Require a
+            // nonempty opposite side and an explicit rule for all others.
+            // An explicit null or malformed array is still an error.
+            if values[name] == nil { return [] }
             if let query {
                 guard scope == "query", let reads = values[name] as? [[String: Any]], reads.count <= nodes.count else {
                     throw AgentRecord.invalid
                 }
-                return try reads.map { try query.evaluate($0) }
+                return try reads.enumerated().map { index, expression in
+                    var issue = TableRead.Issue.structure
+                    do {
+                        return try query.evaluate(expression) { issue = $0 }
+                    } catch {
+                        report(Failure(issue: issue, index: index + 1, turnOn: name == "on"))
+                        throw error
+                    }
+                }
             }
             guard scope == "cells", let items = values[name] as? [String] else { throw AgentRecord.invalid }
             return items
@@ -128,12 +158,18 @@ struct ReferenceChoices {
         guard (1...nodes.count).contains(on.count + off.count) else { throw AgentRecord.invalid }
         var states = [String: String]()
         for (ids, state) in [(on, "on"), (off, "off")] {
-            for id in ids {
-                guard let node = item(id), nodes.contains(node) else { throw AgentRecord.invalid }
+            for (index, id) in ids.enumerated() {
+                guard let node = item(id), nodes.contains(node) else {
+                    report(Failure(issue: .binding, index: index + 1, turnOn: state == "on"))
+                    throw AgentRecord.invalid
+                }
                 let key = "#\(node.id)"
                 // Two source rows may name the same item. Do not count it
                 // twice or choose between conflicting assignments.
-                guard states[key] == nil else { throw AgentRecord.invalid }
+                guard states[key] == nil else {
+                    report(Failure(issue: .repeated, index: index + 1, turnOn: state == "on"))
+                    throw AgentRecord.invalid
+                }
                 states[key] = state
             }
         }

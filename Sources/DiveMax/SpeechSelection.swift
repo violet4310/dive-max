@@ -61,6 +61,7 @@ struct SpeechSelection {
             facts.count == preserved.count,
             zip(facts, preserved).allSatisfy({ a, b in
                 a.kind == b.kind && a.label == b.label && a.state == b.state && a.valueRevision == b.valueRevision
+                    && a.sliderRange == b.sliderRange
             })
         else {
             throw DiveError("未确认选中了语音所指的选项，或其他设置发生了变化，请核对。")

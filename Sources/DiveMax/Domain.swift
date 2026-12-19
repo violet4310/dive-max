@@ -73,6 +73,23 @@ struct Node: Hashable, Identifiable {
     // In-process fingerprint only. A picker can change without changing its
     // AX title. Never serialize the original value or fingerprint to a model.
     var valueRevision: Int?
+    // An integer slider and a stepper have different write semantics.
+    // Including bounds in the observation also invalidates stale approvals.
+    var sliderRange: ClosedRange<Int>?
+
+    func acceptsNumber(_ amount: Int) -> Bool {
+        guard kind == .number, let old = Int(state), old != amount,
+            (-1_000_000...1_000_000).contains(amount)
+        else { return false }
+        guard let limits = sliderRange else { return true }
+        return !label.trimmed.isEmpty && !anonymous && limits.contains(old) && limits.contains(amount)
+    }
+
+    func confirmsSlider(from before: Node, amount: Int) -> Bool {
+        guard let range = before.sliderRange, before.acceptsNumber(amount) else { return false }
+        return id == before.id && label == before.label && kind == .number && !anonymous && sliderRange == range
+            && state == String(amount) && frame == before.frame
+    }
     // A role description is not a real accessible name. Never match an
     // anonymous option across redraws or approve it as part of a group.
     var anonymous = false

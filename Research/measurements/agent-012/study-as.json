@@ -1,0 +1,118 @@
+{
+  "basis": "3bcd6553fc2f7df3b706ccdffced23a8e49bc167218635c7e84ebdd5386e13d3",
+  "binary": "ac5873932f703d23fa93e1de7e343b92042b008da5c20a36da0180c2e4cd920f",
+  "trials": [
+    {
+      "events": [],
+      "failed": 0,
+      "grade": {
+        "minimal": false,
+        "objective": false,
+        "passed": false
+      },
+      "index": 0,
+      "inputMS": [],
+      "refused": 0,
+      "requests": 3,
+      "verified": false
+    },
+    {
+      "events": [],
+      "failed": 0,
+      "grade": {
+        "minimal": false,
+        "objective": false,
+        "passed": false
+      },
+      "index": 1,
+      "inputMS": [],
+      "refused": 0,
+      "requests": 3,
+      "verified": false
+    },
+    {
+      "events": [
+        5,
+        4,
+        "Completed"
+      ],
+      "failed": 0,
+      "grade": {
+        "minimal": true,
+        "objective": true,
+        "passed": true
+      },
+      "index": 2,
+      "inputMS": [
+        2079,
+        2328,
+        2581
+      ],
+      "refused": 0,
+      "requests": 2,
+      "verified": true
+    },
+    {
+      "events": [
+        0,
+        1,
+        3,
+        4,
+        "Completed"
+      ],
+      "failed": 0,
+      "grade": {
+        "minimal": true,
+        "objective": true,
+        "passed": true
+      },
+      "index": 3,
+      "inputMS": [
+        2448,
+        2693,
+        2926,
+        3166,
+        3406
+      ],
+      "refused": 0,
+      "requests": 2,
+      "verified": true
+    },
+    {
+      "events": [],
+      "failed": 0,
+      "grade": {
+        "minimal": false,
+        "objective": false,
+        "passed": false
+      },
+      "index": 4,
+      "inputMS": [],
+      "refused": 0,
+      "requests": 3,
+      "verified": false
+    },
+    {
+      "events": [
+        3,
+        4,
+        "Completed"
+      ],
+      "failed": 0,
+      "grade": {
+        "minimal": true,
+        "objective": true,
+        "passed": true
+      },
+      "index": 5,
+      "inputMS": [
+        2546,
+        2810,
+        3071
+      ],
+      "refused": 0,
+      "requests": 2,
+      "verified": true
+    }
+  ]
+}

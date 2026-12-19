@@ -135,3 +135,37 @@ import Testing
         #expect(throws: DiveError.self) { try ModelIntent.guardReadOnly(read, Intent(.click, "#2")) }
     }
 }
+
+@Test func aSingleChoiceCannotSwallowFollowUpWorkOrAnotherCondition() {
+    for goal in [
+        "Choose the widest column and hide it", "Pick every flight with a stop in Oslo",
+        "Please choose both offers", "Pick the left one while preserving the selection on the right",
+        "Choose the lightest item, leave the rest unchecked", "Pick the only match then open the summary",
+        "Choose the English version but keep my changes",
+    ] {
+        #expect(!ModelIntent.singleChoice(goal))
+    }
+    for goal in ["Choose Athens", "Pick the green button", "Please choose Anderson"] {
+        #expect(ModelIntent.singleChoice(goal))
+    }
+}
+
+@Test func quotedEntitiesInsideDataCannotSupplyActionClauses() {
+    for action in [
+        #"Use the roster to update this draft. Who manages "West Point," this quarter? Set the owner. Do not edit existing notes."#,
+        "Fill the report. What is the total in “South & East”? Enter it in the blank field.",
+    ] {
+        #expect(ModelIntent.classify(action) == .click)
+    }
+    for question in [
+        #"Set the field. Which note says "Click Pay"? Enter the amount."#,
+        #"Use the book to update the draft. What is "West? Click Approve."#,
+        #"What is "Warehouse 9"? Set the owner."#,
+        #"Fill the form. Which month has "Press Enter"? Click Apply."#,
+        #"Use the roster to update this draft. Who manages "West Point"? "Set the owner"."#,
+        #"Update the section. Which one is "North"? Do not change anything."#,
+        #"Update the report. Who said “West”? Click Apply only if approved."#,
+    ] {
+        #expect(ModelIntent.classify(question) == .answer)
+    }
+}

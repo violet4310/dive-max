@@ -90,6 +90,93 @@ AD 失分后的四次开发回放均使用有问题的同一实例。无图像�
 
 AJ 滚动题的开发回放中，先核对同向滚动已有一次改变、再次滚动画面和控件保持不变，再由独立请求检查当前画面位置和后续按钮。输入依次为两次向上滚动和一次点击，最后一次输入到达于 8.332 秒，网页给出满分。这条回放没有替代 AJ 的失败记录。
 
+## 复测网页新实例
+
+[AO 的 18 份回执](../Research/measurements/agent-012/web-ao.json)沿用 AJ 的六个环境。先冻结版本和调用配置，再抽新的实例。六种运行顺序各用一次。每方各试一次，保留失败。回放时重建了全部页面并逐步核对画面摘要、控件数量和网页奖励。这组实验能检查同种任务换数据后的表现，不能证明在新题型上也有相同结果。
+
+| AO 任务，秒 | Dive Max | Freefall | Opensky |
+| --- | ---: | ---: | ---: |
+| 折叠内容中定位链接 | 9.346 | 9.299 | 9.359 |
+| 信息流定位 | 25.087 | 未满分 10.250 | 未满分 9.291 |
+| 长清单多选 | 13.160 | 15.787 ¹ | 未操作 8.581 ¹ |
+| 识别图形 | 8.773 | 10.841 | 5.528 |
+| 井字棋 | 负分 19.829 | 负分 27.560 ¹ | 13.955 |
+| 滚动文本并提交 | 19.662 | 9.032 | 未操作 8.673 ¹ |
+| **页面满分** | **5/6** | **4/6** | **3/6** |
+| 首次操作中位数 | 4.583（6 项） | 4.643（6 项） | 4.137（4 项） |
+| 完成中位数，共同通过 2 项 | 9.060 | 10.070 | 7.444 |
+
+¹ 转发器在 Freefall 的长清单、井字棋中分别记录了 2 次、3 次请求异常。Opensky 在长清单和滚动题中各有 1 次异常且没有执行动作。异常计数覆盖非成功响应和连接处理错误。Dive Max 直连，缺少对等的逐次异常计数。整题排除出现已记录异常的三题后，Dive Max 通过 3/3，Freefall 和 Opensky 各 2/3。这个筛选只用于检查异常对统计的影响。保留全体样本为主结果。
+
+折叠页上首次操作最快的是 Dive Max，最早拿到网页满分的是 Freefall，三方完成用时相差不超过 60 毫秒。另一个共同成功项是识别图形，Opensky 用时最短。滚动题中，Dive Max 在第二步与第三步之间等待了 12.653 秒。这次抽到的是向下滚动，两方都向下滚动两次后提交，用时相差 10.630 秒。井字棋只有 Opensky 获胜。
+
+## 表单与模拟收件箱
+
+[AX](../Research/measurements/agent-012/web-ax.json) 和 [AY](../Research/measurements/agent-012/web-ay.json) 各含六个 [MiniWoB++ 环境](https://miniwob.farama.org/environments/list/)。使用固定版本的本地页面，没有发信、购买或更改真实账户。每批先固定程序再抽实例，三方在同一步骤看到一致的画面和控件。相同的转发器向胜算云发送 Qwen4 Max 流式请求，限制为每项最多 32 次请求、18 次操作。网页首次给出奖励即结束，原始奖励为 1 才算通过。表中保留每方的第一次尝试，失败项计到奖励返回或退出。共同通过项才比较完成时长。
+
+| AX 任务，秒 | Dive Max | Freefall | Opensky |
+| --- | ---: | ---: | ---: |
+| 切换标签找链接 | 2.824 | 未满分 4.875 | 3.204 |
+| 模拟收件箱 | 2.301 | 未操作 4.332 | 未操作 14.026 |
+| 多项表单 | 未满分 12.235 | 未操作 4.289 | 未满分 17.859 |
+| 判断图形边数 | 2.765 | 4.678 | 2.510 |
+| 选择模拟机票 | 4.564 | 4.877 | 2.746 |
+| 生成合规数字并提交 | 7.252 | 8.334 | 5.889 |
+| **页面满分** | **5/6** | **3/6** | **4/6** |
+| 首次操作中位数 | 2.401（6 项） | 4.333（4 项） | 2.137（5 项） |
+| 完成中位数，共同通过 3 项 | 4.564 | 4.877 | 2.746 |
+
+AX 没有记录到请求异常，但有两处测试器缺陷。模拟收件箱中 28 个目标有 27 个中心点处在重叠区域。按编号输入可以命中，坐标输入会被拒绝。Freefall 和 Opensky 在这项分别有 1 次和 4 次定位失败。多项表单只暴露滑杆中心，无法指定位置。两项仍保留原始得分。只看其余四项，三方依次通过 4、3、4 项。
+
+AY 首先修复坐标解析。所有命中区域都有唯一的最内层可操作控件时才使用它，交叉和重复仍拒绝。原页的 28 个中心点全部通过检查。对于单条水平 [jQuery UI 滑杆](https://api.jqueryui.com/slider/)，测试器把左端、向左一步、向右一步、右端暴露为四个临时按钮，三方每次只能发送一次键盘输入。位置按可见轨道计算，无权读取内部目标值。这不验证真人桌面上的拖动。两批代码、输入能力和实例都发生变化，不能把分数变化归因于某一项改动。
+
+| AY 任务，秒 | Dive Max | Freefall | Opensky |
+| --- | ---: | ---: | ---: |
+| 模拟收件箱 | 3.024 | 4.667 | 2.809 |
+| 切换标签找链接 | 2.997 | 5.449 | 2.456 |
+| 多项表单 | 10.297 | 未操作 4.075 | 20.189 |
+| 生成合规数字并提交 | 7.210 | 未满分 12.001 ¹ | 5.580 |
+| 选择模拟机票 | 4.981 | 4.163 | 2.516 |
+| 判断图形边数 | 2.409 | 4.432 | 3.019 |
+| **页面满分** | **6/6** | **4/6** | **6/6** |
+| 首次操作中位数 | 2.450（6 项） | 4.037（5 项） | 2.480（6 项） |
+| 完成中位数，共同通过 4 项 | 3.010 | 4.550 | 2.663 |
+
+¹ AY 的生成数字题中转发器拒绝了 Freefall 的 1 次请求，未记录上游故障。整题排除后，三方分别通过 5、4、5 项。表单题里，Dive Max 操作 3 次，Opensky 操作 15 次，Freefall 没有派发操作。共同通过的四项各方都只操作一次，Opensky 在其中三项最快。两批所有有效回执均已在离屏 WebKit 重放，逐步检查目标、画面摘要、控件计数和奖励。
+
+## 查两道问题并更新真实网页清单
+
+每个任务用一张此前未参加本项目实验的 [WikiTableQuestions](https://github.com/ppasupat/WikiTableQuestions/tree/7d455a5a707b96341ef72aff9428749d443d8aa9) 原表和两道人工问题。审核端从对应原始列组成六项清单，两个答案都在其中。初始勾选两项，要求只保留两个答案，最后切换到已完成视图。表和操作区并排显示，实际清单由 [TodoMVC](https://github.com/tastejs/todomvc) 运行。候选表受显示宽度、来源列和唯一匹配等条件限制。表和问题对开发者是新抽样，公开数据是否进入过模型训练未知。操作形式在各批之间相同。
+
+[测试器](../Benchmarks/checklists.py)先记录程序、模型和依赖摘要，再抽表、题对、候选项、初始勾选和三方顺序。每张表三方各跑一次。六种顺序各使用一次。每方只能看同一份输入、当前 JPEG 和可见控件，不能读答案索引或直接查询网页内部状态。使用独立进程、离屏 WebKit、自动同意测试点击。每次点击后都重新读取真实页面。
+
+**严格通过**要求全部行的最终状态和筛选视图正确，每个需要改变的开关恰好点一次，最后仅切换一次视图。**最终正确**放宽操作过程，保留对隐藏行、可见列表和筛选状态的检查。两项均由独立裁判计算。多余操作可能出自尝试后的纠正，因此应同时看两项。应用自称成功、未确认、提前退出与网页实际结果分别记录。计时从客户端就绪后开始，到共用转发器接到首次或末次输入为止，不包括最后一次落地、语音播报或事后复核。只比较三方共同严格通过的题。
+
+三方统一经过同一个本机转发器调用胜算云 `ali/qwen4-max`。每次最多输出 1050 个 token，温度 0，使用流式输出。每方每题最多 18 次实际点击、32 个模型请求，时限约 110 秒。转发器只接受本任务已展示过的图像或由这些图像生成的规定缩略图。参与者不能用自己的备用模型。测试的输入与工具集受限，不能代表完整产品体验。
+
+| 批次 | 口径 | Dive Max | Freefall | Opensky |
+| --- | --- | ---: | ---: | ---: |
+| [AR](../Research/measurements/agent-012/checklist-ar.json) | 严格通过和最终正确 | 1/6 | 3/6 | 5/6 |
+| AR | 共同严格通过 1 项的末次输入 | 3.373 秒 | 9.305 秒 | 5.556 秒 |
+| [AS](../Research/measurements/agent-012/checklist-as.json) | 严格通过 | 2/6 | 2/6 | 2/6 |
+| AS | 最终正确 | 2/6 | 4/6 | 4/6 |
+| AS | 共同严格通过 1 项的末次输入 | 3.728 秒 | 7.821 秒 | 5.850 秒 |
+| [AT](../Research/measurements/agent-012/checklist-at.json) | 严格通过 | 2/6 | 4/6 | 2/6 |
+| AT | 最终正确 | 2/6 | 4/6 | 5/6 |
+| AT | 共同严格通过 1 项的末次输入 | 3.445 秒 | 8.666 秒 | 5.316 秒 |
+| [AU](../Research/measurements/agent-012/checklist-au.json) | 严格通过 | 1/6 | 2/6 | 4/6 |
+| AU | 最终正确 | 1/6 | 2/6 | 5/6 |
+
+AR 的 Dive Max 在第 3 项改对了清单，自身没有确认完成。该批记录了上游错误，缺少本地请求拒绝计数。回放发现测试器对合法历史缩略图可能拒绝。随后由网页端独立计算缩略图标识，在后续批次单列本地拒绝次数。AR 和 AS 都没有记录到上游错误。AS 中 Freefall 第 3 项有一次本地拒绝。整题排除后，严格通过均为 2/5。AS 的第 6 项中 Dive Max 改对清单，也没能自证完成。两批只有各 1 项可以比较速度。
+
+[AR 的开发回放](../Research/measurements/agent-012/study-ar.json)中，改用原列复算、区分空值和比较范围后，6 项通过。AS 换用了更紧凑的列间距和六张不重叠的新表。加入实体去重、分组、独立核对失败后只重试读取等改动后，[AS 的开发回放](../Research/measurements/agent-012/study-as.json)通过 3/6。三次未通过都在输入前停下，分别涉及否定条件与转义文字、名称和年份的对应关系、把合计行算进明细。之后补了末行合计线索。开发回放不参加新题统计。
+
+AT 的程序和题单冻结后排除了 AS 全部表格，三方无上游异常或本地拒绝。Dive Max 四次在点击前停止，包含带汇总行的分类、文本范围与按时间计数。Opensky 有三次最终状态正确但改动次数超出必要范围。Freefall 严格通过的数量最多。前三批每批仅有一题三方都严格通过。
+
+AU 用了宽表候选集最后六张表。Dive Max 有五次未操作，Opensky 有一次清单正确但多做了操作。三方没有上游报错，转发器在第 2、3、5 项合计拒绝了 Freefall 的六个请求，第 5 项达到 32 个请求的上限。整题排除这三项后，三方严格通过数依次为 0/3、2/3、2/3。没有三方都严格通过的题，无法比较用时。四批共 24 项，严格通过 6、11、13 项，最终页面正确 6、13、19 项。各批程序版本和问题难度不同，汇总数只描述历次记录。
+
+[AU 开发回放](../Research/measurements/agent-012/study-au.json)对已知六项重新运行。新增带统一单位的数值比较和失败类别反馈后，六项网页结果和点击序列都达标。但第 5 项的复核有问题。原条件选出多个不同结果。模型重试时改为只查其中一条，碰巧得到参考值。这种改写不能证明整条条件成立。原始试验依然只计 1/6。这组开发数据不能用于估计新题成绩。随后禁止在结果不唯一时重写查询。单独复测第 5 项，客户端发出两个并行请求，未执行点击，提示澄清范围。
+
 ## 对照范围
 
 AA、AB 用同一台 Mac、同一版 SwiftUI 窗口渲染器、同样的用户指令、同一个胜算云模型和独立裁判对照。测试单位是规划、执行反馈和复核组成的循环。每个程序都从空会话开始。桌面、声音和账户均未接入。不能从这组结果推断原版 Skydive 的表现，也不能给三款完整产品排名。
@@ -144,7 +231,33 @@ python3 -IB Benchmarks/web_compare.py local --smoke
 python3 -IB Benchmarks/web_compare.py Research/measurements/agent-012/web-ac.json --replay
 python3 -IB Benchmarks/web_compare.py Research/measurements/agent-012/web-ad.json --replay
 python3 -IB Benchmarks/web_compare.py Research/measurements/agent-012/web-aj.json --replay
+python3 -IB Benchmarks/web_compare.py Research/measurements/agent-012/web-ao.json --replay
+python3 -IB Benchmarks/web_compare.py Research/measurements/agent-012/web-ax.json --replay
+python3 -IB Benchmarks/web_compare.py Research/measurements/agent-012/web-ay.json --replay
 python3 -IB Scripts/agent-report.py
 ```
 
-要重新抽样，执行 `python3 -IB Benchmarks/web_compare.py sample --freeze`。要改用 AJ 六个环境，在冻结命令末尾加 `--transfer`。执行 `python3 -IB Benchmarks/web_compare.py sample --next` 会调用真实 API，每次只运行一名参与者。核对状态后继续，完成 18 次再运行 `python3 -IB Benchmarks/web_compare.py sample --report`。
+要重新抽样，执行 `python3 -IB Benchmarks/web_compare.py sample --freeze`。要改用 AJ 六个环境，在冻结命令末尾加 `--transfer`。要使用独立六个环境，改加 `--multistep`。这两个参数互斥。新实验统一经同一转发器发出任务模型请求。执行 `python3 -IB Benchmarks/web_compare.py sample --next` 会调用真实 API，每次只运行一名参与者。核对状态后继续，完成 18 次再运行 `python3 -IB Benchmarks/web_compare.py sample --report`。
+
+清单对照还要准备固定版本的真实网页和公开原表。复算已存证据不消耗模型额度。`--replay` 从原数据重算答案、逐步点击并比较图像摘要、事件和全部行的状态。同机重放对系统字体、语言及 WebKit 版本敏感。
+
+```sh
+python3 -IB Scripts/prepare-board.py
+python3 -IB Benchmarks/checklists.py local --prepare
+python3 -IB Benchmarks/checklists.py local --smoke
+python3 -IB Benchmarks/checklists.py Research/measurements/agent-012/checklist-ar.json --replay
+python3 -IB Benchmarks/checklists.py Research/measurements/agent-012/checklist-as.json --replay
+python3 -IB Benchmarks/checklists.py Research/measurements/agent-012/checklist-at.json --replay
+python3 -IB Benchmarks/checklists.py Research/measurements/agent-012/checklist-au.json --replay
+```
+
+准备好上游客户端和胜算云凭据后，下方示例排除 AS 和 AT，使用 AU 的六张表重抽题对和初始状态。宽表候选集已用完。复用表格只适合开发回归，不计入首次接触的任务。`--freeze` 只抽样和记录版本。下方 `--next` 每次启动一名参与者，会产生费用，检查一次再执行下一次。收齐 18 份才能使用 `--report`。已开始而中断的记录不可原地重跑。
+
+```sh
+export DIVE_CLOUD_MODEL=ali/qwen4-max
+python3.12 -IB Benchmarks/checklists.py wider --freeze --compact \
+  --exclude Research/measurements/agent-012/checklist-as.json \
+  --exclude Research/measurements/agent-012/checklist-at.json
+python3.12 -IB Benchmarks/checklists.py wider --next
+python3.12 -IB Benchmarks/checklists.py wider --report
+```

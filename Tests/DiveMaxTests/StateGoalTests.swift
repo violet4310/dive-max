@@ -799,3 +799,47 @@ private actor MovedFilter: AgentModel {
     changed.captureResumed = true
     #expect(read(target, changed, prior, steps) == nil)
 }
+
+@Test func slidersRequireNativeIntegerBoundsAndExplicitReview() throws {
+    let limits = try #require(AXReader.sliderLimits(minimum: -18, maximum: 42, current: 0))
+    #expect(limits == -18...42)
+    let item = Node(id: 7, label: "Tone", kind: .number, state: "3", sliderRange: limits)
+    let page = Scene(scope: "editor", nodes: [item])
+    let request = ##"{"op":"adjust","value":"#7","to":"-16","name":"Tone","expect":"new tone"}"##
+    let step = try TaskProposal(request, scene: page).action
+    if case .ask(let reason) = Policy.review(step, target: item, viaModel: true, sandbox: false) {
+        #expect(reason.contains("-18") && reason.contains("42") && reason.contains("-16"))
+    } else {
+        Issue.record("A slider always needs user review on desktop")
+    }
+    #expect(item.acceptsNumber(-18) && item.acceptsNumber(42))
+    #expect(!item.supports(.click))
+    for target in [-19, 3, 43] {
+        #expect(throws: DiveError.self) {
+            try TaskProposal(request.replacingOccurrences(of: "-16", with: String(target)), scene: page)
+        }
+        if case .deny = Policy.review(
+            Intent(.adjust, "#7", amount: target), target: item, viaModel: true, sandbox: false)
+        {
+        } else {
+            Issue.record("Out-of-range or unchanged slider accepted")
+        }
+    }
+    for bad in [
+        NSNumber(value: true), NSNumber(value: 5.5), NSNumber(value: Double.infinity),
+        NSNumber(value: Double.nan), NSNumber(value: 1_000_001), NSNumber(value: 0),
+    ] {
+        #expect(AXReader.sliderLimits(minimum: 0, maximum: bad, current: 0) == nil)
+    }
+    #expect(AXReader.sliderLimits(minimum: nil, maximum: 8, current: 1) == nil)
+    #expect(AXReader.sliderLimits(minimum: 0, maximum: 8, current: -1) == nil)
+    #expect(AXReader.sliderLimits(minimum: 2, maximum: 1, current: 2) == nil)
+    var after = item
+    after.state = "-16"
+    #expect(after.confirmsSlider(from: item, amount: -16))
+    #expect(!after.confirmsSlider(from: item, amount: -15))
+    after.sliderRange = -20...42
+    #expect(!after.confirmsSlider(from: item, amount: -16))
+    after.sliderRange = nil
+    #expect(!after.confirmsSlider(from: item, amount: -16))
+}

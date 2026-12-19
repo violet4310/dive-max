@@ -1,0 +1,205 @@
+{
+  "development": true,
+  "attempts": [
+    {
+      "ASR": 1242,
+      "history": 0,
+      "uplink": 6,
+      "firstAction": -1,
+      "elapsed": 0,
+      "steps": 0,
+      "feedback": 0,
+      "down": 228394,
+      "sent": [
+        807,
+        2227,
+        5871,
+        8480,
+        9515,
+        11081
+      ],
+      "expected": [
+        "远方",
+        "周末"
+      ],
+      "observed": [],
+      "references": [
+        -1,
+        -1
+      ],
+      "offsets": [
+        -1,
+        -1
+      ],
+      "mode": "number",
+      "transcript": "请比较共享的第二证和第一证，按照我提问的顺序只回答这两张海报各自的标题。",
+      "onset": 7018,
+      "untouched": true,
+      "passed": false
+    },
+    {
+      "ASR": 1445,
+      "history": 2,
+      "uplink": 6,
+      "firstAction": -1,
+      "elapsed": 1129,
+      "steps": 0,
+      "feedback": 1,
+      "down": 16384,
+      "sent": [
+        515,
+        4654,
+        8297,
+        10914,
+        11956,
+        13523
+      ],
+      "expected": [
+        "日光",
+        "归来"
+      ],
+      "observed": [
+        "日光",
+        "归来"
+      ],
+      "references": [
+        2,
+        1
+      ],
+      "offsets": [
+        4782,
+        8923
+      ],
+      "mode": "seconds",
+      "transcript": "请比较两秒前的画面和5秒前的画面，按照我提问的顺序，只回答两张海报的标题。",
+      "onset": 9437,
+      "untouched": true,
+      "passed": true
+    },
+    {
+      "ASR": 1488,
+      "history": 2,
+      "uplink": 8,
+      "firstAction": -1,
+      "elapsed": 1069,
+      "steps": 0,
+      "feedback": 1,
+      "down": 16384,
+      "sent": [
+        1019,
+        2458,
+        6088,
+        8722,
+        9759,
+        10813,
+        20207,
+        20714
+      ],
+      "expected": [
+        "归来",
+        "在路上"
+      ],
+      "observed": [
+        "归来",
+        "在路上"
+      ],
+      "references": [
+        2,
+        1
+      ],
+      "offsets": [
+        4780,
+        6220
+      ],
+      "mode": "pictures",
+      "transcript": "请比较共享的第二张画面和第一张画面，按我提问的顺序只说出两张海报的标题。",
+      "onset": 7238,
+      "untouched": true,
+      "passed": true,
+      "updates": 2,
+      "replans": 0
+    },
+    {
+      "ASR": 1270,
+      "history": 2,
+      "uplink": 8,
+      "firstAction": -1,
+      "elapsed": 1143,
+      "steps": 0,
+      "feedback": 1,
+      "down": 16384,
+      "sent": [
+        488,
+        5137,
+        8762,
+        11371,
+        12419,
+        13991,
+        22327,
+        22840
+      ],
+      "expected": [
+        "归来",
+        "在路上"
+      ],
+      "observed": [
+        "归来",
+        "在路上"
+      ],
+      "references": [
+        2,
+        1
+      ],
+      "offsets": [
+        4690,
+        9340
+      ],
+      "mode": "seconds",
+      "transcript": "请比较两秒前的画面和5秒前的画面，按照我提问的顺序，只回答两张海报的标题。",
+      "onset": 9827,
+      "untouched": true,
+      "passed": true,
+      "updates": 2,
+      "replans": 0
+    },
+    {
+      "ASR": 1197,
+      "history": 0,
+      "uplink": 6,
+      "firstAction": -1,
+      "elapsed": 0,
+      "steps": 0,
+      "feedback": 0,
+      "down": 36864,
+      "sent": [
+        525,
+        2054,
+        5694,
+        8294,
+        9340,
+        10909
+      ],
+      "expected": [
+        "归来",
+        "日光"
+      ],
+      "observed": [],
+      "references": [
+        -1,
+        -1
+      ],
+      "offsets": [
+        -1,
+        -1
+      ],
+      "mode": "number",
+      "transcript": "请比较共享的第二证和第一证，按照我提问的顺序只回答这两张海报各自的标题。",
+      "onset": 6823,
+      "untouched": true,
+      "passed": false,
+      "updates": 0,
+      "replans": 0
+    }
+  ],
+  "movingBuild": "b71d898bd20755159c4807d00d4448f383ba9f042a259c453816fb1cda64959f"
+}

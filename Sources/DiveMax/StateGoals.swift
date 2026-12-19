@@ -126,6 +126,18 @@ struct StateGoals {
         return true
     }
 
+    /// Reconstruct the only final state implied by the planner's one
+    /// explicit toggle. A remaining filter, a second difference or a
+    /// mismatched original value makes the ordinary verifier necessary.
+    func coversOnly(_ target: Node) -> Bool {
+        guard destination == nil, shown == nil, target.kind == .toggle,
+            target.state == initial[target.label], ["off", "on"].contains(target.state)
+        else { return false }
+        var expected = initial
+        expected[target.label] = target.state == "on" ? "off" : "on"
+        return expected == desired
+    }
+
     func check(_ plan: ControlPlan) throws {
         guard plan.outcomes == desired else {
             throw AgentRun.Revision(reason: "拟议改动与独立核对的逐项最终状态不一致。请重新检查遗漏、例外和保留项。")
@@ -289,7 +301,8 @@ extension StateGoals {
             current.filter({ $0.kind == .button && $0.indicatesSelection }).count == 1
         else { return nil }
         for (a, b) in zip(prior, current) {
-            guard a.kind == b.kind, a.label == b.label, a.help == b.help, a.valueRevision == b.valueRevision,
+            guard a.kind == b.kind, a.label == b.label, a.help == b.help,
+                a.valueRevision == b.valueRevision && a.sliderRange == b.sliderRange,
                 !a.anonymous, !b.anonymous, a.kind != .vision, !Policy.sensitive(a.label),
                 a.focused == b.focused || a.kind == .button
             else { return nil }

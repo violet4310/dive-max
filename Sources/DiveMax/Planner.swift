@@ -202,19 +202,29 @@ struct HTTPPlanner: Planner {
     // transport path for the planner, the verifier and read-only answers.
     func makeRequest(
         instruction: String, context: String, image: Data?, previous: [Data] = [], guide: Data? = nil, maxTokens: Int,
-        reviewConflict: Bool = false
+        reviewConflict: Bool = false, historyOnly: Bool = false
     ) throws -> URLRequest {
         var content: Any = context
-        if needsImage, let image {
+        if historyOnly {
+            guard needsImage, image == nil, guide == nil, previous.count == 2 else { throw AgentRecord.invalid }
+        }
+        if needsImage && (image != nil || historyOnly) {
             guard previous.count <= 2, previous.allSatisfy({ (1...100_000).contains($0.count) }) else {
                 throw DiveError("参考画面过多或过大")
             }
             var parts: [[String: Any]] = [["type": "text", "text": context]]
-            for (index, frame) in (previous + [image]).enumerated() {
+            let frames = previous + (image.map { [$0] } ?? [])
+            for (index, frame) in frames.enumerated() {
                 if !previous.isEmpty {
-                    let label =
-                        index == previous.count
-                        ? "CURRENT view, bind controls here" : "EARLIER frame \(index + 1) (history only)"
+                    let label: String
+                    if historyOnly {
+                        label =
+                            "READ ONLY. Reference \(index + 1) in the user's question, report it \(index == 0 ? "first" : "second")."
+                    } else {
+                        label =
+                            index == previous.count
+                            ? "CURRENT view, bind controls here" : "EARLIER frame \(index + 1) (history only)"
+                    }
                     parts.append(["type": "text", "text": label])
                 }
                 parts.append([

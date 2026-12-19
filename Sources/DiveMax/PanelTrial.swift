@@ -67,7 +67,7 @@ import SwiftUI
             if role == .field { readback[i + 1] = row.readback }
             var rect = CGRect(x: 16, y: 18 + i * 46, width: width - 32, height: 40)
             if external {
-                guard let box = row.box, box.count == 4, [.toggle, .button].contains(role),
+                guard let box = row.box, box.count == 4, [.toggle, .button, .label].contains(role),
                     (0...width).contains(box[0]), (0...height).contains(box[1]),
                     (1...(width + 1)).contains(box[2]), (1...(height + 1)).contains(box[3]),
                     box[0] + box[2] <= width + 1, box[1] + box[3] <= height + 1
@@ -204,6 +204,10 @@ import SwiftUI
     }
 
     static func run() async throws {
+        if CommandLine.arguments.contains("--checklist-room") {
+            try await ChecklistRoom.run()
+            return
+        }
         if CommandLine.arguments.contains("--web-room") {
             try await ExerciseRoom.run()
             return
@@ -229,7 +233,11 @@ import SwiftUI
             guard let goal = room.instruction, !goal.isEmpty, goal.count <= 1200 else { throw DiveError("需要当前目标") }
             room.instruction = nil
             var options = RunOptions(pace: .fast, requireEveryStep: true, requiredScope: room.scope, memory: memory)
-            if live {
+            if live, CommandLine.arguments.contains("--paired-model") {
+                let model = try PanelModel()
+                modelName = model.planner.options.model
+                options.agent = AgentRun(model: model, memory: memory, overlapReview: true)
+            } else if live {
                 let planner = HTTPPlanner(options: try configuration.chatOptions(studio: false, goal: goal))
                 modelName = configuration.resolvedModel(goal: goal)
                 options.agent = AgentRun(model: planner, memory: memory, overlapReview: true, reference: room.reference)

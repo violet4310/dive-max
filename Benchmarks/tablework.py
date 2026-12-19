@@ -81,7 +81,10 @@ def source(task):
         if context == table and qid in task["ids"]:
             rows[qid] = (prompt, value)
     with (DATA / table).open(encoding="utf-8-sig",newline="") as f:
-        lines = [" | ".join(" ".join(c.split()) for c in row).strip() for row in csv.reader(f)]
+        # A wider table can omit padding around separators. Preserve every
+        # cell, including blanks at the left or right edge, in the same order.
+        divider = "|" if spec.get("compact") else " | "
+        lines = [divider.join(" ".join(c.split()) for c in row).strip() for row in csv.reader(f)]
     assert len(lines) == spec["rows"] + 1 and 1 < min(map(len, lines)) and max(map(len, lines)) <= 86
     questions = [rows[i][0] for i in task["ids"]]
     gold = {name: normalized(rows[i][1]) for name, i in zip(KEYS, task["ids"])}

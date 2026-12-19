@@ -133,6 +133,22 @@ enum AXReader {
         return Int(exactly: value.doubleValue)
     }
 
+    static func sliderLimits(minimum: NSNumber?, maximum: NSNumber?, current: Int) -> ClosedRange<Int>? {
+        guard let minimum, let maximum, CFGetTypeID(minimum) != CFBooleanGetTypeID(),
+            CFGetTypeID(maximum) != CFBooleanGetTypeID(),
+            let lower = Int(exactly: minimum.doubleValue), let upper = Int(exactly: maximum.doubleValue),
+            lower >= -1_000_000, upper <= 1_000_000, lower < upper,
+            lower <= current && current <= upper
+        else { return nil }
+        return lower...upper
+    }
+
+    private static func sliderLimits(_ item: AXUIElement, current: Int) -> ClosedRange<Int>? {
+        sliderLimits(
+            minimum: get(item, kAXMinValueAttribute) as? NSNumber,
+            maximum: get(item, kAXMaxValueAttribute) as? NSNumber, current: current)
+    }
+
     // Some steppers acknowledge AXValue writes without applying them.
     // Prefer advertised relative actions for bounded changes. Every unit
     // is revalidated and read back before the next is sent.
@@ -140,13 +156,16 @@ enum AXReader {
         (-1_000_000...1_000_000).contains(end) && start != end && (end - 64...end + 64).contains(start)
     }
 
-    static func canAdjust(_ item: AXUIElement, to value: Int) -> Bool {
+    static func canAdjust(_ item: AXUIElement, to value: Int, sliderRange: ClosedRange<Int>? = nil) -> Bool {
         var writable = DarwinBoolean(false)
-        guard text(item, kAXRoleAttribute) == "AXIncrementor",
+        guard text(item, kAXRoleAttribute) == (sliderRange == nil ? "AXIncrementor" : "AXSlider"),
             AXUIElementIsAttributeSettable(item, kAXValueAttribute as CFString, &writable) == .success,
             writable.boolValue, let current = number(item), current != value,
             (-1_000_000...1_000_000).contains(value)
         else { return false }
+        if let sliderRange {
+            return sliderLimits(item, current: current) == sliderRange && sliderRange.contains(value)
+        }
         let minimum = (get(item, kAXMinValueAttribute) as? NSNumber)?.doubleValue ?? -.infinity
         let maximum = (get(item, kAXMaxValueAttribute) as? NSNumber)?.doubleValue ?? .infinity
         return Double(value) >= minimum && Double(value) <= maximum
@@ -303,7 +322,7 @@ enum AXReader {
             // Avoid fetching arbitrary group text on the common non-actionable path.
             guard pressable(item) else { return nil }
             kind = .button
-        } else if role == "AXIncrementor" {
+        } else if role == "AXIncrementor" || role == "AXSlider" {
             kind = .number
         } else if fields.contains(role) {
             kind = .field
@@ -335,6 +354,7 @@ enum AXReader {
         if label.isEmpty { label = (attrs[kAXDescriptionAttribute] as? String)?.trimmed ?? "" }
         if label.isEmpty && kind == .number {
             let name = adjacentTitle(item, frame: frame)
+            if name.isEmpty && role == "AXSlider" { return nil }
             label = name.isEmpty ? "数值" : name
         }
         if label.isEmpty && kind == .field { label = text(item, kAXPlaceholderValueAttribute) }
@@ -399,8 +419,18 @@ enum AXReader {
             }
         }
         var revision: Int?
+        var sliderRange: ClosedRange<Int>?
         if kind == .number {
             guard !secure(item), let current = number(item) else { return nil }
+            if role == "AXSlider" {
+                var writable = DarwinBoolean(false)
+                guard label.count <= 120, !label.contains("…"), !Policy.sensitive(label),
+                    let limits = sliderLimits(item, current: current),
+                    AXUIElementIsAttributeSettable(item, kAXValueAttribute as CFString, &writable) == .success,
+                    writable.boolValue
+                else { return nil }
+                sliderRange = limits
+            }
             state = String(current)
         }
         if kind == .field {
@@ -430,7 +460,7 @@ enum AXReader {
         }
         return Node(
             id: id, label: label.brief(120), kind: kind, frame: frame, focused: focused, state: state,
-            help: hint, valueRevision: revision, anonymous: anonymous)
+            help: hint, valueRevision: revision, sliderRange: sliderRange, anonymous: anonymous)
     }
 
     static func scan(_ pid: pid_t) throws -> AXPage {
@@ -448,7 +478,8 @@ enum AXReader {
             page.nodes.append(
                 Node(
                     id: id, label: entry.label, kind: entry.kind, frame: entry.frame, focused: entry.focused,
-                    state: entry.state, help: entry.help, valueRevision: entry.valueRevision, anonymous: entry.anonymous
+                    state: entry.state, help: entry.help, valueRevision: entry.valueRevision,
+                    sliderRange: entry.sliderRange, anonymous: entry.anonymous
                 ))
             page.elements[id] = item
         }

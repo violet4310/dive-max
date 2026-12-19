@@ -215,6 +215,10 @@ import AVFoundation
                   for(const tab of $('wave').children){
                     tab.click();
                     if(rows()!==6) return false;
+                    // Retried requests stay visible even after a win.
+                    if(tab.textContent.startsWith('AO') && !$('compare').innerText.includes('通过 · 请求异常'))return false;
+                    if(tab.textContent.startsWith('AS') && (!$('summary').innerText.includes('仅看最终状态')
+                        || !$('compare').innerText.includes('多余操作')))return false;
                     for(const choice of $('metric').options){
                       $('metric').value=choice.value;$('metric').dispatchEvent(new Event('change'));
                       if(/NaN|undefined/.test(document.body.innerText))return false
@@ -237,7 +241,24 @@ import AVFoundation
                     }
                   }
                   if(deskCounts.join(',')!=='1,6,2' || !$('deskOutcome').textContent.includes('1/3'))return false;
-                  return common.join(',')==='0,0,2,4,4' && clean.join(',')==='6,5,6,6,6'
+                  const seen=[];
+                  for(const b of $('pairPick').children){
+                    b.click();
+                    seen.push($('pairFrames').querySelectorAll('.used').length);
+                    if(!$('pairWords').textContent || !$('pairResult').innerText)return false;
+                  }
+                  if(seen.join(',')!=='0,2,2,2,0')return false;
+                  $('pairPick').children[3].click();
+                  const marks=[];
+                  for(const b of $('markPick').children){
+                    b.click();
+                    if(!$('markWords').textContent || $('markFrames').children.length!==5 ||
+                       $('markFrames').querySelectorAll('.used').length!==2 || !$('markDetails').textContent)return false;
+                    marks.push(Number($('markOutcome').classList.contains('missed')));
+                  }
+                  if(marks.join(',')!=='0,1,0,0')return false;
+                  $('markPick').children[2].click();
+                  return common.join(',')==='0,0,2,4,4,2,1,1,1,0,3,4' && clean.join(',')==='6,5,6,6,6,3,6,5,6,3,6,5'
                       && $('frames').children.length===3 && $('turn').children.length===6;
                 })()
                 """)

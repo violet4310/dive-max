@@ -167,8 +167,130 @@ def timed_pictures():
     print("timed pictures, audio tail to verified (ms)",elapsed)
 
 
+def frame_pairs():
+    study = json.loads((DATA/"frame-pairs.json").read_text())
+    rows = study["attempts"]
+    modes=["number","seconds","pictures","seconds","number"]
+    check(study["development"] and [r["mode"] for r in rows] == modes,"Picture pairs lost a trial")
+    for index,r in enumerate(rows):
+        sent = r["sent"]
+        check(sent==sorted(set(sent)) and len(sent)==r["uplink"]>=6 and sent[2]<r["onset"]<sent[3],
+              "Picture sequence")
+        check(r["ASR"]>0 and r["steps"]==0 and r["firstAction"]==-1 and r["untouched"],
+              "Read-only comparison changed the canvas")
+        check(len(set(r["expected"]))==len(r["expected"])==2,"Ambiguous poster titles")
+        if r["mode"]=="seconds":
+            references=[sum(t<=r["onset"]-offset for t in sent) for offset in (2000,5000)]
+        elif r["mode"]=="pictures":
+            check("第二张画面" in r["transcript"] and "第一张画面" in r["transcript"],"Bad frame command")
+            references=[2,1]
+        else:
+            # Preserve the actual transcript. A native response without
+            # bound images is a miss regardless of how much audio arrived.
+            check("帧" not in r["transcript"] and r["references"]==[-1,-1] and
+                  r["history"]==0 and not r["passed"],"Lost transcription error")
+            continue
+        check(references==r["references"]==[2,1] and r["history"]==2 and len(r["offsets"])==2
+              and all(abs(ms+sent[n-1]-r["onset"])<=60 for n,ms in zip(references,r["offsets"])),
+              "Timing disagrees with observed frames")
+        check(r["elapsed"]>0 and r["down"]>=6400 and r["feedback"]==1 and
+              r["observed"]==r["expected"] and r["passed"],"Wrong poster order or missing reply")
+        if index>=2:
+            check(r["updates"]>0 and len(sent)>6 and r["replans"]==0,"Live stream halted or restarted")
+    print("frame comparisons",sum(r["passed"] for r in rows),"/",len(rows))
+    return rows
+
+
+def bookmark_comparisons():
+    study = json.loads((DATA/"bookmarks.json").read_text())
+    rows = study["attempts"]
+    check(study["development"] and [r["order"] for r in rows] ==
+          ["forward","reverse","reverse","forward"],"Incomplete bookmark sequence")
+    check(len({r["binary"] for r in rows})==2 and rows[0]["binary"]==rows[1]["binary"]
+          and rows[2]["binary"]==rows[3]["binary"],"Missing build boundary")
+    for r in rows:
+        sent,starts,ends,finals=(r[k] for k in ("sent","starts","ends","finals"))
+        check(len(sent)==5 and len(starts)==len(ends)==len(finals)==2 and len(r["transcripts"])==2,
+              "A mark and its question need two spoken turns")
+        check(sent[0]<starts[0]<sent[1]<ends[0]<finals[0]<sent[2]<starts[1]<sent[3]<ends[1]<
+              finals[1]<sent[4]<sent[0]+30000,"Screen did not change between both speech starts and finals")
+        expected = [sum(ms<=start for ms in sent) for start in starts]
+        if r["order"]=="reverse":
+            expected.reverse()
+        check(expected==r["used"] and len(set(r["titles"]))==len(r["titles"])==5,"Wrong comparison input")
+        text = r["reply"]
+        observed = [i for _,i in sorted((text.index(label),i) for i,label in enumerate(r["titles"],1)
+                                        if label in text)]
+        check(observed==r["observed"] and r["steps"]==0 and r["feedback"]==2 and r["elapsed"]>0 and
+              min(r["firstAudio"],r["secondAudio"])>=6400,"Mismatched reply or missing feedback")
+        check(r["passed"]==(observed==expected),"Bookmark result changed")
+    print("spoken bookmarks",sum(r["passed"] for r in rows),"/",len(rows))
+    return rows
+
+
+def checklists(seen):
+    bridge = runpy.run_path(str(ROOT / "Benchmarks/checklists.py"))
+    completed = {}
+    for file in sorted(DATA.glob("checklist-*.json")):
+        bundle = json.loads(file.read_text())
+        check(len(bundle["records"]) == 18, "Incomplete paired checklist trial")
+        bridge["verify"](bundle)
+        sources = {task["table"] for task in bundle["tasks"]}
+        check(len(sources) == 6 and sources.isdisjoint(seen), "Reused table")
+        seen.update(sources)
+        print(file.stem)
+        bridge["report"](bundle["records"])
+        completed[file.stem.removeprefix("checklist-")] = bundle
+    for suffix in ("ar", "as", "au"):
+        development_checklist(bridge,completed[suffix],json.loads((DATA/("study-"+suffix+".json")).read_text()))
+
+
+def development_checklist(bridge,old,study):
+    # Keep every exploratory result separate from the first frozen attempt.
+    # Reconstruct the hidden rows even on failures and early exits.
+    check(study["basis"] == old["commit"], "Changed replay basis")
+    keys = {r["index"]: r["key"] for r in old["records"]}
+    check([r["index"] for r in study["trials"]] == list(range(6)), "Missing replay")
+    for task,r in zip(old["tasks"], study["trials"]):
+        checked, view = set(task["initial"]), "All"
+        for event in r["events"]:
+            if event in bridge["filters"]:
+                view = event
+            else:
+                check(type(event) is int and event in range(6), "Invalid event")
+                checked.symmetric_difference_update({event})
+        rows = [[i,i in checked] for i in range(6)]
+        shown = [i for i,active in rows if view == "All" or active == (view=="Completed")]
+        trace = dict(rows=rows, shown=shown, filter=view, key=keys[r["index"]],
+                     events=r["events"], domClockMS=r["inputMS"], issue="")
+        check(bridge["D"]["grade"](task,trace)==r["grade"] and type(r["verified"]) is bool,"Changed development grade")
+    print("development only",sum(t["grade"]["passed"] for t in study["trials"]),"of",len(study["trials"]))
+
+
+def switch_reviews():
+    data=json.loads((DATA/"switch-review.json").read_text())
+    rows=data["runs"]
+    check(data["unit"]=="ms" and [r["extraRead"] for r in rows]==[True,False,False,True], "voice run order")
+    for i,r in enumerate(rows,1):
+        check(r["index"]==i and r["previousSteps"]==1 and r["steps"]==["coast","starsOff"] and
+              r["frames"]>=3 and min(r["audioUp"],r["audioDown"])>=6400 and r["goalMet"],"turn outcome")
+        check(0 < r["firstAction"] <= r["readBack"] <= r["verified"] and
+              0<r["overlap"]<3500 and r["cancel"]>0 and r["asr"]>0, "turn timing")
+        check(0<=r["afterFinalMS"]["criteria"]<=r["firstAction"] and
+              0<=r["afterFinalMS"]["plan"]<=r["firstAction"],"action before both readers")
+    for enabled in (False,True):
+        series=[r for r in rows if r["extraRead"]==enabled]
+        print("switch prepare",enabled,"medians (ms)",{
+            key:statistics.median(r["asr"]+r[key] for r in series) for key in ("firstAction","verified")},
+            "after ASR",statistics.median(r["firstAction"] for r in series))
+    return rows
+
+
 if __name__ == "__main__":
     timed_pictures()
+    frame_pairs()
+    bookmark_comparisons()
+    switch_reviews()
     files = sorted(DATA.glob("run-*.json"))
     check(len(files) >= 2, "missing campaigns")
     for file in files:
@@ -227,6 +349,7 @@ if __name__ == "__main__":
         for side, entries in bundle["records"].items():
             counts = [sum(x["grade"][metric] for x in entries) for metric in ("objective", "minimal", "passed")]
             print(file.stem, side, "objective, minimal, both", counts)
+    checklists(table_history)
     webpage = runpy.run_path(str(ROOT/"Benchmarks/web_compare.py"))
     seeds=set()
     for file in sorted(DATA.glob("web-*.json")):

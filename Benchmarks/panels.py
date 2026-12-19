@@ -246,7 +246,7 @@ def run(task, cloud, tag):
     return receipt
 
 
-def transact(page, cloud, tag, *, binary=None):
+def transact(page, cloud, tag, *, binary=None, paired=None):
     """The client speaks only the visible row protocol, independently of the scorer."""
     result = {}
     cmd = [str(binary or BINARY), "--panel-check"]
@@ -260,6 +260,14 @@ def transact(page, cloud, tag, *, binary=None):
     else:
         page.goal = "点击「" + page.visible()["rows"][1]["title"] + "」"
     env = dict(os.environ,CU_EVAL_TASK=tag)
+    if paired is not None:
+        # This client gets the same disposable ticket as the other actors.
+        # Never inherit a user's provider key, relay settings or client flags.
+        config, port = paired
+        cmd.append("--paired-model")
+        env = dict(CU_EVAL_TASK=tag, PATH="/usr/bin:/bin", LANG="en_US.UTF-8",
+                   DIVE_PAIR_PORT=str(port), DIVE_PAIR_SESSION=config["session"],
+                   DIVE_CLOUD_MODEL=config["model"])
     stop = time.monotonic() + 125
     failure = ""
     with subprocess.Popen(cmd, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
@@ -270,6 +278,8 @@ def transact(page, cloud, tag, *, binary=None):
                 if not selector.select(timeout=10) or process.stdout.readline().strip()!="READY":
                     raise RuntimeError("Browser actor did not start")
                 page.begin()
+                if paired is not None:
+                    stop = time.monotonic() + 110
             for _ in range(20):
                 process.stdin.write(encode(page.visible()) + "\n")
                 process.stdin.flush()

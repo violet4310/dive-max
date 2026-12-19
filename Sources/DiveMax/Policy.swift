@@ -74,10 +74,13 @@ enum Policy {
             return .ask("没有可核实的名称，请看窗口中的高亮位置，只确认这一项")
         }
         if action.op == .adjust {
-            guard viaModel, let target, target.kind == .number, let amount = action.amount,
-                (-1_000_000...1_000_000).contains(amount), let old = Int(target.state), old != amount
+            guard viaModel, let target, let amount = action.amount, target.acceptsNumber(amount),
+                let old = Int(target.state)
             else {
                 return .deny("数值操作缺少可核对的目标")
+            }
+            if let bounds = target.sliderRange {
+                return .ask("滑杆范围 \(bounds.lowerBound) 至 \(bounds.upperBound)，确认从 \(old) 调至 \(amount) 并回读")
             }
             return .ask("确认从 \(old) 调至 \(amount)，可能逐级调整并回读")
         }
@@ -130,6 +133,7 @@ enum Policy {
 enum ModelIntent {
     static func classify(_ goal: String) -> Op {
         if TaskControl(goal) == .restore { return .click }
+        if FrameReference.parse(goal)?.comparing == true { return .answer }
         if let body = FrameReference.requestBody(goal) {
             if body.isEmpty { return .answer }
             if FrameReference.parse(body) == nil && classify(body) == .answer { return .answer }
@@ -262,9 +266,17 @@ enum ModelIntent {
             "然后", "再点", "接着", "最后点击", "最后显示", "最后切换", "其余", "保持", "不变", "完成后", "并", "同时", "分别", "多选", "选中所", "都选",
             "选中所有", "全选", "两个", "多个",
             "输入", "改为「", "写入", "填写", "提交", "发送", "删除", "付款", "打开", "启动", "保存", "下载", "滚动",
-            "等待", ";", "；", "then", "andclick", "andselect", "andopen", "both", "multiple", "selectall",
+            "等待", ";", "；",
         ]
-        guard !compound.contains(where: s.contains), !goal.contains("\n") else { return false }
+        // A leading "choose" does not make a request a single selection.
+        // Keep conjunctions, set quantifiers and preservation clauses in
+        // the planning loop. Word boundaries avoid treating Athens as "then".
+        guard !compound.contains(where: s.contains), !goal.contains("\n"),
+            goal.range(
+                of:
+                    #"(?i)\b(?:then|and|plus|also|but|while|before|after|without|except|both|multiple|all|every|each|several|keep|leave|preserve|unchanged)\b"#,
+                options: .regularExpression) == nil
+        else { return false }
         return ["请选", "选中", "帮我选", "我要选", "我想选", "帮我挑", "选一个", "只点", "只选", "选择一个", "选择最"]
             .contains(where: s.contains)
             || ["choose ", "pick ", "please choose ", "please pick "].contains(

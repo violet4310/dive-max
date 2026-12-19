@@ -105,6 +105,8 @@ struct Entry {
                         try await DuplexCheck.asr()
                     } else if args.contains("--resume") {
                         try await DuplexCheck.runResume()
+                    } else if args.contains("--bookmark") {
+                        try await DuplexCheck.runBookmark()
                     } else if args.contains("--history") {
                         try await DuplexCheck.runHistory()
                     } else {

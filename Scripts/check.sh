@@ -38,6 +38,13 @@ python3 -IB Scripts/report.py
 python3 -IB Scripts/check-endpoint.py
 if [[ $pairs == 1 ]]; then
     # Exercise comparison adapters with local replies. Never enable --cloud here.
+    # Keep the ordinary gate offline on a fresh checkout.
+    if [[ -f .build/wob/form-sequence.html && -f .build/wob/click-button-sequence.html ]]; then
+        python3 -IB Benchmarks/web_compare.py local --smoke
+    fi
+    if [[ -f .build/todo/index.html ]]; then
+        python3 -IB Benchmarks/checklists.py local --smoke
+    fi
     python3 -IB Scripts/visual-trial.py 1 --model qwen
     python3 -IB Scripts/visual-trial.py 1 --model qwen --both-stream --reverse
     python3 -IB Scripts/visual-trial.py 2 --model qwen --chart

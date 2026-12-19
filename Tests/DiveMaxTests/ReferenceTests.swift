@@ -489,3 +489,293 @@ private struct ReadLiveTable: AgentModel {
         try choices.read(#"{"scope":"cells","on":["L3C1"],"off":[],"others":"off"}"#, in: scene)
     }
 }
+
+@Test func sparseQuantitiesKeepRowPositionsAndNeverBecomeZero() throws {
+    let source = try #require(
+        ReferenceGrid([
+            "Site | Volume | Dispatch | Zone", "A | 1 045 | 2024-02-29 | ", "B |  |  | North",
+            "C | 978 | 2025-04-03 | North", "D | 9 400 | 2024-01-09 | South",
+        ]))
+    let table = try #require(TableRead(source))
+    #expect(try table.evaluate(["read": "Site", "minimum": "Volume"]) == "C")
+    #expect(try table.evaluate(["read": "Site", "maximum": "Volume"]) == "D")
+    #expect(try table.evaluate(["read": "*", "less": ["Volume": "1 200"]]) == "2")
+    #expect(try table.evaluate(["read": "*", "greater": ["Dispatch": "2023"]]) == "3")
+    #expect(try table.evaluate(["read": "Site", "where": ["Zone": "North"], "maximum": "Dispatch"]) == "C")
+    #expect(try table.evaluate(["read": "Site", "among": ["Site": ["A", "C"]], "maximum": "Volume"]) == "A")
+    for invalid: [String: Any] in [
+        ["read": "Site", "among": ["Site": ["B", "C"]], "maximum": "Volume"],
+        ["read": "Site", "among": ["Site": ["A"]], "minimum": "Volume"],
+        ["read": "Site", "among": ["Site": ["A", "missing"]], "minimum": "Volume"],
+        ["read": "Site", "among": ["Site": ["A", "A"]], "minimum": "Volume"],
+        ["read": "Site", "among": ["Site": ["A", "C"]], "where": ["Zone": "North"], "maximum": "Volume"],
+        ["read": "Volume", "where": ["Site": "B"]], ["read": "Site", "greater": ["Volume": "2 7"]],
+    ] { #expect(throws: DiveError.self) { try table.evaluate(invalid) } }
+}
+
+@Test func relativeAndGroupedReadsRequireUniqueAnswers() throws {
+    let grid = try #require(
+        ReferenceGrid([
+            "Trip | Stop | Team", "80 | Ferry | Red", "40 | Grove | Lime",
+            "81 | Hill | Red", "41 | South | Blue", "42 | West | Red",
+        ]))
+    let table = try #require(TableRead(grid))
+    #expect(try table.evaluate(["read": "Stop", "where": ["Stop": "Hill"], "offset": -1]) == "Grove")
+    #expect(try table.evaluate(["read": "Team", "where": ["Stop": "Grove"], "offset": 2]) == "Blue")
+    #expect(try table.evaluate(["read": "Team", "mostFrequent": "Team"]) == "Red")
+    #expect(try table.evaluate(["read": "*", "mostFrequent": "Team"]) == "3")
+    #expect(try table.evaluate(["read": "Stop", "greater": ["Trip": "79"], "maximum": "Trip"]) == "Hill")
+    for invalid: [String: Any] in [
+        ["read": "Team", "leastFrequent": "Team"], ["read": "Trip", "mostFrequent": "Team"],
+        ["read": "Stop", "where": ["Stop": "Ferry"], "offset": -1],
+        ["read": "Stop", "where": ["Stop": "West"], "offset": 1],
+        ["read": "Stop", "where": ["Team": "Red"], "offset": 1],
+        ["read": "Stop", "where": ["Stop": "Hill"], "offset": 0],
+        ["read": "Team", "where": ["Stop": "Ferry"], "offset": true],
+        ["read": "Team", "where": ["Stop": "Ferry"], "offset": 1.5],
+        ["read": "Team", "where": ["Stop": "Ferry"], "offset": 1, "maximum": "Trip"],
+    ] { #expect(throws: DiveError.self) { try table.evaluate(invalid) } }
+}
+
+private func checkedRead(_ lines: [String]) throws -> TableRead {
+    let grid = try #require(ReferenceGrid(lines))
+    return try #require(TableRead(grid))
+}
+
+@Test func uniqueEntitiesBoundariesAndMissingMeasurements() throws {
+    let table = try checkedRead([
+        "Trip|Stop|Route|Seats", "1|A|Coast|18", "2|A|Hills|—",
+        "3|B|Coast|12", "4|C||9", "5|C|Park|16",
+    ])
+    #expect(try table.evaluate(["read": "*", "distinct": "Stop"]) == "3")
+    #expect(try table.evaluate(["read": "*", "distinct": "Route", "below": ["Trip": "1"]]) == "3")
+    #expect(try table.evaluate(["read": "*", "except": ["Route": "Coast"]]) == "2")
+    #expect(try table.evaluate(["read": "*", "above": ["Stop": "B"]]) == "2")
+    #expect(try table.evaluate(["read": "Stop", "where": ["Stop": "A"], "blockOffset": 1]) == "B")
+    #expect(try table.evaluate(["read": "Stop", "where": ["Stop": "C"], "blockOffset": -1]) == "B")
+    #expect(try table.evaluate(["read": "Stop", "minimum": "Seats"]) == "C")
+    for invalid: [String: Any] in [
+        ["read": "*", "above": ["Route": "Coast"]], ["read": "*", "below": ["Stop": "X"]],
+        ["read": "*", "above": ["Trip": "4"], "below": ["Stop": "B"]],
+        ["read": "Seats", "where": ["Trip": "2"]], ["read": "Route", "distinct": "Route"],
+        ["read": "*", "distinct": "Fare"], ["read": "*", "where": ["Seats": "—"]],
+        ["read": "Stop", "where": ["Stop": "C"], "blockOffset": 1],
+        ["read": "Stop", "where": ["Stop": "A"], "blockOffset": 2],
+        ["read": "Stop", "where": ["Route": "Hills"], "blockOffset": 1],
+        ["read": "Route", "where": ["Route": "Coast"], "blockOffset": 1],
+        ["read": "Stop", "where": ["Stop": "A"], "offset": 1],
+    ] { #expect(throws: DiveError.self) { try table.evaluate(invalid) } }
+}
+
+@Test func orderCompleteYearMentionsInProseButNeverExtractPartialDates() throws {
+    let table = try checkedRead([
+        "Port|Change|Code", "Pine|Reopened ca. 2014|7", "Bay|Renamed in 1998|8", "Mesa|Moved 2010.|9",
+    ])
+    #expect(try table.evaluate(["read": "Port", "minimum": "Change"]) == "Bay")
+    #expect(try table.evaluate(["read": "*", "greater": ["Change": "2001"]]) == "2")
+    for ambiguous in ["1998 to 1999", "1995-01-01", "Move 2001–02", "Depot B1994", "Bay 2003.9", "Uncertain"] {
+        let partial = try checkedRead([
+            "Port|Change|Code", "A|Closed in 1992|2", "B|\(ambiguous)|3",
+        ])
+        #expect(throws: DiveError.self) { try partial.evaluate(["read": "Port", "minimum": "Change"]) }
+    }
+}
+
+@Test func punctuationInsideNamesCannotCreateExtraColumns() throws {
+    let lines = ["Station|Sales", "North / South|2", "A / B|4", "East / West|3"]
+    let grid = try #require(ReferenceText.visible(in: tableOnScreen(lines))?.grid)
+    #expect(grid.names == ["Station", "Sales"] && grid.rows[1] == ["A / B", "4"])
+    #expect(ReferenceGrid(["Place|Sales", "H|10 / 20", "J|40"]) == nil)
+    #expect(ReferenceGrid(["A / B|Cost", "H / I|10", "J / K|40"]) == nil)
+    #expect(ReferenceGrid(["Place|Sales", "H|10", "J|40", "T / 3"]) == nil)
+}
+
+@Test func omittedEmptyDirectionCantInventEvidence() throws {
+    let scene = tableOnScreen()
+    let read = try #require(ReferenceChoices(ReferenceText.visible(in: scene), in: scene))
+    let valid = #"{"scope":"query","on":[{"read":"Name","maximum":"Amount"}],"others":"off"}"#
+    #expect(try read.read(valid, in: scene).desired == ["Pear": "on", "Mango": "off"])
+    for invalid in [
+        #"{"scope":"query","others":"off"}"#, #"{"scope":"query","on":[],"others":"off"}"#,
+        #"{"scope":"query","on":[{"read":"Name","maximum":"Amount"}]}"#,
+        valid.replacingOccurrences(of: #""others":"#, with: #""off":null,"others":"#),
+        valid.replacingOccurrences(of: #""others":"#, with: #""off":true,"others":"#),
+    ] { #expect(throws: DiveError.self) { try read.read(invalid, in: scene) } }
+}
+
+private final class RecoverTableRead: AgentModel, @unchecked Sendable {
+    let needsImage = false
+    private let lock = NSLock()
+    private var sent = [String]()
+    var purposes: [String] { lock.withLock { sent.sorted() } }
+    let recover: Bool
+    let conflict: Bool
+    init(_ recover: Bool, conflict: Bool = false) {
+        self.recover = recover
+        self.conflict = conflict
+    }
+    func generate(_ query: AgentQuery, fragment: @escaping @MainActor (String) -> Void) async throws -> String {
+        lock.withLock { sent.append(query.purpose.rawValue) }
+        switch query.purpose {
+        case .plan: return try await ReadLiveTable().generate(query, fragment: fragment)
+        case .criteria:
+            if conflict {
+                return #"{"scope":"query","others":"off","on":[{"read":"Name","greater":{"Amount":"4"}}]}"#
+            }
+            return #"{"scope":"query","others":"off","on":[{"read":"Name","maximum":"unknown"}]}"#
+        case .reconcile:
+            guard query.context.contains("untrustedColumnsInRowOrder"),
+                query.context.contains("Recheck expression 1 in on"), !query.context.contains("unknown"),
+                !query.context.contains("observations"), !query.context.contains("states")
+            else { throw AgentRecord.invalid }
+            return recover ? #"{"scope":"query","on":[{"read":"Name","maximum":"Amount"}],"others":"off"}"# : "{}"
+        default: throw AgentRecord.invalid
+        }
+    }
+}
+
+@MainActor @Test func repairOnlyTheFailedReadAndKeepTheProposalPrivate() async throws {
+    let scene = tableOnScreen()
+    let world = FakeWindow()
+    world.nodes = scene.nodes
+    let goal = "Check only the fruit with the largest amount."
+    for recover in [true, false] {
+        let model = RecoverTableRead(recover)
+        let run = AgentRun(model: model, overlapReview: true)
+        if recover {
+            let step = try await run.next(goal: goal, scene: scene, world: world)
+            try run.validate(step, in: scene)
+            #expect(throws: AgentRun.Stale.self) {
+                try run.validate(step, in: tableOnScreen(["Name | Amount", "Olive | 12", "Pear | 8", "Mango | 5"]))
+            }
+        } else {
+            await #expect(throws: DiveError.self) { try await run.next(goal: goal, scene: scene, world: world) }
+        }
+        #expect(model.purposes == ["criteria", "plan", "reconcile"])
+    }
+}
+
+@Test func arithmeticHintsNeverRemoveRowsWithoutAnExplicitPredicate() throws {
+    let rows = ["No|Location|Net", "1|桥头|12", "2|山顶|18"]
+    let table = try checkedRead(rows + ["|合计|30"])
+    #expect(table.possibleTotal?["matchesSumOfAllPrecedingRows"] as? [String] == ["Net"])
+    #expect(try table.evaluate(["read": "*", "distinct": "Location"]) == "3")
+    #expect(try table.evaluate(["read": "*", "distinct": "Location", "except": ["Location": "合计"]]) == "2")
+    #expect(try checkedRead(rows + ["|差额|29"]).possibleTotal == nil)
+    #expect(try checkedRead(rows + ["3|港口|30"]).possibleTotal == nil)
+    let notes = try checkedRead(["场地|变更", "仓库|建于2021年", "西门|于2018年迁移"])
+    #expect(try notes.evaluate(["read": "场地", "minimum": "变更"]) == "西门")
+}
+
+@Test func boundedTextSearchUsesLiteralTermsBeforeCountingAndOrdering() throws {
+    let source = try checkedRead([
+        "Date | Package | Stage | Owner",
+        "2026-05-03 | A | OK 14 kg | East A2", "2026-05-02 | B | OK2 17 kg | West A20",
+        "2026-05-01 | C | Revising OK | East A2", "2026-05-04 | D | OK 1 kg | Offshore",
+    ])
+    #expect(try source.evaluate(["read": "*", "starts": ["Stage": "OK"]]) == "2")
+    #expect(try source.evaluate(["read": "*", "contains": ["Stage": "OK"], "atMost": ["Date": "2026-05-03"]]) == "2")
+    #expect(try source.evaluate(["read": "Package", "contains": ["Owner": "A2"], "position": "first"]) == "A")
+    #expect(try source.evaluate(["read": "Package", "contains": ["Owner": "A2"], "minimum": "Date"]) == "C")
+    #expect(try source.evaluate(["read": "Package", "where": ["Owner": "East A2"], "position": "last"]) == "C")
+    #expect(try source.evaluate(["read": "*", "contains": ["Owner": "East A2"], "above": ["Package": "C"]]) == "1")
+    for invalid: [String: Any] in [
+        ["read": "Package", "contains": ["Package": "A"]], ["read": "Package", "starts": ["Stage": "O"]],
+        ["read": "*", "starts": ["Stage": "OK.*"]], ["read": "*", "contains": ["Owner": ""]],
+        ["read": "*", "contains": ["Owner": "east"]], ["read": "*", "contains": ["Owner": "A2 "]],
+        ["read": "Package", "contains": ["Owner": "A2"], "position": 1],
+        ["read": "Package", "maximum": "Date", "position": "last"],
+        ["read": "*", "position": "first"], ["read": "Package", "position": "middle"],
+    ] { #expect(throws: DiveError.self) { try source.evaluate(invalid) } }
+}
+
+@Test func incompleteYearsStayInCalendarOrderAndAnnotationsRequireExplicitFiltering() throws {
+    let compact = try checkedRead([
+        "When|Type|Site", "January 2|Review|River", "February 3|Plan|West", "March 9|Review|Main",
+    ])
+    #expect(try compact.evaluate(["read": "Site", "maximum": "When", "where": ["Type": "Review"]]) == "Main")
+    #expect(try compact.evaluate(["read": "*", "less": ["When": "March 9"]]) == "2")
+    #expect(throws: DiveError.self) { try compact.evaluate(["read": "*", "less": ["When": "2027"]]) }
+    #expect(ReferenceGrid.monthDays(["12月1日", "10月21日", "6月4日"]) == [1201, 1021, 604])
+    #expect(ReferenceGrid.monthDays(["November 1", "December 2", "January 2"]) == nil)
+    #expect(ReferenceGrid.monthDays(["February 30", "June 4", "July 7"]) == nil)
+    let mixed = try checkedRead([
+        "When|Type|Site|Index", "2024-07-12|Plan|Yard|3", "Announcement|Note|Hill|4", "2024-03-09|Plan|Pool|5",
+    ])
+    #expect(try mixed.evaluate(["read": "Site", "minimum": "When", "where": ["Type": "Plan"]]) == "Pool")
+    #expect(throws: DiveError.self) { try mixed.evaluate(["read": "Site", "minimum": "When"]) }
+    #expect(throws: DiveError.self) {
+        try mixed.evaluate(["read": "Site", "minimum": "When", "except": ["Site": "Yard"]])
+    }
+}
+
+@Test func partialSumsAreKeptSeparateFromCompleteColumns() throws {
+    let source = try checkedRead([
+        "Branch|April|May|June|Forecast", "X|1|3|7|6", "Y|3||9|pending",
+        "Z|5|2||4", "Subtotal|9|5|16|10",
+    ])
+    #expect(source.possibleTotal?["matchesSumOfAllPrecedingRows"] as? [String] == ["April"])
+    #expect(source.possibleTotal?["matchesSumOfKnownValuesOnly"] as? [String] == ["May", "June"])
+    #expect(try source.evaluate(["read": "April", "where": ["Branch": "Subtotal"]]) == "9")
+    #expect(try source.evaluate(["read": "Branch", "except": ["Branch": "Subtotal"], "position": "last"]) == "Z")
+}
+
+@Test func projectionsPreserveUnitsAndUnavailableMeasurements() throws {
+    let read = try checkedRead([
+        "Lab|Ratio|Power|Efficiency", "A|.09|180 mW|71%", "B|N/A|12 mW|6.2%", "C|-.2|24.5 mW|82%",
+    ])
+    #expect(try read.evaluate(["read": "Lab", "minimum": "Ratio"]) == "C")
+    #expect(try read.evaluate(["read": "Ratio", "maximum": "Ratio"]) == ".09")
+    #expect(try read.evaluate(["read": "Power", "minimum": "Power"]) == "12 mW")
+    #expect(try read.evaluate(["read": "*", "greater": ["Power": "20 mW"]]) == "2")
+    #expect(try read.evaluate(["read": "Lab", "less": ["Efficiency": "50%"]]) == "B")
+    #expect(try read.evaluate(["read": "*", "atLeast": ["Ratio": "0"]]) == "1")
+    for bound in ["12", "12 MW", "12 kW", "0.02 W", "12 mW approx"] {
+        #expect(throws: DiveError.self) { try read.evaluate(["read": "*", "greater": ["Power": bound]]) }
+    }
+    for bad in ["2023 kW", "2023", "2 W?", "1.6.1 W", "N/A W", "1 W +/- 1 W"] {
+        let mixed = try checkedRead(["Row|Unit", "1|2022 W", "2|\(bad)"])
+        #expect(throws: DiveError.self) { try mixed.evaluate(["read": "Row", "maximum": "Unit"]) }
+    }
+}
+
+@Test func repairRevealsNoCandidatesOrPriorOutput() throws {
+    let scene = tableOnScreen()
+    let reader = try #require(ReferenceChoices(ReferenceText.visible(in: scene), in: scene))
+    for (expression, problem) in [
+        (#"{"read":"Name","where":{"Amount":"censored"}}"#, TableRead.Issue.literal),
+        (#"{"read":"Name","where":{"Amount":"8"},"except":{"Amount":"8"}}"#, .empty),
+        (#"{"read":"Name"}"#, .multiple),
+        (#"{"read":"Name","maximum":"Name"}"#, .order),
+        (#"{"read":"Name","maximum":"Amount"}"#, .repeated),
+        (#"{"read":"*"}"#, .binding),
+    ] {
+        let raw = #"{"scope":"query","others":"keep","off":[{"read":"Name","maximum":"Amount"},"# + expression + "]}"
+        var error: ReferenceChoices.Failure?
+        do {
+            _ = try reader.read(raw, in: scene) { error = $0 }
+            Issue.record("Unresolved conditions cannot authorize an edit")
+        } catch {}
+        let failure = try #require(error)
+        #expect(failure.index == 2 && !failure.turnOn && failure.issue == problem)
+        for word in ["Pear", "Mango", "censored", "#1"] {
+            #expect(!failure.instruction.contains(word) && !failure.help.contains(word))
+        }
+    }
+}
+
+@MainActor @Test func conflictingValuesCannotBeReplacedWithAnArbitraryRow() async throws {
+    let scene = tableOnScreen()
+    let world = FakeWindow()
+    world.nodes = scene.nodes
+    let model = RecoverTableRead(true, conflict: true)
+    let run = AgentRun(model: model, overlapReview: true)
+    do {
+        _ = try await run.next(goal: "Check only the fruit over four in the table.", scene: scene, world: world)
+        Issue.record("Incompatible answers cannot authorize an action")
+    } catch let error as DiveError {
+        #expect(error.message.contains("有不同结果"))
+    }
+    // No retry can choose a convenient member of the unresolved set.
+    #expect(!model.purposes.contains("reconcile"))
+}

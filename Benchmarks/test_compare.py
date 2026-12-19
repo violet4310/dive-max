@@ -19,6 +19,16 @@ def test_actions():
         assert resolve(view, event) is None
     rows.append(dict(role="toggle", box=[10,10,100,20]))
     assert resolve(view, dict(x=15,y=15)) is None
+    nested = [dict(role="button",box=box) for box in
+              ([0,0,190,80],[120,12,60,56],[130,16,40,24],[130,40,40,24])]
+    point = dict(x=151, y=30)
+    assert resolve(dict(rows=nested),point)==2
+    assert resolve(dict(rows=nested),dict(x=151,y=40))==3
+    assert resolve(dict(rows=nested[::-1]),point)==1
+    assert resolve(dict(rows=nested+[nested[2]]),point) is None
+    assert resolve(dict(rows=nested+[dict(role="button", box=[148,29,130,65])]),point) is None
+    assert resolve(dict(rows=nested+[dict(role="label", box=[149,28,4,4])]),point) is None
+    assert resolve(dict(rows=nested),dict(row=1))==1
 
 
 def test_replay():
@@ -48,6 +58,30 @@ def test_replay():
             page = tasks["workspace"](task)
             start = suite["stamp"](page.visible())
             assert not suite["replay"](task,dict(actions=[], layout={}, initial=start),False)
+
+
+def test_web_audit():
+    # A matching image does not excuse a different control list. Missing
+    # participants and guessed completion times must never become a report.
+    import json
+    from copy import deepcopy
+    folder = Path(__file__).resolve().parent
+    verify = runpy.run_path(str(folder/"web_compare.py"))["verify"]
+    original = json.loads((folder.parent/"Research/measurements/agent-012/web-ay.json").read_bytes())
+    def invalid(change):
+        sample = deepcopy(original)
+        change(sample["records"])
+        try:
+            verify(sample)
+        except ValueError:
+            return
+        raise AssertionError("Corrupt web report accepted")
+    invalid(lambda rows: rows.pop())
+    invalid(lambda rows: rows[1]["counts"].__setitem__(0,rows[1]["counts"][0]+1))
+    invalid(lambda rows: rows[0].update(elapsed=-1))
+    invalid(lambda rows: rows[0].update(objective=1))
+    invalid(lambda rows: rows[0].update(requests=33))
+    verify(dict(original,records=[]),partial=True)
 
 
 def test_adapter():
@@ -82,6 +116,7 @@ def test_adapter():
 if __name__ == "__main__":
     test_actions()
     test_replay()
+    test_web_audit()
     if sys.argv[1:] == ["--adapters"]:
         test_adapter()
     print("PASS · isolated click boundaries and independent scoring")

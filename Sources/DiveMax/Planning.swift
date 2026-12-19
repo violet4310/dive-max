@@ -2,7 +2,9 @@ import Foundation
 
 /// A planner and a verifier receive different questions. The verifier never
 /// sees a proposed success message, speculative plan or unexecuted action.
-struct AgentQuery {
+// Equality is the reuse boundary for a speculative model request.
+// Adding any new input must also invalidate a draft based on other data.
+struct AgentQuery: Equatable {
     enum Purpose: String {
         case plan, verify, answer, preflight, criteria, reconcile, destination, reselect, compare, derive, reread,
             reference, spokenChoice, areaReview
@@ -22,6 +24,8 @@ struct AgentQuery {
     private func uses(_ keys: String...) -> Bool {
         !topics.isDisjoint(with: keys)
     }
+
+    var comparesHistory: Bool { purpose == .answer && uses("comparedFrames") }
 
     private var common: String {
         var parts = [String]()
@@ -278,12 +282,24 @@ struct AgentQuery {
                 contradict the choice, ask before another edit or a submission.
                 """)
         }
-        if !previous.isEmpty {
+        if !previous.isEmpty && !comparesHistory {
             parts.append(
                 """
                 Pictures preceding the LAST image are historical in chronological order starting at 1.
                 Only the LAST image and the current observations represent the present.
                 earlierSelectedControls records actual selections on numbered historical frames.
+                """)
+        }
+        if uses("comparedFrames") {
+            parts.append(
+                """
+                This is a READ-ONLY comparison. The two reference images are in the user's requested
+                order, which may be the reverse of time order. For a list, describe image 1 FIRST,
+                then image 2, and respect the requested format. In comparedFrames each historicalImage
+                has a streamFrame serial. Only use the serials for temporal reasoning about change.
+                Describe differences in the two pictures. Never interpolate between sparse images or claim
+                something stayed unchanged throughout an interval. Neither picture is a live view.
+                Make no edits and do not claim that an action has been performed.
                 """)
         }
         if uses("requestedFrame") {
@@ -524,7 +540,8 @@ struct AgentQuery {
             parts.append(
                 """
                 - number: {"op":"adjust","value":"#5","name":"...","to":"-1","expect":"value becomes -1"}
-                Only for a number control and an explicit integer target. Re-observe before any subsequent action.
+                Only for a number control and an explicit integer target. For a slider use its inclusive
+                sliderRange and displayed units, never guess a percentage. Re-observe after every adjustment.
                 """)
         }
         parts.append(
@@ -553,6 +570,11 @@ struct AgentQuery {
             return common + """
 
                 Translate each requested list value into one read-only query over the original table.
+                Respect negation, qualifiers and time scope separately for every question.
+                Decide independently for EACH question whether it concerns a reported total or individual
+                entries. If possibleTotal is present, check its label. Use where on the aggregate label for
+                the published total, except for detail-only questions. A partial subtotal is a clue only.
+                Never drop a record just because its amount matches a sum.
                 If given untrustedColumnsInRowOrder, all fields at the same index form one original row.
                 The expression will be run for you. Do not calculate it mentally first.
                 Never guess the result or supply control ids as answers. Only field names from queryFields.
@@ -565,12 +587,37 @@ struct AgentQuery {
                 include "shown":"on" or "shown":"off" respectively, and identify the view in after.
                 Omit shown for any other request. Quote each literal and bound as a JSON string.
                 Each query returns ONE value. "read" names the requested output field, or "*" counts rows.
+                To count different entities, use {"read":"*","distinct":"field"} on the entity name column,
+                even when each entity has multiple records. Count rows only for entries or occurrences.
+                "below":{"field":"anchor"} or "above":{"field":"anchor"} keeps ALL rows strictly after
+                or before a unique literal in display order. Use this for counts, never offset.
                 Optional "where":{"field":"literal"} selects exact cell text. "except" has the same form
                 and excludes a named value, including an already mentioned member when asking for another.
+                To filter mixed text, "starts":{"field":"term"} matches a whole leading term,
+                "contains":{"field":"phrase"} matches a whole phrase anywhere. Copy exact case and spacing.
+                Use terms with letters, never match the output field. "where" needs the entire cell.
+                "position":"first" or "last" selects one filtered record in DISPLAY order only, never
+                for a tied extremum. Prefer date bounds or a date minimum for chronology.
+                With no year, use the displayed value as an above/below anchor if ordered.
                 "same":["field","field"]
                 compares two different columns on each row. "less" and "greater" have the same form as
                 where and are strict comparisons of numbers or dates. "atLeast" and "atMost" include the
                 boundary. For dates use YYYY-MM-DD or a year.
+                Exact text must be copied from the table. For a relative position in DISPLAY order use
+                "where":{"field":"anchor"} and "offset":1 for the next row, -1 for the previous row.
+                Offset requires one unique anchor row. Include only read, where and offset in that query.
+                To read the next or previous DIFFERENT value after a contiguous group of repeated names,
+                use "blockOffset":1 or -1 instead of offset with read and where on the same field.
+                "mostFrequent":"field" or "leastFrequent":"field" selects the most or least repeated
+                nonblank value. To compare named candidates use "among":{"field":["name","name"]} with
+                minimum or maximum on the measured field. Include every member of the comparison.
+                Predicates (including except), extrema, distinct and frequencies skip blanks and long dashes.
+                N/A denotes unavailable data. Missing is never zero. For measurement bounds include
+                the original unit. Do not convert scales. For fields marked text ordered by year,
+                minimum or maximum compares
+                the single embedded year. On literal fields use extrema only if other conditions
+                leave exclusively complete calendar dates in a consistent layout.
+                If a missing value is needed to answer, report missing. Never break ties arbitrarily.
                 Conditions are combined. Never filter on a guessed answer. To get an extreme after filtering,
                 use "minimum":"field" or "maximum":"field" (earliest or latest for dates and periods).
                 Order by the measured quantity that describes the entity, even if the requested answer is
@@ -904,7 +951,7 @@ extension HTTPPlanner: AgentModel {
             instruction: query.instruction, context: query.context, image: query.image, previous: query.previous,
             guide: guide,
             maxTokens: query.retry ? 2400 : (query.purpose == .answer ? 1200 : 1050),
-            reviewConflict: query.purpose == .reread || query.purpose == .reconcile)
+            reviewConflict: query.purpose == .reread || query.purpose == .reconcile, historyOnly: query.comparesHistory)
         if selected.stream, selected.disputeModel != nil {
             // Gateway queue, network idle and visible output are different
             // clocks. Keep retries in the client so a stale scene can veto.
@@ -959,8 +1006,7 @@ struct TaskProposal {
         if operation == .adjust {
             guard let node = try? scene.resolve(value, for: .adjust), "#\(node.id)" == value,
                 let requested = object["to"] as? String, let amount = Int(requested),
-                String(amount) == requested, (-1_000_000...1_000_000).contains(amount),
-                Int(node.state) != nil, requested != node.state,
+                String(amount) == requested, node.acceptsNumber(amount),
                 node.label == object["name"] as? String, !Policy.sensitive(node.label),
                 !expectation.trimmed.isEmpty
             else { throw AgentRecord.invalid }

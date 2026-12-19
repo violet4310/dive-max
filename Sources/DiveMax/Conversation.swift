@@ -111,7 +111,7 @@ extension Workbench {
                 }
             } else {
                 self.send(goal, spokenTurn: turn)
-                if !self.pilot.active && session.open && TaskControl(goal) != .progress {
+                if !self.pilot.active && session.open && TaskControl(goal)?.localReport != true {
                     session.report("尚未执行，请用户查看提示", for: turn)
                 }
             }
@@ -132,7 +132,7 @@ extension Workbench {
     }
 }
 
-/// At most one overlapping paid request per utterance. The provider can
+/// At most one draft per utterance, optionally with one independent read. ASR can
 /// revise a partial at any time. The normal final path performs a second,
 /// independent equality check on every model input and the underlying scene.
 @MainActor final class SpeechPreparation {
@@ -146,6 +146,24 @@ extension Workbench {
         plan?.cancel()
         plan = nil
         attempted = nil
+    }
+
+    func stage(_ draft: AgentRun.WarmPlan, for turn: Int) {
+        plan?.cancel()
+        attempted = turn
+        plan = draft
+    }
+
+    // New words can supersede a partial well before the final event.
+    // Retain the spent turn even when cancelling its request. Otherwise
+    // every revision during the same utterance could incur a new charge.
+    func canStart(_ partial: String, for turn: Int) -> Bool {
+        guard attempted == turn else { return true }
+        if plan?.goal != Self.anticipatedGoal(partial) {
+            plan?.cancel()
+            plan = nil
+        }
+        return false
     }
 
     func take(_ turn: Int) -> AgentRun.WarmPlan? {
@@ -174,14 +192,14 @@ extension Workbench {
 
     func listen(_ text: String, desk: Workbench, session: DuplexSession) {
         let turn = session.generation
-        guard session.supportsPlanning, desk.cloud.prepareWhileSpeaking, attempted != turn else { return }
+        guard session.supportsPlanning, desk.cloud.prepareWhileSpeaking, canStart(text, for: turn) else { return }
         waiting?.cancel()
         guard Self.eligible(text) else { return }
         waiting = Task { [weak self, weak desk, weak session] in
             do {
                 // An ASR delta often lags the last syllable by several
                 // hundred milliseconds. Debounce against actual PCM quiet
-                // time as well as text changes. Spend at most one request.
+                // time as well as text changes. Start a single draft.
                 guard let voice = session?.sinceVoice, voice.ms < 2000 else { return }
                 let settle = Self.settleMS(text.count)
                 try await sleepMS(max(100, settle - voice.ms))
@@ -212,10 +230,11 @@ extension Workbench {
                 guard desk.duplex === session, session.allowsPreparation(text),
                     turn == session.generation, scene.scope == session.scope
                 else { return }
-                self.plan = try AgentRun.prepare(
+                let draft = try AgentRun.prepare(
                     candidate, scene: scene, model: HTTPPlanner(options: options),
-                    memory: desk.cloud.remember ? desk.memory : nil, history: session.history(for: candidate))
-                self.attempted = turn
+                    memory: desk.cloud.remember ? desk.memory : nil, history: session.history(for: candidate),
+                    prepareChecks: desk.cloud.prepareChecks)
+                self.stage(draft, for: turn)
                 #if DEBUG
                 if CommandLine.arguments.contains("--spoken-board") && CommandLine.arguments.contains("--audit-fixture")
                 {

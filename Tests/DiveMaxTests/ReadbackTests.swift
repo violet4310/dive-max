@@ -62,3 +62,116 @@ private func receipt(_ target: String, _ state: String? = nil, id: Int = 1) -> T
     now.nodes[3].state = "on"
     #expect(request.verdict(before: first, after: now, effects: effects, goal: "switch") == nil)
 }
+
+private actor ChangeOne: AgentModel {
+    nonisolated let needsImage = false
+    let target: String
+    let planned: Bool
+    private(set) var requests = [AgentQuery.Purpose]()
+
+    init(extra: Bool, planned: Bool) {
+        self.planned = planned
+        target = extra ? "on" : "keep"
+    }
+
+    func generate(_ query: AgentQuery, fragment: @escaping @MainActor (String) -> Void) async throws -> String {
+        requests.append(query.purpose)
+        switch query.purpose {
+        case .criteria:
+            return
+                ##"{"scope":"group","states":{"#1":"keep","#2":"on","#3":"\##(target)","#4":"off"},"first":"","after":""}"##
+        case .plan:
+            let items = planned ? #"["choose pear","review another page"]"# : "[]"
+            return
+                ##"{"plan":\##(items),"op":"click","value":"#2","name":"Pear","to":"on","expect":"Pear selected","checkAfter":true}"##
+        case .verify:
+            return #"{"status":"unsure","summary":"Need a fresh review"}"#
+        default: throw DiveError("Unexpected request")
+        }
+    }
+}
+
+@MainActor @Test func oneFinalSwitchUsesFullReadbackOnlyWhenAllEvidenceAgrees() async throws {
+    for mutation in ["none", "warning", "other switch", "another goal", "more steps", "observed", "moved"] {
+        let model = ChangeOne(extra: mutation == "another goal", planned: mutation == "more steps")
+        let agent = AgentRun(model: model, overlapReview: true)
+        let goal = "Choose pear, keep all other settings as they are"
+        let world = Studio()
+        var page = Scene(
+            scope: "settings",
+            nodes: ["Berry", "Pear", "Plum", "Peach"].enumerated().map {
+                Node(id: $0.offset + 1, label: $0.element, kind: .toggle, state: "off")
+            })
+        let action = try await agent.next(goal: goal, scene: page, world: world)
+        #expect(action == Intent(.click, "#2"))
+        try agent.validate(action, in: page)
+        let button = page.nodes[1]
+        var dispatch = page
+        if mutation == "moved" { dispatch.nodes[0].frame.origin.x += 3 }
+        agent.willApply(in: dispatch)
+        let signal: ResultCheck = mutation == "observed" ? .observed("redraw") : .verified("checked")
+        agent.applied(action, target: button, evidence: signal)
+        page.nodes[1].state = "on"
+        if mutation == "warning" { page.nodes.append(Node(id: 7, label: "Expired", kind: .label)) }
+        if mutation == "other switch" { page.nodes[3].state = "on" }
+        let finish = try await agent.next(goal: goal, scene: page, world: world)
+        #expect(finish.op == .done)
+        let result = try await agent.check(scene: page, world: world)
+        let requested = await model.requests
+        #expect(requested.contains(.criteria) && requested.contains(.plan))
+        #expect(requested.contains(.verify) == (mutation != "none"))
+        #expect((result.status == .met) == (mutation == "none"))
+        if mutation == "none" {
+            #expect(Set(page.nodes.map(TaskVerdict.key)).isSubset(of: result.proof))
+        }
+        agent.close("done")
+    }
+}
+
+@MainActor @Test func aPreparedReviewIsOptionalIndependentAndBoundToItsInputs() async throws {
+    #expect(!CloudSettings().prepareChecks)
+    let goal = "Choose only the pear and leave all other settings unchanged"
+    let page = Scene(
+        scope: "settings",
+        nodes: ["Berry", "Pear", "Plum", "Peach"].enumerated().map {
+            Node(id: $0.offset + 1, label: $0.element, kind: .toggle, state: "off")
+        })
+    for mode in ["default", "both", "new words", "new evidence", "rejected"] {
+        let warm = ChangeOne(extra: false, planned: false)
+        let draft = try AgentRun.prepare(goal, scene: page, model: warm, memory: nil, prepareChecks: mode != "default")
+        _ = try await draft.worker.value
+        _ = try await draft.review?.value
+        let billed = await warm.requests
+        #expect(billed.count == (mode == "default" ? 1 : 2))
+        #expect(billed.contains(.plan) && billed.contains(.criteria) == (mode != "default"))
+        if mode == "rejected" {
+            draft.cancel()
+            #expect(draft.worker.isCancelled && draft.review?.isCancelled == true)
+            continue
+        }
+        let current = ChangeOne(extra: false, planned: false)
+        let run = AgentRun(model: current, overlapReview: true)
+        run.warmPlan = draft
+        let words = goal + (mode == "new words" ? "." : "")
+        var now = page
+        if mode == "new evidence" { now.revision = "new" }
+        let action = try await run.next(goal: words, scene: now, world: Studio())
+        #expect(action == Intent(.click, "#2"))
+        let fresh = await current.requests
+        switch mode {
+        case "default": #expect(fresh == [.criteria])
+        case "both": #expect(fresh.isEmpty)
+        default: #expect(fresh.count == 2 && fresh.contains(.plan) && fresh.contains(.criteria))
+        }
+        #expect(run.warmPlan == nil)
+        run.close("done")
+    }
+
+    let model = ChangeOne(extra: false, planned: false)
+    let small = Scene(scope: page.scope, nodes: Array(page.nodes.prefix(2)))
+    let draft = try AgentRun.prepare(goal, scene: small, model: model, memory: nil, prepareChecks: true)
+    _ = try await draft.worker.value
+    #expect(draft.review == nil && CloudSettings().prepareWhileSpeaking)
+    #expect(await model.requests == [.plan])
+    draft.cancel()
+}

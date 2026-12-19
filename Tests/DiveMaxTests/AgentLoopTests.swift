@@ -858,3 +858,50 @@ private final class ChangeProbe: AgentModel, @unchecked Sendable {
     try await waitUntil { !p.active }
     #expect(!p.goalVerified && p.steps == 0 && model.queries.count == 2)
 }
+
+@MainActor @Test func draftChecklistWaitsForTranscriptAndCurrentEvidence() async throws {
+    let forecast = "希望背景有海水。"
+    let planned =
+        ##"{"plan":["换成海景","复核画面"],"op":"click","value":"#2","name":"海岸","expect":"海岸被选中"}"##
+    for (goal, edit) in [(forecast, false), ("希望，背景有海水。", false), (forecast, true)] {
+        let studio = Studio()
+        let before = try await studio.observe(vision: .none, image: false)
+        let stream = ScriptedModel([planned])
+        let prepared = try AgentRun.prepare(forecast, scene: before, model: stream, memory: nil)
+        _ = try await prepared.worker.value
+        let fallback = ScriptedModel([switchView])
+        let agent = AgentRun(model: fallback)
+        var drafts = [String]()
+        agent.onDraftStep = { drafts.append($0) }
+        agent.warmPlan = prepared
+        if edit { studio.edit(6) }
+        let now = try await studio.observe(vision: .none, image: false)
+        #expect(drafts.isEmpty && studio.poster.place == .peaks)
+        let next = try await agent.next(goal: goal, scene: now, world: studio)
+        let reused = goal == forecast && !edit
+        #expect(drafts == (reused ? ["换成海景"] : []))
+        #expect(fallback.queries.isEmpty == reused)
+        #expect(next.op == .click && studio.poster.place == .peaks)
+        agent.close("end")
+    }
+}
+
+@MainActor @Test func aNewPartialCancelsPendingWorkWithoutRearmingThePaidRequest() async throws {
+    let gate = SpeechPreparation()
+    let model = ScriptedModel([switchView], pause: 5000)
+    let screen = try await Studio().observe(vision: .none, image: false)
+    let partial = "希望背景有海水"
+    #expect(gate.canStart(partial, for: 4))
+    let work = try AgentRun.prepare(partial + "。", scene: screen, model: model, memory: nil)
+    gate.stage(work, for: 4)
+    try await waitUntil { !model.queries.isEmpty }
+    #expect(!gate.canStart(partial, for: 4))
+    #expect(!gate.canStart(partial + "。", for: 4))
+    #expect(!work.worker.isCancelled && gate.take(3) == nil)
+    #expect(!gate.canStart(partial + "，不对，改成沙丘", for: 4))
+    #expect(work.worker.isCancelled && gate.take(4) == nil)
+    #expect(!gate.canStart(partial, for: 4) && gate.canStart(partial, for: 5))
+    await #expect(throws: CancellationError.self) { try await work.worker.value }
+    #expect(model.queries.count == 1)
+    gate.clear()
+}

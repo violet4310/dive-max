@@ -457,10 +457,21 @@ final class Workbench: ObservableObject {
         notes = ""
         cancelHint()
         if pilot.active { pilot.cancel() }
-        if mode == .cloud, TaskControl(goal) == .progress {
+        if let control = TaskControl(goal), control.localReport {
             // Use the same on-screen receipt for typed and spoken status.
             // A status check cannot apply input, lose a pause or restart it.
-            let report = pilot.progressReport
+            let report: String
+            if control == .progress {
+                report = pilot.progressReport
+            } else if mode != .cloud || !cloud.remember || !cloud.indexFrames || duplex == nil {
+                report = "请在连续对话开始前开启记忆和按时间回看，并共享画面。"
+            } else if control == .unmarkFrame {
+                report = duplex?.markFrame(nil) == true ? "画面标记已清除。" : "当前无法清除标记。"
+            } else if let n = duplex?.markCurrent(turn: spokenTurn) {
+                report = "已标记第 \(n) 张共享画面，仍按原来的时间到期。"
+            } else {
+                report = "这次没有可标记的画面，请等画面发出后再试。"
+            }
             lastCommand = goal
             if let spokenTurn, let duplex {
                 duplex.report(report, for: spokenTurn)
@@ -485,8 +496,16 @@ final class Workbench: ObservableObject {
                 return
             }
             guard mode == .cloud, cloud.remember, cloud.indexFrames, reference == nil, live == nil,
-                timedHistory?.timed?.reference == frameRequest
+                timedHistory?.request == frameRequest
             else {
+                if frameRequest.points.contains(.marked) {
+                    notes = "请先开启按时间回看，说「记住这个画面」。在画面改变后、标记到期前再比较。"
+                    return
+                }
+                if frameRequest.comparing {
+                    notes = "需要两张不同的已共享画面。请先开启「按时间回看」，选择近 30 秒内两个有效的帧号或时间点。"
+                    return
+                }
                 notes = "找不到" + frameRequest.hint + "。请在连续共享前开启「按时间回看」，仅限 30 秒内已发出的画面。"
                 return
             }
@@ -576,7 +595,11 @@ final class Workbench: ObservableObject {
         options.requiredScope = reference?.scope ?? duplex?.scope
         if let timed = timedHistory?.timed {
             options.requireEveryStep = true
-            notes = "引用已发出的第 \(timed.sent) 帧。操作前将逐项核对当前窗口。"
+            if let second = timedHistory?.second {
+                notes = "只读对比第 \(timed.sent) 帧和第 \(second.sent) 帧，不执行操作。"
+            } else {
+                notes = "引用已发出的第 \(timed.sent) 帧。操作前将逐项核对当前窗口。"
+            }
         }
         if reference != nil {
             options.requireEveryStep = true

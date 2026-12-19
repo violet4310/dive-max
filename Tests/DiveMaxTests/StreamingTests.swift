@@ -206,3 +206,27 @@ private func event(_ content: String) throws -> String {
         #expect(parser.receive(text) == nil)
     }
 }
+
+@MainActor @Test func preparedStreamShowsOnlyOneWholeItemAndCannotReviveAfterCancel() {
+    for buffered in [true, false] {
+        let stream = PlanPreview()
+        var items = [String]()
+        stream.receive(#"{"plan":["核对"#)
+        if buffered { stream.receive(#"范围","#) }
+        #expect(items.isEmpty)
+        stream.connect { items.append($0) }
+        #expect(items.count == (buffered ? 1 : 0))
+        if !buffered { stream.receive(#"范围","#) }
+        stream.receive(#""执行"],"op":"click"}"#)
+        stream.connect { items.append($0) }
+        #expect(items == ["核对范围"])
+    }
+    for prefix in [#"{"plan":["过期"]"#, #"{"plan":["过"#, ""] {
+        let abandoned = PlanPreview()
+        abandoned.receive(prefix)
+        abandoned.discard()
+        abandoned.connect { _ in Issue.record("An obsolete step became visible") }
+        abandoned.receive(#"期"]}"#)
+        abandoned.receive(#"{"plan":["过期"]}"#)
+    }
+}

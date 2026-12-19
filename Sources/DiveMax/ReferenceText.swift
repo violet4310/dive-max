@@ -42,10 +42,7 @@ struct ReferenceText: Equatable, Sendable {
         else { return nil }
         let labels = scene.nodes.filter { $0.kind == .label }
         // A window title or breadcrumb may use a different separator once.
-        let possible = ReferenceGrid.separators.filter { token in
-            labels.lazy.filter { $0.label.contains(token) }.prefix(3).count == 3
-        }
-        guard possible.count == 1, let separator = possible.first else { return nil }
+        guard let separator = ReferenceGrid.delimiter(labels.map(\.label)) else { return nil }
         let rows = labels.filter { $0.label.contains(separator) }.sorted { $0.frame.minY < $1.frame.minY }
         guard (3...25).contains(rows.count), let first = rows.first,
             rows.allSatisfy({

@@ -13,6 +13,9 @@ WEB=runpy.run_path(str(ROOT/"Benchmarks/web_compare.py"))
 read=lambda name: json.loads((DATA/(name+".json")).read_text(encoding="utf-8"))
 AGENTS=("dive","freefall","opensky")
 TOPICS={
+    "buy-ticket":"按要求选择机票","generate-number":"生成符合条件的数字后提交",
+    "click-tab-2-medium":"在标签页中查找链接","email-inbox-delete":"在模拟收件箱中定位邮件",
+    "count-sides":"从图像判断多边形边数","form-sequence":"按要求设置多项表单",
     "nu-2044":"找出最后一位运动员","nu-3491":"按进球范围选人","nu-600":"核对末名选手国籍",
     "nu-470":"按出现次数选解说员","nu-2703":"最小直径陨石坑的纬度","nu-1203":"常规赛观众峰值",
     "nu-1690":"节目集数","nu-3068":"首轮跳得最远的选手",
@@ -41,12 +44,49 @@ def comparison(name,web=False):
             if item["index"]!=i+(not web):
                 continue
             first=item["events"][0] if web and item["events"] else item.get("first",-1)
-            status="异常" if item.get("failed") or item["reason"]=="environment" else (
-                "通过" if item["objective"] else "未操作" if first<0 else "未完成")
-            results[item["agent"]]=dict(first=first,elapsed=item["elapsed"],ok=item["objective"],status=status,
+            # A failed API call can precede a successful action. Keep both
+            # signals so the full sample and filtered view agree on success.
+            missing=item["reason"]=="environment"
+            fault=bool(item.get("failed") or item.get("refused") or missing)
+            status="缺失" if missing else ("通过" if item["objective"] else "未操作" if first<0 else "未完成")
+            if fault and not missing:
+                status+=" · 请求异常"
+            results[item["agent"]]=dict(first=first,elapsed=item["elapsed"],ok=item["objective"],status=status,fault=fault,
                 steps=len(item.get("actions",[])))
         assert set(results)==set(AGENTS)
         cases.append(dict(label=TOPICS[key],results=results))
+    return cases
+
+
+def checklist(name):
+    referee=runpy.run_path(str(ROOT/"Benchmarks/checklists.py"))
+    bundle=read("checklist-"+name)
+    referee["verify"](bundle)
+    assert len(bundle["records"])==18
+    cases=[]
+    for i,task in enumerate(bundle["tasks"]):
+        results={}
+        for r in bundle["records"]:
+            if r["index"]!=i:
+                continue
+            times=r["inputMS"]
+            ok=r["grade"]["passed"]
+            end=r["grade"]["objective"]
+            fault=bool(r["failed"] or r.get("refused"))
+            status="通过" if ok else "多余操作" if end else "未完成" if times else "未操作"
+            if r["agent"]=="dive" and ok and r["reason"]!="verified":
+                status+=" · 未自证"
+            if r["agent"]=="dive" and not end and r["reason"]=="verified":
+                status+=" · 误报"
+            if fault:
+                status+=" · 请求异常"
+            # The broker clocks submissions. Do not replace a missing
+            # click with zero, a timeout or the duration of an agent turn.
+            results[r["agent"]]=dict(first=times[0] if times else -1,elapsed=times[-1] if times else -1,
+                ok=ok,objective=end,status=status,fault=fault,steps=len(times))
+        assert set(results)==set(AGENTS)
+        rows=referee["pool"][task["table"]]["rows"]
+        cases.append(dict(label=f"表 {i+1} · {rows} 行",results=results))
     return cases
 
 
@@ -99,11 +139,15 @@ def desk_trials():
 def main():
     series=speech("ag")+speech("ah")
     waves=[comparison("comparison-aa"),comparison("comparison-ab"),
-           comparison("web-ac",True),comparison("web-ad",True),comparison("web-aj",True)]
+           comparison("web-ac",True),comparison("web-ad",True),comparison("web-aj",True),comparison("web-ao",True),
+           checklist("ar"),checklist("as"),checklist("at"),checklist("au"),
+           comparison("web-ax",True),comparison("web-ay",True)]
     AUDIT["timed_pictures"]()
     stamps=[dict(mode=t["indexed"],place=t["result"],ms=t["ASR"]+t["elapsed"])
             for t in read("timed-pictures")["attempts"]]
-    data=dict(waves=waves,turns=series,frames=stamps,desk=desk_trials(),
+    pairs=AUDIT["frame_pairs"]()
+    marks=AUDIT["bookmark_comparisons"]()
+    data=dict(waves=waves,turns=series,frames=stamps,desk=desk_trials(),pairs=pairs,marks=marks,
               metrics={k:median(v[k] for v in series) for k in ("cancel","asr","action","done")})
     packed=json.dumps(data,ensure_ascii=False,separators=(",",":")).replace("<",r"\u003c")
     doc=(ROOT/"Research"/"agent.html.in").read_text(encoding="utf-8")
@@ -111,7 +155,8 @@ def main():
     output=ROOT/"dist"/"实时智能体验证.html"
     output.parent.mkdir(exist_ok=True)
     output.write_text(doc.replace("__RESULTS__",packed),encoding="utf-8")
-    print("PASS · 90 comparison records, 6 spoken corrections, 3 timeline replays, 3 page traces")
+    print(f"PASS · {sum(len(cases)*len(AGENTS) for cases in waves)} comparison records, "
+          f"{len(series)} spoken corrections, {len(stamps)} timeline replays, {len(data['desk'])} page traces")
 
 
 if __name__=="__main__":

@@ -1,0 +1,142 @@
+{
+  "basis": "eb6079d62d9c31fb79f77579f3615c7d013f08ce7731f0b7c02509a175ce890d",
+  "binary": "a2a2eab6f46265f610166dc693017c108631b21aaaa929684bf64e14ebd33fe4",
+  "trials": [
+    {
+      "events": [
+        0,
+        2,
+        3,
+        5,
+        "Completed"
+      ],
+      "failed": 0,
+      "grade": {
+        "minimal": true,
+        "objective": true,
+        "passed": true
+      },
+      "index": 0,
+      "inputMS": [
+        2587,
+        2817,
+        3044,
+        3266,
+        3514
+      ],
+      "refused": 0,
+      "requests": 2,
+      "verified": true
+    },
+    {
+      "events": [
+        3,
+        0,
+        "Completed"
+      ],
+      "failed": 0,
+      "grade": {
+        "minimal": true,
+        "objective": true,
+        "passed": true
+      },
+      "index": 1,
+      "inputMS": [
+        2326,
+        2583,
+        2809
+      ],
+      "refused": 0,
+      "requests": 2,
+      "verified": true
+    },
+    {
+      "events": [
+        3,
+        4,
+        1,
+        2,
+        "Completed"
+      ],
+      "failed": 0,
+      "grade": {
+        "minimal": true,
+        "objective": true,
+        "passed": true
+      },
+      "index": 2,
+      "inputMS": [
+        2503,
+        2755,
+        2999,
+        3238,
+        3467
+      ],
+      "refused": 0,
+      "requests": 3,
+      "verified": true
+    },
+    {
+      "events": [
+        5,
+        4,
+        "Completed"
+      ],
+      "failed": 0,
+      "grade": {
+        "minimal": true,
+        "objective": true,
+        "passed": true
+      },
+      "index": 3,
+      "inputMS": [
+        2750,
+        3012,
+        3272
+      ],
+      "refused": 0,
+      "requests": 2,
+      "verified": true
+    },
+    {
+      "events": [
+        3,
+        4,
+        "Completed"
+      ],
+      "failed": 0,
+      "grade": {
+        "minimal": true,
+        "objective": true,
+        "passed": true
+      },
+      "index": 4,
+      "inputMS": [
+        2703,
+        2940,
+        3152
+      ],
+      "refused": 0,
+      "requests": 2,
+      "verified": true
+    },
+    {
+      "events": [
+        "Completed"
+      ],
+      "failed": 0,
+      "grade": {
+        "minimal": true,
+        "objective": true,
+        "passed": true
+      },
+      "index": 5,
+      "inputMS": [
+        6048
+      ],
+      "refused": 0,
+      "requests": 5,
+      "verified": true
+    }
+  ]
+}

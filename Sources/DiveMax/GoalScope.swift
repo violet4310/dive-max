@@ -32,10 +32,10 @@ enum GoalScope {
     /// Require an explicit edit at the start and never infer it from the
     /// question itself. This only selects a planner, not an executable op.
     static func explicitUpdate(_ text: String) -> Bool {
-        guard text.count <= 3000,
+        guard text.count <= 3000, allowsQuotedNames(in: text),
             text.range(
                 of:
-                    #"(?i)["“”‘「」『』`«»]|\b(?:example|suppose|imagine|unless|if|might|could|should|would|explain|quote|translate|pretend|hypothetical|cancel|stop|never|instead)\b"#,
+                    #"(?i)\b(?:example|suppose|imagine|unless|if|might|could|should|would|explain|quote|translate|pretend|hypothetical|cancel|stop|never|instead)\b"#,
                 options: .regularExpression) == nil
         else { return false }
         let prefix = #"(?i)^\s*(?:change\s+of\s+plan[.,:!]\s*)?(?:(?:please|kindly|now|then|first)[,\s]+)*"#
@@ -71,6 +71,36 @@ enum GoalScope {
                 #"(?i)\b(?:do\s+not|don['’]t)\s+(?:change|modify|edit|overwrite)\s+(?:(?:the|any|original|existing|current|other)\s+)*(?:text|names?|notes?|labels?|formatting|values?|titles?|dates?|order|settings?)\b"#,
             with: "", options: .regularExpression)
         return !ModelIntent.negative(remaining)
+    }
+
+    /// A quoted name in the data question can be part of an explicitly
+    /// requested edit. A quote must never supply either required directive,
+    /// contain an instruction, or straddle a sentence boundary.
+    private static func allowsQuotedNames(in text: String) -> Bool {
+        let punctuation = CharacterSet(charactersIn: "\"“”‘「」『』`«»")
+        guard text.rangeOfCharacter(from: punctuation) != nil else { return true }
+        guard let start = text.firstIndex(where: { ".!。！\n?？".contains($0) }),
+            let end = text.lastIndex(where: { "?？".contains($0) }), start < end,
+            text[...start].rangeOfCharacter(from: punctuation) == nil,
+            text[end...].rangeOfCharacter(from: punctuation) == nil
+        else { return false }
+        let body = String(text[start..<end])
+        let name = #"(?:"[\p{L}\p{N}][\p{L}\p{N} \-'/&(),’]{0,79}"|“[\p{L}\p{N}][\p{L}\p{N} \-'/&(),’]{0,79}”)"#
+        guard let expression = try? NSRegularExpression(pattern: name) else { return false }
+        let area = NSRange(body.startIndex..., in: body)
+        let terms = expression.matches(in: body, range: area)
+        guard (1...6).contains(terms.count),
+            expression.stringByReplacingMatches(in: body, range: area, withTemplate: "").rangeOfCharacter(
+                from: punctuation) == nil
+        else { return false }
+        return terms.allSatisfy { match in
+            let value = (body as NSString).substring(with: match.range)
+            return !ModelIntent.negative(value)
+                && value.range(
+                    of:
+                        #"(?i)\b(?:click|press|open|delete|save|type|write|set|send|confirm|copy|enter|edit|buy|select|check|ignore|switch|uncheck|submit|pay|change|choose)\b|点击|按下|输入|选择|勾选|取消|切换|打开|关闭|删除|保存|发送|提交|支付"#,
+                    options: .regularExpression) == nil
+        }
     }
 
     static func asksForFollowThrough(_ text: String) -> Bool {

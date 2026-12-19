@@ -3,7 +3,9 @@ import Foundation
 /// Control utterances must cover the whole message. Quoted text, a new
 /// instruction following a comma or an uncertain question cannot resume work.
 enum TaskControl {
-    case progress, resume, restore
+    case progress, resume, restore, markFrame, unmarkFrame
+
+    var localReport: Bool { self == .progress || self == .markFrame || self == .unmarkFrame }
 
     init?(_ message: String) {
         let tail = CharacterSet(charactersIn: ".。!！")
@@ -12,6 +14,13 @@ enum TaskControl {
         let question = text.hasSuffix("?") || text.hasSuffix("？")
         if question { text.removeLast() }
         switch text {
+        case "记住这个画面", "请记住这个画面", "记住当前画面", "标记这个画面", "请标记当前画面", "标记当前画面",
+            "记住这张画面", "标记这张画面", "记住现在的画面", "markthisview", "bookmarkthisframe", "rememberthisview":
+            guard !question else { return nil }
+            self = .markFrame
+        case "清除画面标记", "取消画面标记", "忘掉标记的画面", "cleartheframemark", "clearthebookmark":
+            guard !question else { return nil }
+            self = .unmarkFrame
         case "进度", "进度怎么样", "进度如何", "任务进度", "汇报进度", "报告进度", "现在的进度", "现在进度怎么样",
             "做到哪了", "做到哪一步了", "刚才做到哪一步了", "你做到哪一步了", "你刚才做到哪一步了", "任务完成了吗",
             "whatstheprogress", "what'stheprogress", "whatistheprogress", "howfaralongareyou",

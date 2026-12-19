@@ -327,3 +327,38 @@ struct PlanExcerpt {
         return item.brief(75)
     }
 }
+
+/// Only the first sanitized checklist item can cross from a provisional
+/// stream to the UI. Keep no raw packets or action callback while waiting
+/// for agreement with the final request.
+@MainActor final class PlanPreview {
+    private var excerpt = PlanExcerpt()
+    private var pending: String?
+    private var receiver: ((String) -> Void)?
+    private var ended = false
+
+    func receive(_ packet: String) {
+        guard !ended, !Task.isCancelled, let item = excerpt.receive(packet) else { return }
+        pending = item
+        flush()
+    }
+
+    func connect(_ receiver: @escaping (String) -> Void) {
+        guard !ended else { return }
+        self.receiver = receiver
+        flush()
+    }
+
+    private func flush() {
+        guard let pending, let receiver else { return }
+        discard()
+        receiver(pending)
+    }
+
+    func discard() {
+        ended = true
+        pending = nil
+        receiver = nil
+        excerpt = PlanExcerpt()
+    }
+}
