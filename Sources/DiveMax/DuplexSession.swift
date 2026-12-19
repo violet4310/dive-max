@@ -85,7 +85,7 @@ final class DuplexSession {
     #if DEBUG
     var draftSpelling: String? { open && speech.hearing && secondReader != nil ? reviewDraft : nil }
     #endif
-    private var preRoll = [Data]()
+    private var preRoll = AudioPreroll()
     private(set) var recoveredTurn: Int?
     private(set) var composing = false
     private var waitingForQuiet = false
@@ -102,6 +102,7 @@ final class DuplexSession {
     private var deliveredTurn: Int?
     private var finalAt: Stopwatch?
     private var submittedTurn: Int?
+    private var revisedTurn: Int?
     private(set) var open = true
     private(set) var connected = false
     private(set) var frameCount = 0
@@ -300,9 +301,10 @@ final class DuplexSession {
                 if newTurn {
                     clearReview(keepPreRoll: true)
                     try interrupt()
+                    if speech.revised { revisedTurn = generation }
                 }
                 integrity.begin(gate)
-                if let reviewRequest, secondReader == nil {
+                if let reviewRequest, secondReader == nil, !speech.unresolved {
                     #if DEBUG
                     onTrace?("review start \(generation)")
                     #endif
@@ -313,19 +315,16 @@ final class DuplexSession {
                         guard let self, self.open, self.reviewID == id, self.speech.hearing else { return }
                         self.reviewDraft = !text.isEmpty && text.count <= 500 ? text : nil
                     }
-                    for chunk in preRoll { next.push(chunk) }
-                    preRoll.removeAll()
+                    preRoll.drain(next.push)
                     secondReader = next
                 }
             }
             guard open else { return }
-            if let secondReader {
-                secondReader.push(pcm)
-            } else if reviewRequest != nil {
-                // The energy detector needs 80 ms of speech. A brief ring
-                // retains initial consonants without retaining idle audio.
+            secondReader?.push(pcm)
+            if reviewRequest != nil {
+                // Even with a reader already open, the next correction
+                // needs the first 80 ms captured before its local onset.
                 preRoll.append(pcm)
-                if preRoll.count > 13 { preRoll.removeFirst() }
             }
             if speech.takeEnd(gate, queuedAudio: mailbox.audioBytes) {
                 try enqueue(.control(#"{"type":"input_audio_buffer.commit"}"#))
@@ -442,6 +441,7 @@ final class DuplexSession {
         if submittedTurn != nil || speaking { interruptions += 1 }
         retireReply()
         recoveredTurn = nil
+        revisedTurn = nil
         submittedTurn = nil
         responseEnabled = false
         taskResult = nil
@@ -476,7 +476,7 @@ final class DuplexSession {
         reviewing = nil
         secondReader?.cancel()
         secondReader = nil
-        if !keepPreRoll { preRoll.removeAll() }
+        if !keepPreRoll { preRoll.clear() }
     }
 
     private func rejectSpeech(_ message: String) throws {
@@ -545,14 +545,19 @@ final class DuplexSession {
     }
 
     private func acceptFinal(_ text: String) throws {
+        // The audio callback may already be ahead of the UI queue.
+        // An independent transcript review can finish in that gap too.
+        guard microphone.turn.valid || Commands.stop(text) else { return }
         try validate()
         lastActivity = Stopwatch()
         finalAt = lastActivity
         submittedTurn = generation
         turnCount += 1
+        // Reply ids cannot be joined to input item ids. An answer
+        // racing a correction must be generated from the new text.
         responseEnabled =
-            recoveredTurn != generation && picture != nil && TaskControl(text) == nil
-            && ModelIntent.classify(text) == .answer
+            recoveredTurn != generation && revisedTurn != generation && picture != nil && TaskControl(text) == nil
+            && !Commands.stop(text) && ModelIntent.classify(text) == .answer
             && !ModelIntent.requestsLabel(text)
             && !ModelIntent.requestsSpot(text) && !Policy.sensitive(text)
             && FrameReference.parse(text) == nil
@@ -588,6 +593,22 @@ final class DuplexSession {
                 answered.insert(call)
                 return
             case .ignore: return
+            }
+        }
+        if revisedTurn == generation, let id = event.playbackID {
+            // A free-form reply racing a late endpoint may belong to
+            // either utterance. Only play a newly started, identified
+            // stream after submitting a verified replacement. If the
+            // service omits that boundary the on-screen answer remains.
+            guard !id.isEmpty else { return }
+            guard deliveredTurn == generation else {
+                previousReplies.insert(id)
+                return
+            }
+            if case .speaking = event {
+                guard !previousReplies.contains(id) else { return }
+            } else if id != activeReply {
+                return
             }
         }
         switch event {
@@ -628,7 +649,7 @@ final class DuplexSession {
             #if DEBUG
             let text = testFinal?(text) ?? text
             #endif
-            guard connected, audioBytes > 0,
+            guard connected, audioBytes > 0, microphone.turn.valid || Commands.stop(text),
                 case .deliver(let confirmed) = speech.finish(id, text: text, gate: gate)
             else { return }
             try deliverFinal(confirmed)
@@ -638,6 +659,10 @@ final class DuplexSession {
             early = EarlyResponse()
             flushPCM()
         case .status(let response, let id):
+            if revisedTurn == generation && submittedTurn != generation {
+                answered.insert(id)
+                return
+            }
             guard deliveredTurn != generation, !answered.contains(id), pendingCall == nil,
                 !previousReplies.contains(response),
                 speech.hearing || reviewing != nil || submittedTurn != nil

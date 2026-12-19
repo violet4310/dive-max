@@ -9,6 +9,15 @@ enum DuplexWire {
         case started(String), partial(String, String), final(String, String), failed(String)
         case speaking(String), audio(String, Data), caption(String, String), ended(String), interrupted(String)
         case status(String, String), captionDone(String, String)
+
+        var playbackID: String? {
+            switch self {
+            case .speaking(let id), .audio(let id, _), .caption(let id, _), .ended(let id), .interrupted(let id),
+                .captionDone(let id, _):
+                return id
+            default: return nil
+            }
+        }
     }
 
     static func setup(video: Bool) -> Object {
@@ -112,7 +121,8 @@ struct SpeechOnset {
     // After a typed correction, avoid forwarding only the tail of a
     // sentence that started while microphone transmission was suspended.
     var considering: Bool { !talking && voiced > 0 }
-    var recentlyVoiced: Bool { lastVoice != nil && quiet < 360 * 32 }
+    var quietMS: Int { quiet / 32 }
+    var recentlyVoiced: Bool { lastVoice != nil && quietMS < 360 }
 
     mutating func receive(_ data: Data, at now: ContinuousClock.Instant = .now) -> Bool {
         guard !data.isEmpty, data.count <= 640, data.count.isMultiple(of: 2) else { return false }
@@ -156,7 +166,13 @@ struct Utterance {
     private var followingID: String?
     private var endRequestedAt: Int?
     private var endSent = false
-    private var requireItemID = false
+    // With two local utterances awaiting one recognizer, silence alone
+    // cannot tell which one an incoming final describes.
+    private enum Boundary { case ordinary, revised, indistinct }
+    private var boundary = Boundary.ordinary
+    private var unboundAtFirstPacket = false
+    var unresolved: Bool { boundary == .indistinct }
+    var revised: Bool { boundary == .revised }
 
     // A manual boundary is only a request to finish recognition. Never
     // turn a partial into a goal, and never mark the next utterance.
@@ -189,6 +205,14 @@ struct Utterance {
     // Extra speech invalidates the early text instead of concatenating
     // commands or granting permission to an incomplete instruction.
     mutating func finish(_ id: String, text: String, gate: SpeechOnset) -> Decision {
+        // A stop may revoke a task even when two turns cannot be
+        // separated. No positive instruction has that exception.
+        if hearing, boundary != .ordinary, !completed.contains(id), Commands.stop(text) {
+            invalidate()
+            retire(id)
+            return .deliver(text)
+        }
+        if boundary == .indistinct { retire(id) }
         guard pending == nil, hearing, accepts(id) else { return .waiting }
         guard recentAudio, !text.trimmed.isEmpty else {
             _ = complete(id)
@@ -203,6 +227,16 @@ struct Utterance {
     }
 
     mutating func advance(_ gate: SpeechOnset) -> Decision {
+        // An id first seen during onset detection may already belong
+        // to the correction. Never treat it as proof of the older item.
+        if recentAudio && gate.considering && active == nil { unboundAtFirstPacket = true }
+        if gate.quietMS >= 60 { unboundAtFirstPacket = false }
+        // If both bursts were merged into an old item, release the
+        // microphone turn with a visible warning, never an instruction.
+        if (unresolved || (revised && active == nil)) && gate.quietMS >= 4000 {
+            invalidate()
+            return .waiting
+        }
         guard let pending else { return .waiting }
         if gate.voicedBytes - pending.at >= SpeechOnset.confirmationMS * 32 {
             let next = followingID
@@ -223,15 +257,22 @@ struct Utterance {
     }
 
     mutating func onset() -> Bool {
-        // Once the recognizer was explicitly asked to finish, a new
-        // onset retires the old item even if its final has not arrived.
-        if endSent {
+        // An onset rearms only after 360 ms of silence followed by
+        // sustained voice. The old final may still be in flight even
+        // without a manual end marker. Retire its id before rebinding.
+        var next: String?
+        if recentAudio {
+            let identified = active != nil && !unresolved && !unboundAtFirstPacket
+            next = followingID
+            followingID = nil
             invalidate()
-            requireItemID = true
+            boundary = identified ? .revised : .indistinct
         }
         recentAudio = true
         voiceAt = Stopwatch()
-        return start("")
+        let began = start("")
+        if let next { _ = start(next) }
+        return began
     }
 
     // The service can start preparing another transcription while the
@@ -239,11 +280,21 @@ struct Utterance {
     // a task. The first 80 ms of real audio still preempt it synchronously.
     mutating func startRemote(_ id: String, gate: SpeechOnset) -> Bool {
         guard hearing || gate.recentlyVoiced else { return false }
+        // A server start can precede the local 80 ms decision. Keep
+        // the old identity until the microphone confirms the new one.
+        if recentAudio && gate.considering, let active, !id.isEmpty, id != active, pending == nil {
+            return false
+        }
         return start(id)
     }
 
     mutating func start(_ id: String) -> Bool {
         guard !completed.contains(id) else { return false }
+        if unresolved && !id.isEmpty {
+            if let active, active != id { retire(active) }
+            active = id
+            return false
+        }
         if pending != nil {
             if !id.isEmpty, id != active, id != followingID {
                 if let followingID { completed.insert(followingID) }
@@ -297,12 +348,14 @@ struct Utterance {
         recentAudio = false
         endRequestedAt = nil
         endSent = false
-        requireItemID = false
+        boundary = .ordinary
+        unboundAtFirstPacket = false
         voiceAt = nil
     }
 
     private func accepts(_ id: String) -> Bool {
-        (!requireItemID || !id.isEmpty) && !completed.contains(id) && (id.isEmpty || active == nil || active == id)
+        boundary != .indistinct && (boundary == .ordinary || !id.isEmpty)
+            && !completed.contains(id) && (id.isEmpty || active == nil || active == id)
     }
 }
 

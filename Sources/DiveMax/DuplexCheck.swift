@@ -364,7 +364,64 @@ import AppKit
         }
     }
 
+    // The first server item is still open when the user speaks again.
+    // Record the admission boundary before any planner can see the text.
+    static func pendingCorrection(_ port: UInt16) async throws {
+        let options = LiveOptions(
+            vendor: .seed, model: LiveVendor.seed.model,
+            gateway: "ws://127.0.0.1:\(port)/revised", shareImage: true, shareAudio: true)
+        let session = try DuplexSession(
+            options: options, scope: "studio", picture: LivePicture(studio: Studio()), validate: {})
+        defer { session.close() }
+        var finals = [String](), partials = [String]()
+        var played = Data(), captions = [String]()
+        session.onPCM = { played.append($0) }
+        session.onCaption = { captions.append($0) }
+        session.onFinal = { [weak session] text, turn in
+            finals.append(text)
+            // Stand in for a fresh read-only answer. Native audio that
+            // arrived before the corrected transcript is not its source.
+            guard let session, !session.canAnswerNatively else { return }
+            session.report("已收到新问题", for: turn)
+        }
+        session.onPartial = { partials.append($0) }
+        let timer = Stopwatch()
+        session.start()
+        while !session.connected && session.open && timer.ms < 5000 { try await sleepMS(10) }
+        guard session.connected else { throw DiveError("本机转写回放连接失败") }
+        let voiced = Data(repeating: 12, count: 640), quiet = Data(count: 640)
+        func play(_ data: Data, packets: Int) async throws {
+            for _ in 0..<packets {
+                guard session.open else { throw DiveError("本机转写回放意外中断") }
+                session.push(data)
+                try await sleepMS(20)
+            }
+        }
+        try await play(voiced, packets: 12)
+        try await play(quiet, packets: 24)
+        guard partials == ["旧请求"], finals.isEmpty else { throw DiveError("未收到首句暂定事件") }
+        try await play(voiced, packets: 12)
+        try await play(quiet, packets: 30)
+        let wait = Stopwatch()
+        while session.open && session.receivedBytes < 3200 && wait.ms < 1200 { try await sleepMS(15) }
+        session.close()
+        await session.waitUntilClosed()
+        print(
+            "pending correction", partials, "admitted", finals, "captions", captions,
+            "received", session.receivedBytes, "played", played.count)
+        guard partials == ["旧请求", "现在是什么画面？"], finals == ["现在是什么画面？"], session.turnCount == 1 else {
+            throw DiveError("定稿迟到时误收旧请求或丢失修正")
+        }
+        guard captions == ["已收到新问题"], played == Data(repeating: 7, count: 640),
+            session.receivedBytes == 3200, session.feedbackCount == 1
+        else { throw DiveError("前后两次回复的音频或字幕混淆") }
+        print("PASS · only the correction reached the planner, only its verified reply played")
+    }
+
     static func run(port: UInt16? = nil, interrupt: Bool = false) async throws {
+        if let port, CommandLine.arguments.contains("--pending-correction") {
+            return try await pendingCorrection(port)
+        }
         let desk = Workbench()
         desk.mode = .cloud
         desk.cloud.shareAudio = true

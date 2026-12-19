@@ -36,6 +36,7 @@ python3 -IB Scripts/report.py
 "$cli" --arena-check --report
 "$cli" --bench
 python3 -IB Scripts/check-endpoint.py
+python3 -IB Scripts/check-overlap.py
 if [[ $pairs == 1 ]]; then
     # Exercise comparison adapters with local replies. Never enable --cloud here.
     # Keep the ordinary gate offline on a fresh checkout.

@@ -590,18 +590,19 @@ private func microphoneBuffer(milliseconds: Int, voiced: Bool = true) throws -> 
 @MainActor @Test func realMicDecisionAdvancesWithQuietAndStopsOnAnUnconfirmedBurst() async throws {
     let mic = MicrophoneCapture()
     mic.startTap()
-    let decision = ContinuousClock.now
-    let feed = Task { @MainActor in
+    try await MicrophoneCapture.$current.withValue(mic.turn) {
+        // A solitary scheduled packet can go stale while the main actor
+        // runs unrelated tests. Check all three states in the same turn.
+        // The approval tests separately exercise asynchronous delivery.
+        #expect(throws: MicrophoneCapture.Interrupted.self) { try MicrophoneCapture.checkInput() }
+        let decision = ContinuousClock.now
         _ = mic.receive(Data(count: 640))
         mic.finishBuffer(through: .now)
-    }
-    try await MicrophoneCapture.$current.withValue(mic.turn) {
         try await MicrophoneCapture.waitForOnset(since: decision)
         try MicrophoneCapture.checkInput()
         _ = mic.receive(audioPacket)
         #expect(throws: MicrophoneCapture.Interrupted.self) { try MicrophoneCapture.checkInput() }
     }
-    await feed.value
 }
 
 @Test func delayedDeviceBatchPreservesCaptureOrderAcrossMultiplePackets() throws {

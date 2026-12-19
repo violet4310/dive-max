@@ -2,6 +2,28 @@ import AVFoundation
 import Foundation
 import os
 
+/// A hardware callback can produce less than 20 ms of PCM. Size the
+/// recognition prefix by media duration so a rapid correction does not
+/// lose its initial consonants on devices with short callbacks.
+struct AudioPreroll {
+    private var pcm = Data()
+    private static let limit = 260 * 32
+
+    mutating func append(_ packet: Data) {
+        pcm.append(packet)
+        if pcm.count > Self.limit { pcm = Data(pcm.suffix(Self.limit)) }
+    }
+
+    mutating func drain(_ send: (Data) -> Void) {
+        for start in stride(from: pcm.startIndex, to: pcm.endIndex, by: 640) {
+            send(pcm.subdata(in: start..<min(start + 640, pcm.endIndex)))
+        }
+        clear()
+    }
+
+    mutating func clear() { pcm.removeAll() }
+}
+
 /// Capture and UI processing run on different threads. A speech onset
 /// must invalidate outstanding actions even if the UI is still drawing a
 /// target. The shared state contains only counters and energy history.

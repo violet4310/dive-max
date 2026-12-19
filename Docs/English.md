@@ -49,6 +49,8 @@ In a [separate timing experiment](Validation.md#画面更新与动作回执的�
 [Matched planner comparison](Comparison.md) runs the upstream Freefall and Opensky loops on the same question, rendered screen and cloud model as Dive Max. These are small, adapter-based experiments with no voice input or live Skydive run.
 
 
+When a new utterance starts before the first transcript is final, build 30 retires the earlier item. If the service merges a long pause and the next phrase into one item, you may need to repeat the full request. A reply without a fresh audio stream identifier can remain text-only. See the [offline replay](Validation.md#上句未定稿时改口).
+
 ## Offline checks
 
 ```sh
