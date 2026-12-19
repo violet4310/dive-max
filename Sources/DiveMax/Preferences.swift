@@ -1,8 +1,10 @@
 import SwiftUI
 import AVFoundation
-import Speech
 
 struct Preferences: View {
+    // The settings host and rendered documentation must allow the same
+    // space for both privacy disclosures, even with every option visible.
+    static let windowSize = CGSize(width: 560, height: 592)
     @ObservedObject var desk: Workbench
     @State private var page: Int
     private let close: () -> Void
@@ -13,7 +15,7 @@ struct Preferences: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 16) {
             Picker("", selection: $page) {
                 Text("权限与控制").tag(0)
                 Text("语音").tag(1)
@@ -32,51 +34,27 @@ struct Preferences: View {
                 if !desk.shortcutsReady { Text("部分快捷键被占用，请使用菜单栏按钮。").foregroundStyle(.orange) }
                 Text("桌面任务运行期间，移动鼠标或按键也会停止。授权后如果系统要求重启，请重新打开同一份应用。").font(.callout).foregroundStyle(Color.soft)
             } else if page == 1 {
-                Text(desk.mode == .cloud && desk.cloud.shareAudio ? "豆包实时听写" : "本机听写").font(.headline)
-                Picker("识别语言", selection: $desk.language) {
-                    Text("中文（普通话）").tag("zh-CN")
-                    Text("English (US)").tag("en-US")
-                }
-                .disabled(desk.mode == .cloud && desk.cloud.shareAudio)
-                Toggle(desk.mode == .cloud ? "连续指令 · 说话可打断" : "连续对话", isOn: $desk.handsFree)
-                    .disabled(desk.mode == .live || (desk.mode == .cloud && !desk.cloud.shareAudio))
-                Text(
-                    desk.mode == .cloud && desk.cloud.shareAudio
-                        ? (desk.handsFree
-                            ? "点麦克风后可连续说。每句新语音会中止旧任务，并重新连接豆包，可能计费。待机时只在内存保留最近 0.32 秒，环境声也可能触发。静候 15 秒后关麦。"
-                            : "语音与控件发给豆包。极速档可提前提交圈图和标签。定稿后精确匹配最多三个点击目标，桌面仍逐步确认。")
-                        : desk.mode == .live
-                            ? "实时模式按任务连接。点麦克风开始，停顿或再点一次提交，说「停止」退出。本机听写仍用于核对指令。"
-                            : "点麦克风开始，停顿约一秒结束输入，收到最终听写结果后提交。连续对话会在每条指令后重新聆听，点停止或说「停止」结束。"
-                )
-                .font(.callout).foregroundStyle(Color.soft)
-                Toggle("播报结果", isOn: $desk.speak).disabled(desk.handsFree)
+                Text("胜算云 · 实时语音").font(.headline)
+                Text("仅在云端 API 模式下启用，点麦克风后才发送声音。关闭麦克风或按 ⌃⌥. 可停止。").font(.callout).foregroundStyle(Color.soft)
+                Toggle("允许向胜算云发送麦克风音频", isOn: $desk.cloud.shareAudio).disabled(desk.mode != .cloud)
+                Toggle("连续对话 · 说话可打断", isOn: $desk.handsFree)
+                    .disabled(desk.mode != .cloud || !desk.cloud.shareAudio)
                 Divider()
-                permission("麦克风", "首次点击麦克风时申请", desk.access.mic, "Microphone")
-                if desk.mode == .cloud && desk.cloud.shareAudio {
-                    Label("云端实时语音不需要系统听写权限", systemImage: "checkmark.shield").font(.callout).foregroundStyle(
-                        Color.mintLight)
-                    Text("等待下一句时，当前任务可能仍在共享选中窗口。按 ⌃⌥. 或点停止可关闭麦克风并中止连接。").font(.callout).foregroundStyle(Color.soft)
-                } else {
-                    permission(
-                        "兼容听写权限", "仅旧识别接口需要。已安装的 SpeechAnalyzer 语言包可直接使用。", desk.access.speech, "SpeechRecognition")
-                    Text("如果系统不支持离线听写，请先在系统设置的键盘页面开启对应语言的听写，或使用文字指令。").font(.callout).foregroundStyle(Color.soft)
-                }
+                Toggle("实时播报 · 使用回声消除", isOn: $desk.speak)
+                    .disabled(!desk.handsFree || !desk.cloud.shareAudio)
+                Toggle("边听边规划 · 允许提前发送暂定转写和当前画面", isOn: $desk.cloud.prepareWhileSpeaking)
+                    .disabled(!desk.handsFree || !desk.cloud.shareAudio)
+                Toggle("整句复核 · 另发当句语音给胜算云 ASR，另计费", isOn: $desk.cloud.checkTranscript)
+                    .disabled(!desk.handsFree || !desk.cloud.shareAudio)
+                Text("只发送已启用的画面。每句可提前调用一次任务 API，可能额外计费。定稿后核对内容与画面，才允许执行。空闲 75 秒或通话满 10 分钟自动断开。")
+                    .font(.callout).foregroundStyle(Color.soft).fixedSize(horizontal: false, vertical: true)
+                permission("麦克风", "首次点击麦克风时申请，无需系统听写", desk.access.mic, "Microphone")
             } else {
                 Picker("复杂指令", selection: $desk.mode) {
                     ForEach(Workbench.Mode.allCases, id: \.self) { mode in Text(mode.rawValue).tag(mode) }
                 }.pickerStyle(.segmented)
                 if desk.mode == .cloud {
                     cloudPreferences
-                } else if desk.mode == .local {
-                    Label(LocalFiles.installed == nil ? "未检测到本机模型" : "本机 · BGE + Qwen3", systemImage: "cpu")
-                        .font(.headline).foregroundStyle(Color.mintLight)
-                    Text("常用指令直接执行。BGE 先匹配中文语义，难以区分时再加载 Qwen3 1.7B。从可见控件中选目标，语音定稿前只计算候选。首次加载可能较慢，空闲 90 秒后释放。桌面操作仍需确认。")
-                        .foregroundStyle(Color.soft).lineSpacing(4)
-                    Text("试试在画布说「我想换成金黄色的沙漠」或「哪儿可以调整月亮」。")
-                    if LocalFiles.installed == nil {
-                        Text("请从项目目录的 dist 打开应用，并按说明安装本机模型。").foregroundStyle(.orange)
-                    }
                 } else if desk.mode == .live {
                     livePreferences
                 } else if desk.mode == .off {
@@ -91,7 +69,7 @@ struct Preferences: View {
                         Text("模型名")
                         TextField("服务提供的模型 ID", text: $desk.model.model)
                         Text("API 密钥 · 仅保留在本次进程内")
-                        SecureField("本地免密接口可留空", text: $desk.model.token)
+                        SecureField("服务 API 密钥", text: $desk.model.token)
                         HStack {
                             Toggle("流式建议", isOn: $desk.model.stream)
                             Spacer()
@@ -109,25 +87,44 @@ struct Preferences: View {
             }
         }
         .toggleStyle(.switch).tint(Color.mintLight).textFieldStyle(.roundedBorder).padding(24)
-        .frame(width: 530, height: 540, alignment: .topLeading).foregroundStyle(.white)
+        .frame(width: Self.windowSize.width, height: Self.windowSize.height, alignment: .topLeading).foregroundStyle(
+            .white
+        )
         .background(Color.night).preferredColorScheme(.dark).onAppear { desk.refresh() }.onExitCommand(perform: close)
     }
     private var cloudPreferences: some View {
-        VStack(alignment: .leading, spacing: 13) {
+        VStack(alignment: .leading, spacing: 11) {
             Label("胜算云  ·  router.shengsuanyun.com", systemImage: "cloud")
                 .foregroundStyle(Color.mintLight).font(.headline)
             Picker("文字与视觉", selection: $desk.cloud.model) {
-                ForEach(CloudSettings.available, id: \.self) { item in Text(item).tag(item) }
+                ForEach([CloudSettings.automatic, CloudSettings.deliberate] + CloudSettings.available, id: \.self) {
+                    item in Text(item).tag(item)
+                }
             }
+            .help("深入复核只在表单或更正开关的文字判断冲突时启用，可能增加延迟和费用。")
             SecureField(CloudSettings.present ? "已检测到同一服务的配置 · 可填新密钥覆盖" : "胜算云 API 密钥", text: $desk.cloud.token)
-            Text("明确的文字指令直接执行。复杂请求会发给上方模型，使用流式回复。画布任务会附带海报。桌面默认只发送控件文字和最近步骤。")
-                .foregroundStyle(Color.soft).font(.callout).lineSpacing(3)
+            HStack {
+                Toggle("记住同一窗口最近 5 轮任务", isOn: $desk.cloud.remember)
+                Spacer()
+                Button("清除记忆") {
+                    desk.stop()
+                    desk.memory.clear()
+                }.buttonStyle(QuietButton())
+            }
+            Text("自动模式用 Qwen4 Max 规划，Flash 快答，可由 Gemini 复核。\n任务记忆保留 10 分钟。连续共享默认缓存最近 30 秒内的 3 帧。")
+                .foregroundStyle(Color.soft).font(.callout).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             Divider()
             Toggle("实时语音 · 豆包 Seed Realtime", isOn: $desk.cloud.shareAudio)
             Toggle("共享所选桌面窗口图像", isOn: $desk.cloud.shareWindow)
-            Text("点麦克风才发送音频和控件。共享画面随变化更新。语音圈图还会将文字和图片交给上方视觉模型定位。连续指令在「语音」页开启。")
-                .foregroundStyle(Color.soft).font(.callout).lineSpacing(3)
-            Text("服务可能计费。预览也会调用 API，使用前请避开私密内容。")
+            Toggle("按时间回看 · 30 秒内最多 60 帧", isOn: $desk.cloud.indexFrames)
+                .disabled(!desk.cloud.remember)
+                .help("只在内存中保留发过的画面。试试「回看五秒前的画面，当时选了什么？」或「共享的第 8 帧里有什么？」")
+            Toggle("实验 · 允许逐次确认后点击图形轮廓", isOn: $desk.cloud.allowVisualAreas)
+                .disabled(!desk.cloud.shareWindow)
+                .help("系统未识别的图形也可能触发操作。仅在无敏感内容的窗口使用，每次核对高亮位置。")
+            Text("复杂任务会发送原话和可见控件。共享开启后会发送窗口图像。\n点麦克风开始传送声音，连续对话时同步发送已共享的变化帧。")
+                .foregroundStyle(Color.soft).font(.callout).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            Text("预览也可能调用 API。规划和核对可多次计费，请避开私密内容。")
                 .font(.callout).foregroundStyle(.orange)
         }
     }
@@ -153,17 +150,8 @@ struct Preferences: View {
                 desk.liveOptions.hasEnvironmentKey ? "使用官方地址与环境变量中的密钥 · 可覆盖" : "API 密钥 · 关闭应用即清空",
                 text: $desk.liveOptions.token)
             Divider()
-            HStack {
-                Toggle("共享语音", isOn: $desk.liveOptions.shareAudio)
-                Spacer()
-                Toggle("共享画布或选中窗口", isOn: $desk.liveOptions.shareImage)
-            }
-            Label(
-                desk.liveOptions.vendor == .gemini ? "16 kHz 单声道 · 秒级画面更新" : "24 kHz 单声道 · 动态图像输入",
-                systemImage: "waveform"
-            )
-            .foregroundStyle(Color.mintLight).font(.callout)
-            Text("复杂指令会发送原话、控件文字和最近步骤。打开共享后，点击麦克风即开始传输所选内容，可能包含个人信息。文字任务也会发送已启用的画面。服务商可能计费。停止或任务结束即断开。")
+            Toggle("共享画布或选中窗口", isOn: $desk.liveOptions.shareImage)
+            Text("此适配器可通过实时连接发送文字和变化画面。麦克风输入统一在云端 API 中开启。仅向你指定的服务发送原话、控件和所选画面。")
                 .font(.system(size: 12)).foregroundStyle(Color.soft).lineSpacing(3).fixedSize(
                     horizontal: false, vertical: true)
         }

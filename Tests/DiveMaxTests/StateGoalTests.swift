@@ -1,0 +1,801 @@
+import Foundation
+import Testing
+
+@testable import DiveMax
+
+private let filters = Scene(
+    scope: "a",
+    nodes: [
+        Node(id: 4, label: "Circle", kind: .toggle, state: "on"),
+        Node(id: 8, label: "Triangle", kind: .toggle, state: "off"),
+        Node(id: 12, label: "Square", kind: .toggle, state: "on"),
+        Node(id: 17, label: "Show selected", kind: .button),
+    ])
+private let targets = ##"{"scope":"group","states":{"#4":"keep","#8":"on","#12":"off"},"first":"#8","after":"#17"}"##
+
+@Test func goalComparisonCoversPreservationAndOrder() throws {
+    let desired = try #require(try StateGoals(targets, scene: filters))
+    #expect(desired.desired == ["Circle": "on", "Triangle": "on", "Square": "off"])
+    try desired.check(Intent(.click, "#8"), scene: filters, effects: [])
+    for id in ["#12", "#4", "#17"] {
+        #expect(throws: AgentRun.Revision.self) {
+            try desired.check(Intent(.click, id), scene: filters, effects: [])
+        }
+    }
+    #expect(throws: DiveError.self) {
+        try StateGoals(targets.replacingOccurrences(of: "#4", with: "#5"), scene: filters)
+    }
+    #expect(throws: DiveError.self) {
+        try desired.confirm(scene: filters, effects: [], hidden: [])
+    }
+}
+
+@Test func disagreementRequiresWholeCandidateAndBoundNames() throws {
+    let desired = try #require(try StateGoals(targets, scene: filters))
+    let alternative = ["Circle": "off", "Triangle": "on", "Square": "on"]
+    let disputed = ["Circle", "Square"]
+    let chosen = try desired.resolving(
+        disputed, against: alternative, reply: #"{"required":{"Circle":"off","Square":"on"}}"#)
+    #expect(chosen.desired == alternative)
+    for reply in [
+        #"{"required":{"Circle":"off","Square":"off"}}"#,
+        #"{"required":{"Circle":"off"}}"#,
+        #"{"required":{"Circle":"unclear","Square":"on"}}"#,
+        #"{"required":{"Circle":"off","Square":"on"},"op":"click"}"#,
+    ] {
+        #expect(throws: DiveError.self) { try desired.resolving(disputed, against: alternative, reply: reply) }
+    }
+}
+
+@Test func priorViewFactsOnlyApplyToHiddenUnchangedControls() throws {
+    let button = filters.nodes[3]
+    var now = filters
+    now.nodes[3].state = "selected"
+    now.nodes.remove(at: 1)
+    let history = HiddenState.filtered(from: filters.nodes, by: button, now: now)
+    #expect(history.map(\.label) == ["Triangle"])
+    let proof = #"{"status":"met","summary":"ok","proof":["V17-selected","H2-off"]}"#
+    #expect(try TaskVerdict(proof, scene: now, effects: [], hidden: history).status == .met)
+    #expect(throws: DiveError.self) { try TaskVerdict(proof, scene: now, effects: []) }
+    now.nodes[0].state = "off"
+    #expect(HiddenState.filtered(from: filters.nodes, by: button, now: now).isEmpty)
+    #expect(HiddenState.filtered(from: filters.nodes, by: button, now: filters).isEmpty)
+}
+
+@MainActor @Test func aVerifiedPreviousChangeFollowsItsNameAndState() async throws {
+    let memory = TaskMemory()
+    _ = memory.recall("a")
+    let effect = TaskEffect(
+        id: 1, operation: "click", target: "Square", effect: "changed", verified: true, postState: "on")
+    memory.save(scope: "a", goal: "Adjust the picture", result: "interrupted", effects: [effect])
+    #expect(memory.snapshot("a").last?["lastTarget"] == "Square")
+    #expect(memory.snapshot("a").last?["lastState"] == "on")
+    #expect(memory.snapshot("b").isEmpty)
+    #expect(!ModelIntent.singleChoice("选中刚才那一项"))
+    #expect(Commands.cloudAgenda("点击上一条") == nil)
+    #expect(Commands.cloudAgenda("输入「点击上一条」") == [.action(Intent(.type, "点击上一条"))])
+}
+
+@MainActor @Test func directExecutionContributesOnlyVerifiedClicks() async throws {
+    let memory = TaskMemory()
+    let pilot = Pilot(), studio = Studio()
+    pilot.submit("点击月亮", to: studio, options: RunOptions(pace: .fast, memory: memory))
+    try await waitUntil { !pilot.active }
+    let previous = memory.snapshot("studio")
+    #expect(previous.last?["lastTarget"] == "月亮")
+    #expect(previous.last?["lastState"] == "off")
+    pilot.submit("把标题改成「仅限这次输入」", to: studio, options: RunOptions(pace: .fast, memory: memory))
+    try await waitUntil { !pilot.active }
+    #expect(memory.snapshot("studio") == previous)
+}
+
+@Test func aDestinationConflictNeedsFreshSupport() throws {
+    let original = targets.replacingOccurrences(of: "#17", with: "")
+    let group = try #require(try StateGoals(original, scene: filters))
+    #expect(throws: DiveError.self) {
+        try group.confirmingButton("Show selected", scene: filters, reply: ##"{"after":"#8"}"##)
+    }
+    let new = try group.confirmingButton("Show selected", scene: filters, reply: ##"{"after":"#17"}"##)
+    #expect(new.destination == "Show selected")
+}
+
+@Test func numericActionsRequireAnExactIntegerAndNativeIdentity() throws {
+    let control = Node(id: 7, label: "Stroke", kind: .number, state: "1")
+    let page = Scene(scope: "canvas", nodes: [control])
+    let reply = ##"{"op":"adjust","value":"#7","to":"12","name":"Stroke","expect":"new width"}"##
+    let proposal = try TaskProposal(reply, scene: page)
+    #expect(proposal.action == Intent(.adjust, "#7", amount: 12))
+    #expect(proposal.action.changesUI && proposal.action.targeted)
+    if case .ask = Policy.review(proposal.action, target: control, viaModel: true, sandbox: false) {
+    } else {
+        Issue.record("number change must be reviewed")
+    }
+    for value in ["12.4", "1", "1200000", "3e8", "045", ""] {
+        #expect(throws: DiveError.self) {
+            try TaskProposal(reply.replacingOccurrences(of: "12", with: value), scene: page)
+        }
+    }
+    #expect(throws: DiveError.self) {
+        try TaskProposal(
+            reply, scene: Scene(scope: "canvas", nodes: [Node(id: 7, label: "Stroke", kind: .field, state: "empty")]))
+    }
+    #expect(throws: DiveError.self) {
+        try HTTPPlanner.parseAction(##"{"op":"adjust","value":"#7"}"##, scene: page)
+    }
+}
+
+@Test func repeatedNavigationRequiresChangedControlsAndPageContent() {
+    let key = Node(id: 1, label: "Next", kind: .button)
+    let commit = Node(id: 5, label: "Confirm", kind: .button)
+    let before = [
+        key, commit, Node(id: 3, label: "April", kind: .label), Node(id: 4, label: "Option A", kind: .button),
+    ]
+    let after = [key, commit, Node(id: 3, label: "May", kind: .label), Node(id: 4, label: "Option B", kind: .button)]
+    let page = ViewProgress(button: key, nodes: before)
+    #expect(!page.permits(key, now: before))
+    #expect(!page.permits(key, now: [key, commit, after[2], before[3]]))
+    #expect(page.permits(key, now: after))
+    #expect(!ViewProgress(button: commit, nodes: before).permits(commit, now: after))
+}
+
+@Test func reopeningAPickerRequiresAChangedValueAndCannotResubmit() {
+    var original = Node(id: 4, label: "Options", kind: .field, state: "picker", valueRevision: 10)
+    let prior = ViewProgress(button: original, nodes: [original])
+    #expect(!prior.permits(original, now: [original]))
+    var updated = original
+    updated.valueRevision = 11
+    #expect(prior.permits(updated, now: [updated]))
+    updated.valueRevision = nil
+    #expect(!prior.permits(updated, now: [updated]))
+    original = Node(id: 4, label: "Submit", kind: .field, state: "picker", valueRevision: 10)
+    updated = original
+    updated.valueRevision = 11
+    #expect(!ViewProgress(button: original, nodes: [original]).permits(updated, now: [updated]))
+}
+
+@Test func pageTraversalRequiresExclusiveSelectionAndFreshContent() {
+    var first = Node(
+        id: 1, label: "Page A", kind: .button, frame: CGRect(x: 0, y: 1, width: 44, height: 22), state: "selected")
+    var next = Node(id: 2, label: "Page B", kind: .button, frame: CGRect(x: 46, y: 1, width: 44, height: 22))
+    let prior = [first, next, Node(id: 3, label: "Size", kind: .label)]
+    next.state = "selected"
+    var page = Scene(scope: "list", nodes: [first, next, Node(id: 3, label: "Quantity", kind: .label)])
+    #expect(!ViewProgress.switchedSection(prior[1], before: prior, after: page))
+    first.state = ""
+    page.nodes[0] = first
+    #expect(ViewProgress.switchedSection(prior[1], before: prior, after: page))
+    page.truncated = true
+    #expect(!ViewProgress.switchedSection(prior[1], before: prior, after: page))
+    page.truncated = false
+    page.nodes[2] = prior[2]
+    #expect(!ViewProgress.switchedSection(prior[1], before: prior, after: page))
+}
+
+@Test func submissionCannotReplaceOrContradictTheVerifiedForm() throws {
+    let goal = try #require(try StateGoals(targets, scene: filters))
+    var before = filters.nodes
+    before[1].state = "on"
+    before[2].state = "off"
+    let effects = [
+        TaskEffect(id: 1, operation: "click", target: "Triangle", effect: "on", verified: true, postState: "on"),
+        TaskEffect(id: 2, operation: "click", target: "Square", effect: "off", verified: true, postState: "off"),
+        TaskEffect(id: 3, operation: "click", target: "Show selected", effect: "updated", verified: false),
+    ]
+    let new = Scene(scope: "a", nodes: [Node(id: 2, label: "Saved", kind: .label)])
+    try goal.confirmSubmission(before: before, scene: new, effects: effects)
+    #expect(throws: DiveError.self) {
+        try goal.confirmSubmission(before: filters.nodes, scene: new, effects: effects)
+    }
+    #expect(throws: DiveError.self) {
+        try goal.confirmSubmission(before: before, scene: filters, effects: effects)
+    }
+    #expect(throws: DiveError.self) {
+        try goal.confirmSubmission(before: before, scene: new, effects: Array(effects.dropFirst()))
+    }
+}
+
+@Test func retainVisualDifferencesEvenWithIdenticalLabels() {
+    let before = [Node(id: 4, label: "R", kind: .label), Node(id: 8, label: "S", kind: .label)]
+    let after = [Node(id: 12, label: "R", kind: .toggle), Node(id: 15, label: "S", kind: .toggle)]
+    #expect(!ViewProgress.changedReadingSurface(before: before, after: Scene(scope: "a", nodes: before)))
+    #expect(ViewProgress.changedReadingSurface(before: before, after: Scene(scope: "a", nodes: after)))
+    #expect(
+        !ViewProgress.changedReadingSurface(before: before, after: Scene(scope: "a", nodes: after, truncated: true)))
+}
+
+@Test func fixedModelsCannotSilentlyRouteDisputedWorkElsewhere() throws {
+    var config = CloudSettings()
+    config.token = "fixture"
+    let auto = try config.chatOptions(studio: false, goal: "请按照要求设置所有选项")
+    #expect(auto.disputeModel != nil && auto.endpoint == CloudSettings.chat)
+    for name in CloudSettings.available {
+        config.model = name
+        let chosen = try config.chatOptions(studio: false, goal: "请按照要求设置所有选项")
+        #expect(chosen.model == name && chosen.disputeModel == nil)
+    }
+}
+
+@Test func reviewSeesTheEntireProspectiveFormAndExpiresWhenTermsChange() throws {
+    var scene = filters
+    scene.nodes[3] = Node(id: 17, label: "Save", kind: .button)
+    scene.nodes.append(Node(id: 21, label: "Total 20", kind: .label))
+    let raw = ##"{"op":"set","states":[{"id":"#8","name":"Triangle","to":"on"}],"after":{"id":"#17","name":"Save"}}"##
+    var plan = try ControlPlan(raw, scene: scene)
+    let data = try #require(plan.submission?.data(using: .utf8))
+    let review = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let table = try #require(review["switchProjection"] as? [[String: String]])
+    #expect(table.map { $0["before"] } == ["on", "off", "on"])
+    #expect(table.map { $0["atPress"] } == ["on", "on", "on"])
+    #expect((review["states"] as? [[String: String]])?.count == 1)
+    #expect(try plan.next(in: scene) == Intent(.click, "#8"))
+    scene.nodes[1].state = "on"
+    scene.nodes[4] = Node(id: 21, label: "Total 40", kind: .label)
+    #expect(throws: AgentRun.Stale.self) { try plan.next(in: scene) }
+    scene.nodes[4] = Node(id: 41, label: "Total 20", kind: .label)
+    #expect(try plan.next(in: scene) == Intent(.click, "#17"))
+    scene.nodes[2] = Node(id: 12, label: "password", kind: .toggle, state: "off")
+    #expect(throws: DiveError.self) { try ControlPlan(raw, scene: scene) }
+}
+
+@Test func priorIndependentReviewMustCoverEveryRowAndTheExactLastPress() throws {
+    var scene = filters
+    scene.nodes[3] = Node(id: 17, label: "Save", kind: .button)
+    let change =
+        ##"{"op":"set","states":[{"id":"#8","name":"Triangle","to":"on"},{"id":"#12","name":"Square","to":"off"}],"after":{"id":"#17","name":"Save"}}"##
+    let plan = try ControlPlan(change, scene: scene)
+    let complete = targets.dropLast() + #","consent":"explicit"}"#
+    let review = try #require(try StateGoals(String(complete), scene: scene))
+    #expect(review.reviewedSubmission(plan))
+    let missing = try #require(try StateGoals(targets, scene: scene))
+    #expect(!missing.reviewedSubmission(plan))
+    let other = try #require(try StateGoals(complete.replacingOccurrences(of: "off", with: "keep"), scene: scene))
+    #expect(!other.reviewedSubmission(plan))
+    let resolved = try other.resolving(["Square"], against: review.desired, reply: #"{"required":{"Square":"off"}}"#)
+    #expect(!resolved.reviewedSubmission(plan))
+    let reconfirmed = try review.confirmingButton("Save", scene: scene, reply: ##"{"after":"#17"}"##)
+    #expect(!reconfirmed.reviewedSubmission(plan))
+}
+
+@Test func previousFactsMatchOnWholeNamesAndIgnoreAmbiguity() throws {
+    let earlier: [[String: Any]] = [
+        [
+            "pastText": [
+                "East: 24 minutes", "Easton: 40 minutes", "Port Royal · open", "Slot: status", "Password: redacted",
+            ]
+        ]
+    ]
+    let names = ["East", "Port", "Port Royal", "Slot", "SLOT", "Password"].enumerated().map {
+        Node(id: $0.offset + 1, label: $0.element, kind: .button)
+    }
+    let linked = ViewNotes.references(earlier, for: names)
+    #expect(linked.count == 1)
+    #expect(linked.first?["name"] as? String == "East")
+    #expect(linked.first?["observedPreviously"] as? [String] == ["East: 24 minutes"])
+}
+
+@Test func anIndependentReplacementCanOnlyVetoAnAction() throws {
+    let scene = Scene(
+        scope: "room",
+        nodes: [
+            Node(id: 1, label: "Blue", kind: .button, state: "selected"), Node(id: 2, label: "Green", kind: .button),
+            Node(id: 3, label: "Orange", kind: .button), Node(id: 4, label: "Confirm", kind: .button),
+        ])
+    #expect(SelectionReview.applies(goal: "Actually pick a different hue instead", scene: scene, previous: "Blue"))
+    #expect(!SelectionReview.applies(goal: "Tell me about this", scene: scene, previous: "Blue"))
+    #expect(!SelectionReview.applies(goal: "换成稍深的颜色", scene: scene, previous: "Orange"))
+    let chosen = try #require(try SelectionReview(##"{"kind":"select","id":"#3","name":"Orange"}"##, in: scene))
+    try chosen.check(Intent(.click, "#3"))
+    try chosen.check(Intent(.answer, "请核对要求"))
+    #expect(throws: AgentRun.Revision.self) { try chosen.check(Intent(.click, "#2")) }
+    #expect(throws: AgentRun.Revision.self) { try chosen.check(Intent(.type, "anything")) }
+    for row in [scene.nodes[0], scene.nodes[3]] {
+        let data = try HTTPPlanner.json(["kind": "select", "id": "#\(row.id)", "name": row.label])
+        #expect(throws: DiveError.self) { try SelectionReview(data, in: scene) }
+    }
+    #expect(throws: DiveError.self) {
+        try SelectionReview(##"{"kind":"select","id":"#2","name":"Orange"}"##, in: scene)
+    }
+    #expect(try SelectionReview(#"{"kind":"other"}"#, in: scene) == nil)
+}
+
+@Test func iconNavigationNeedsContentProgressEvenIfTheStripReflows() {
+    let forward = Node(id: 1, label: "›", kind: .button, frame: CGRect(x: 82, y: 2, width: 15, height: 20))
+    let before = [
+        forward, Node(id: 2, label: "A", kind: .label), Node(id: 3, label: "1", kind: .button, state: "selected"),
+        Node(id: 4, label: "2", kind: .button),
+    ]
+    let old = ViewProgress(button: forward, nodes: before)
+    var current = before
+    current[0].frame.origin.x += 18
+    #expect(!old.permits(current[0], now: current))
+    current[0] = forward
+    current[1] = Node(id: 2, label: "B", kind: .label)
+    #expect(!old.permits(forward, now: current))
+    current[2].state = ""
+    current[3].state = "selected"
+    #expect(old.permits(forward, now: current))
+    #expect(!ViewProgress.navigates(Node(id: 11, label: "Submit >", kind: .button)))
+    #expect(!ViewProgress.navigates(Node(id: 12, label: ">", kind: .toggle)))
+}
+
+@Test func comparisonUsesOneRuleOnEveryVisibleCandidate() throws {
+    let labels = ["Clay 3", "Shell", "Leaf", "Flint"]
+    let rows = labels.enumerated().map { Node(id: $0.offset + 1, label: $0.element, kind: .button) }
+    let notes: [[String: Any]] = [
+        [
+            "pastText": [
+                "Leaf · 7.7 m + 0.2 m", "Shell · 3.1 m + 5.8 m", "Clay 3 · 1.1 m + 0.4 m", "Flint · 2.2 m + 1.7 m",
+            ]
+        ],
+        [
+            "pastText": [
+                "Clay 3: 140 g brittle", "Flint: 46 g resilient", "Shell: 80 g resilient", "Leaf: 85 g resilient",
+            ]
+        ],
+    ]
+    let facts = ViewNotes.references(notes, for: rows)
+    let table = try #require(Comparison(matches: facts, scene: Scene(scope: "box", nodes: rows)))
+    let criterion =
+        #"{"kind":"rank","direction":"max","add":["n1","n2"],"subtract":[],"limits":[{"column":"n3","op":"le","value":"85"}],"include":["resilient"],"exclude":[]}"#
+    let goal = "Choose the longest combined length from resilient samples of ≤85 g"
+    let rank = try #require(try table.rank(criterion, goal: goal))
+    let best = rank.best
+    let results = try #require(rank.evidence["rows"] as? [[String: Any]])
+    #expect(results.count == 4 && results.compactMap { $0["eligible"] as? Bool }.filter { $0 }.count == 3)
+    #expect(results.first { $0["name"] as? String == "Shell" }?["score"] as? String == "8.9")
+    #expect(best.label == "Shell")
+    let review = SelectionReview(calculated: rank, among: table)
+    let applied = try #require(review.receipt(for: best))
+    #expect(review.receipt(for: rows[2]) == nil)
+    var after = rows
+    after[1] = Node(id: 22, label: best.label, kind: .button, state: "selected")
+    let confirm = Node(id: 101, label: "Use", kind: .button)
+    #expect(applied.present(in: Scene(scope: "box", nodes: [confirm] + after.reversed())))
+    #expect(applied.forbids(rows[2]) && !applied.forbids(confirm))
+    let observed = try #require(applied.observations(beforePress: [confirm] + after.reversed()))
+    #expect(Set(observed.keys) == Set(labels))
+    #expect(observed["Leaf"]?.count == 2 && observed["Shell"]?.last?.contains("80") == true)
+    let exposed = try HTTPPlanner.json(observed)
+    #expect(!exposed.contains("8.9") && !exposed.contains("eligible") && !exposed.contains("#"))
+    #expect(applied.observations(beforePress: rows) == nil)
+    #expect(applied.observations(beforePress: after + [rows[1]]) == nil)
+    after.removeLast()
+    #expect(applied.observations(beforePress: after) == nil)
+    #expect(!applied.present(in: Scene(scope: "box", nodes: after)))
+    #expect(try table.rank(criterion.replacingOccurrences(of: "max", with: "min"), goal: goal)?.best.label == "Flint")
+    let difference = criterion.replacingOccurrences(of: #""n1","n2"],"subtract":[]"#, with: #""n1"],"subtract":["n2"]"#)
+    #expect(try table.rank(difference, goal: goal)?.best.label == "Leaf")
+    #expect(try table.rank(#"{"kind":"other"}"#, goal: goal) == nil)
+    for (word, change) in [("n2", "n1"), ("85", "84"), ("n3", "n0"), ("max", "mid"), ("resilient", "resil")] {
+        #expect(throws: DiveError.self) {
+            try table.rank(criterion.replacingOccurrences(of: word, with: change), goal: goal)
+        }
+    }
+    let tied = [[String: Any]](
+        rows.map { ["name": $0.label, "observedPreviously": [$0.label + ": 4 + 4", $0.label + ": 25 g resilient"]] })
+    let even = try #require(Comparison(matches: tied, scene: Scene(scope: "box", nodes: rows)))
+    #expect(throws: DiveError.self) { try even.rank(criterion, goal: goal) }
+    var ragged = tied
+    ragged[2]["observedPreviously"] = ["Leaf: 4 + 4"]
+    #expect(Comparison(matches: ragged, scene: Scene(scope: "box", nodes: rows)) == nil)
+}
+
+@Test func anonymousControlsNeedPerClickReviewAndVisibleBounds() throws {
+    let window = CGRect(x: 0, y: 0, width: 240, height: 200)
+    let area = CGRect(x: 20, y: 40, width: 20, height: 20)
+    let title = try #require(AXReader.unnamedChoice("AXRadioButton", frame: area, bounds: window, state: "off"))
+    let node = Node(id: 7, label: title, kind: .toggle, frame: area, state: "off", help: "exclusive", anonymous: true)
+    guard case .ask = Policy.review(Intent(.click, "#7"), target: node, viaModel: false, sandbox: false) else {
+        Issue.record("An unnamed option cannot be pre-authorized")
+        return
+    }
+    #expect(AXReader.unnamedChoice("AXButton", frame: area, bounds: window, state: "off") == nil)
+    #expect(AXReader.unnamedChoice("AXSwitch", frame: area, bounds: window, state: "mixed") == nil)
+    #expect(
+        AXReader.unnamedChoice("AXCheckBox", frame: area.offsetBy(dx: -25, dy: 0), bounds: window, state: "on") == nil)
+    #expect(AXReader.unnamedChoice("AXCheckBox", frame: .zero, bounds: window, state: "on") == nil)
+    let row = try HTTPPlanner.json(
+        ["op": "set", "states": [["id": "#7", "name": title, "to": "on"]]] as [String: Any])
+    var unnamed = node
+    unnamed.help = ""
+    #expect(throws: DiveError.self) { try ControlPlan(row, scene: Scene(scope: "test", nodes: [unnamed])) }
+}
+
+@Test func nativeGraphicNeedsAReviewAndCannotRideOnADifferentApproval() throws {
+    let window = CGRect(x: -120, y: 200, width: 200, height: 400)
+    let area = CGRect(x: -80, y: 240, width: 20, height: 20)
+    let label = try #require(AXReader.graphicName("AXImage", frame: area, bounds: window))
+    let item = Node(id: 7, label: label, kind: .button, frame: area, anonymous: true)
+    #expect(AXReader.graphicName("AXImage", frame: area.offsetBy(dx: 0, dy: -32), bounds: window) == nil)
+    #expect(AXReader.graphicName("AXGroup", frame: window.insetBy(dx: 20, dy: 20), bounds: window) == nil)
+    #expect(AXReader.graphicName("AXImage", frame: area.offsetBy(dx: -75, dy: 0), bounds: window) == nil)
+    #expect(AXReader.graphicName("AXTextField", frame: area, bounds: window) == nil)
+    let page = Scene(
+        scope: "test", nodes: [item, Node(id: 8, label: "Units", kind: .toggle, state: "on")], bounds: window)
+    #expect(page.position(item) == [250, 125])
+    for (via, name) in [(false, "#7"), (true, label), (true, "#8")] {
+        guard case .deny = Policy.review(Intent(.click, name), target: item, viaModel: via, sandbox: false) else {
+            Issue.record("A graphic cannot be pressed by a stale id or label")
+            continue
+        }
+    }
+    guard case .ask = Policy.review(Intent(.click, "#7"), target: item, viaModel: true, sandbox: false) else {
+        Issue.record("An anonymous image needs individual review")
+        return
+    }
+    let bundled = try HTTPPlanner.json(
+        [
+            "op": "set", "states": [["id": "#8", "name": "Units", "to": "off"]],
+            "after": ["id": "#7", "name": label],
+        ] as [String: Any])
+    #expect(throws: DiveError.self) { try ControlPlan(bundled, scene: page) }
+}
+
+@Test func spatialNotesKeepOnlyUnambiguousDisplacedVisibleText() {
+    let a = CGRect(x: 10, y: 10, width: 60, height: 50), b = a.offsetBy(dx: 70, dy: 0)
+    let caption = Node(id: 4, label: "North", kind: .label, frame: b.insetBy(dx: 5, dy: 6))
+    let control = Node(id: 3, label: "Explore", kind: .button, frame: a.offsetBy(dx: 0, dy: 100))
+    let old = Node(id: 1, label: "Object", kind: .button, frame: a, anonymous: true)
+    let new = Node(id: 2, label: "Object", kind: .button, frame: b, anonymous: true)
+    let before = [old, caption, control]
+    var after = Scene(
+        scope: "w", nodes: [new, Node(id: 4, label: "West", kind: .button, frame: a), control], image: Data([9]),
+        bounds: CGRect(x: 0, y: 0, width: 240, height: 300))
+    var notes = SpatialNotes()
+    notes.update(after: 1, click: old, before: before, now: after)
+    #expect(notes.previouslyDisplayed(on: new) == "North")
+    #expect(notes.previouslyDisplayed(on: old) == nil && notes.previouslyDisplayed(on: caption) == nil)
+    for unsafe in [
+        [old, Node(id: 4, label: "North", kind: .field, frame: b), control],
+        [old, Node(id: 4, label: "Secret token", kind: .label, frame: b), control, caption],
+        [old, Node(id: 4, label: "Password", kind: .label, frame: b), control],
+        [old, caption, Node(id: 5, label: "Other", kind: .label, frame: b), control],
+    ] {
+        var independent = SpatialNotes()
+        independent.update(after: 1, click: old, before: unsafe, now: after)
+        #expect(independent.previouslyDisplayed(on: new) == nil)
+    }
+    after.nodes.removeLast()
+    notes.update(after: 1, click: old, before: before, now: after)
+    #expect(notes.previouslyDisplayed(on: new) == nil)
+}
+
+@Test func collapsedTextAlongDrawingEdgesIsNotAnAccessibleChoice() {
+    let drawing = CGRect(x: 10, y: 20, width: 100, height: 145)
+    #expect(AXReader.collapsed(CGRect(x: 15, y: 20, width: 80, height: 7), in: drawing))
+    #expect(AXReader.collapsed(CGRect(x: 65, y: 80, width: 1, height: 1), in: drawing))
+    #expect(!AXReader.collapsed(CGRect(x: 15, y: 72, width: 80, height: 10), in: drawing))
+    #expect(!AXReader.collapsed(CGRect(x: 15, y: 20, width: 70, height: 19), in: drawing))
+}
+
+@Test func readbackShowsOnlyActualValuesAtTwoInstants() throws {
+    let goals = try #require(try StateGoals(targets, scene: filters))
+    var actual = filters.nodes
+    actual[1].state = "on"
+    // Intentionally miss the second change. The reviewer must receive
+    // the actual mismatch, never a projection of what was supposed to happen.
+    let readback = try #require(goals.observedChanges(beforePress: actual.reversed()))
+    #expect(readback.contains(["name": "Square", "whenOpened": "on", "beforePress": "on"]))
+    #expect(readback.contains(["name": "Triangle", "whenOpened": "off", "beforePress": "on"]))
+    #expect(readback.contains(["name": "Circle", "whenOpened": "on", "beforePress": "on"]))
+    #expect(goals.observedChanges(beforePress: Array(actual.dropFirst())) == nil)
+    actual[1].state = "mixed"
+    #expect(goals.observedChanges(beforePress: actual) == nil)
+}
+
+@Test func onlyFullyVisibleListRowsCanBecomeSelections() {
+    let viewport = CGRect(x: 100, y: 120, width: 280, height: 180)
+    #expect(AXReader.listItemVisible(CGRect(x: 100, y: 120, width: 280, height: 28), in: viewport))
+    #expect(!AXReader.listItemVisible(CGRect(x: 100, y: 105, width: 280, height: 28), in: viewport))
+    #expect(!AXReader.listItemVisible(CGRect(x: 100, y: 292, width: 280, height: 28), in: viewport))
+    #expect(!AXReader.listItemVisible(CGRect(x: 100, y: 315, width: 280, height: 28), in: viewport))
+    #expect(!AXReader.listItemVisible(.zero, in: viewport))
+    #expect(AXReader.useUnitSteps(from: 0, to: 60))
+    #expect(AXReader.useUnitSteps(from: -1, to: -65))
+    #expect(!AXReader.useUnitSteps(from: 35, to: 35))
+    #expect(!AXReader.useUnitSteps(from: 0, to: 70))
+    #expect(!AXReader.useUnitSteps(from: Int.min, to: Int.max))
+}
+
+@Test func aSingleUniformQuantityCanBeOrderedWithoutInventingATieBreaker() {
+    func groups(_ names: [String]) -> [[String]]? {
+        Comparison.orderedColumn(
+            names.enumerated().map {
+                Node(id: $0.offset + 1, label: $0.element, kind: .toggle, state: "off")
+            })
+    }
+    #expect(groups(["F 8.5kg", "A 10kg", "C 8.50kg"]) == [["F 8.5kg", "C 8.50kg"], ["A 10kg"]])
+    #expect(groups(["North £0.52", "South £0.15"]) == [["South £0.15"], ["North £0.52"]])
+    #expect(groups(["M -7°C", "L -11°C"]) == [["L -11°C"], ["M -7°C"]])
+    for ambiguous in [
+        ["A 7kg", "B 8g"], ["Q 1h 3m", "Z 1h 4m"], ["7", "10"], ["A 7kg", "B 7kg"],
+        ["AB-77", "ZX-99"], ["M 2.6e2kg", "L 1.5e2kg"], ["M 1,200g", "N 1,300g"], ["A −30°C", "B 40°C"],
+    ] {
+        #expect(groups(ambiguous) == nil)
+    }
+}
+
+private actor Disagreement: AgentModel {
+    nonisolated let needsImage = true
+    var request: AgentQuery?
+    func generate(_ query: AgentQuery, fragment: @escaping @MainActor (String) -> Void) async throws -> String {
+        switch query.purpose {
+        case .plan:
+            return ##"{"op":"set","states":[{"id":"#4","name":"M 10g","to":"on"}],"checkAfter":true}"##
+        case .criteria:
+            return ##"{"scope":"group","states":{"#1":"keep","#2":"keep","#3":"keep","#4":"off"}}"##
+        case .reconcile:
+            request = query
+            return ##"{"required":{"M 10g":"on"}}"##
+        default: throw DiveError("Unnecessary request")
+        }
+    }
+}
+
+@MainActor @Test func independentReadingOmitsThePictureWithCheckmarksAndAnySupersededGoal() async throws {
+    let nodes = ["F 8.5g", "A 3g", "T 5g", "M 10g"].enumerated().map {
+        Node(id: $0.offset + 1, label: $0.element, kind: .toggle, state: "off")
+    }
+    let scene = Scene(scope: "test", nodes: nodes, revision: "imgA", image: Data([7]))
+    let memory = TaskMemory()
+    _ = memory.recall(scene.scope)
+    memory.save(scope: scene.scope, goal: "Earlier opinion", result: "中断", effects: [])
+    let model = Disagreement()
+    let run = AgentRun(model: model, memory: memory, overlapReview: true)
+    let step = try await run.next(goal: "勾选最重的一项", scene: scene, world: Studio())
+    #expect(step == Intent(.click, "#4"))
+    let query = try #require(await model.request)
+    #expect(query.image == nil && query.guide == nil && query.previous.isEmpty)
+    #expect(!query.context.contains("Earlier opinion"))
+    let record = try #require(try JSONSerialization.jsonObject(with: Data(query.context.utf8)) as? [String: Any])
+    let observations = try #require(record["observations"] as? [[String: Any]])
+    #expect(observations.compactMap { $0["state"] }.isEmpty)
+    let order = try #require(record["observedAscendingGroups"] as? [[String]])
+    #expect(order == [["A 3g"], ["T 5g"], ["F 8.5g"], ["M 10g"]])
+    run.close("done")
+}
+
+@MainActor @Test func switchHistoryKeepsOnlyVerifiedInterruptedChangesInThisWindow() throws {
+    let memory = TaskMemory()
+    let action = TaskEffect(
+        id: 1, operation: "click", target: "Circle", effect: "changed", verified: true, postState: "on")
+    let goal = "Keep what you just changed and turn all other shapes off"
+    _ = memory.recall("a")
+    memory.save(
+        scope: "a", goal: "Turn on Circle before Triangle", result: "paused", effects: [action],
+        interruptedViews: ViewNotes())
+    #expect(memory.switchChanges(for: goal, in: filters) == ["Circle": "on"])
+    #expect(memory.switchChanges(for: "Do something else", in: filters) == nil)
+    var changed = filters
+    changed.nodes[0].state = "off"
+    #expect(memory.switchChanges(for: goal, in: changed) == nil)
+    #expect(memory.switchChanges(for: goal, in: Scene(scope: "b", nodes: filters.nodes)) == nil)
+    memory.discardPause()
+    #expect(memory.switchChanges(for: goal, in: filters) == nil)
+    memory.save(scope: "a", goal: "Turn on Circle", result: "done", effects: [action])
+    #expect(memory.switchChanges(for: goal, in: filters) == nil)
+}
+
+@Test func onlyAnOutstandingNonCommittingGoalCanBeHighlightedAfterLayoutChange() throws {
+    let desired = try #require(try StateGoals(targets, scene: filters))
+    let change = TaskEffect(
+        id: 1, operation: "click", target: "Triangle", effect: "on", verified: true, postState: "on")
+    let other = TaskEffect(id: 2, operation: "click", target: "Square", effect: "off", verified: true, postState: "off")
+    var live = filters
+    live.nodes[1].state = "on"
+    #expect(desired.remainingButton(in: live, effects: [change]) == nil)
+    live.nodes[2].state = "off"
+    live.nodes[3] = Node(
+        id: 81, label: "Show selected", kind: .button, frame: CGRect(x: 10, y: 11, width: 64, height: 30))
+    #expect(desired.remainingButton(in: live, effects: [change, other])?.id == 81)
+    #expect(desired.remainingButton(in: live, effects: []) == nil)
+    live.nodes[3].state = "selected"
+    #expect(desired.remainingButton(in: live, effects: [change, other]) == nil)
+    live.nodes[3] = Node(id: 17, label: "Submit", kind: .button)
+    let submitting = try #require(try StateGoals(targets, scene: live))
+    #expect(submitting.remainingButton(in: live, effects: [change, other]) == nil)
+}
+
+private actor DisruptedReview: AgentModel {
+    nonisolated let needsImage = false
+    var requests = [AgentQuery]()
+    let malformed: Bool
+
+    init(malformed: Bool) { self.malformed = malformed }
+
+    func generate(_ query: AgentQuery, fragment: @escaping @MainActor (String) -> Void) async throws -> String {
+        requests.append(query)
+        switch query.purpose {
+        case .plan:
+            return ##"{"op":"set","states":[{"id":"#2","name":"Pear","to":"on"}],"checkAfter":true}"##
+        case .criteria:
+            return ##"{"scope":"group","states":{"#1":"keep","#2":"keep","#3":"keep","#4":"keep"}}"##
+        case .reconcile:
+            if malformed { return #"{"required":{"Lime":"off"}}"# }
+            if requests.filter({ $0.purpose == .reconcile }).count == 1 { throw EventStream.cutOff }
+            return #"{"required":"on"}"#
+        default: throw DiveError("unexpected step")
+        }
+    }
+}
+
+@MainActor @Test func interruptedOrMalformedReviewCannotPromoteAnUnconfirmedTarget() async throws {
+    let scene = Scene(
+        scope: "test",
+        nodes: ["Lime", "Pear", "Mango", "Peach"].enumerated().map {
+            Node(id: $0.offset + 1, label: $0.element, kind: .toggle, state: "off")
+        })
+    for malformed in [true, false] {
+        let model = DisruptedReview(malformed: malformed)
+        let agent = AgentRun(model: model, overlapReview: true)
+        let goal = "Switch on only the second fruit"
+        do {
+            _ = try await agent.next(goal: goal, scene: scene, world: Studio())
+            Issue.record("Unresolved vote allowed a proposal")
+        } catch let problem as DiveError {
+            if malformed {
+                #expect(problem != AgentRecord.invalid && problem.message.contains("分歧"))
+            } else {
+                #expect(problem == EventStream.cutOff)
+                try agent.recover(problem.message)
+                let step = try await agent.next(goal: goal, scene: scene, world: Studio())
+                #expect(step == Intent(.click, "#2"))
+            }
+        }
+        let requests = await model.requests
+        #expect(requests.filter { $0.purpose == .criteria }.count == (malformed ? 1 : 2))
+        #expect(requests.allSatisfy { !$0.context.contains("requiredStates") })
+        let query = try #require(requests.last)
+        #expect(query.purpose == .reconcile && query.context.contains(#""onlySubject":"Pear""#))
+        agent.close("done")
+    }
+}
+
+private actor MovedFilter: AgentModel {
+    nonisolated let needsImage = false
+    var calls = [AgentQuery.Purpose]()
+    func generate(_ query: AgentQuery, fragment: @escaping @MainActor (String) -> Void) async throws -> String {
+        calls.append(query.purpose)
+        switch query.purpose {
+        case .criteria:
+            return targets.replacingOccurrences(of: ##""#12":"off""##, with: ##""#12":"off","#19":"keep""##)
+        case .plan:
+            if query.topics.contains("remainingButton") {
+                #expect(query.context.contains("#81"))
+                return ##"{"op":"click","value":"#81","name":"Show selected","expect":"View open","checkAfter":true}"##
+            }
+            return
+                ##"{"op":"set","states":[{"id":"#8","name":"Triangle","to":"on"},{"id":"#12","name":"Square","to":"off"}],"after":{"id":"#17","name":"Show selected"},"checkAfter":true}"##
+        case .verify:
+            return
+                #"{"status":"met","summary":"Filter open","proof":["V81-selected","V4-on","V8-on","V12-off","V19-off","R1","R2","R3"]}"#
+        default: throw DiveError("unexpected call")
+        }
+    }
+}
+
+@MainActor @Test func movedViewAfterCompleteReadbackNeedsANewClickAndFinalVerification() async throws {
+    let model = MovedFilter(), agent = AgentRun(model: model, overlapReview: true)
+    var scene = filters
+    scene.nodes.append(Node(id: 19, label: "Oval", kind: .toggle, state: "off"))
+    let world = Studio(), goal = "Choose the triangle, remove the square, then show the selected shapes"
+    for index in [1, 2] {
+        let step = try await agent.next(goal: goal, scene: scene, world: world)
+        try agent.validate(step, in: scene)
+        let old = scene.nodes[index]
+        #expect(step == Intent(.click, "#\(old.id)"))
+        agent.willApply(in: scene)
+        scene.nodes[index].state = index == 1 ? "on" : "off"
+        agent.applied(step, target: old, evidence: .verified("updated"))
+    }
+    scene.nodes[3] = Node(
+        id: 81, label: "Show selected", kind: .button, frame: CGRect(x: 12, y: 34, width: 25, height: 26))
+    do {
+        _ = try await agent.next(goal: goal, scene: scene, world: world)
+        Issue.record("Stale view hint was reused")
+    } catch let change as AgentRun.Stale {
+        try agent.recover(change.reason)
+    }
+    let next = try await agent.next(goal: goal, scene: scene, world: world)
+    #expect(next == Intent(.click, "#81"))
+    #expect(await model.calls.count == 3)
+    try agent.validate(next, in: scene)
+    agent.willApply(in: scene)
+    agent.applied(next, target: scene.nodes[3], evidence: .verified("view selected"))
+    scene.nodes[3].state = "selected"
+    let done = try await agent.next(goal: goal, scene: scene, world: world)
+    #expect(done.op == .done)
+    let result = try await agent.check(scene: scene, world: world)
+    #expect(result.status == .met)
+    #expect(await model.calls.last == .verify)
+    agent.close("done")
+}
+
+@Test func repeatedButtonNameRequiresTwoStableDistinctPlaces() {
+    func item(_ id: Int, _ y: CGFloat, _ name: String = "Review") -> Node {
+        Node(id: id, label: name, kind: .button, frame: CGRect(x: 15, y: y, width: 90, height: 27))
+    }
+    let old = item(1, 10), other = item(2, 72)
+    let proof = ViewProgress(button: old, nodes: [old, other])
+    let first = item(9, 11), second = item(10, 72)
+    #expect(proof.permits(second, now: [second, first]))
+    #expect(!proof.permits(first, now: [second, first]))
+    #expect(!proof.permits(second, now: [second]))
+    #expect(!proof.permits(second, now: [second, item(13, 171)]))
+    #expect(!proof.permits(second, now: [second, first, item(11, 73)]))
+    #expect(!ViewProgress(button: old, nodes: [old]).permits(second, now: [second]))
+    let save = item(20, 10, "Save"), anotherSave = item(21, 72, "Save")
+    #expect(!ViewProgress(button: save, nodes: [save, anotherSave]).permits(anotherSave, now: [save, anotherSave]))
+    var anonymous = second
+    anonymous.anonymous = true
+    #expect(!proof.distinct(anonymous, now: [first, anonymous]))
+}
+
+@Test func onlyAnAlreadyCorrectGroupCanNeedJustTheLastView() throws {
+    var scene = Scene(
+        scope: "preferences",
+        nodes: [
+            Node(id: 1, label: "Notes", kind: .toggle, state: "on"),
+            Node(id: 2, label: "Images", kind: .toggle, state: "off"),
+            Node(id: 3, label: "Details", kind: .button),
+        ])
+    let desired = try #require(
+        try StateGoals(##"{"scope":"group","states":{"#1":"on","#2":"off"},"after":"#3"}"##, scene: scene))
+    #expect(desired.remainingButton(in: scene, effects: [])?.label == "Details")
+    scene.nodes[1].state = "on"
+    #expect(desired.remainingButton(in: scene, effects: []) == nil)
+    scene.nodes[1].state = "off"
+    scene.nodes[2].state = "selected"
+    #expect(desired.remainingButton(in: scene, effects: []) == nil)
+}
+
+@Test func aFilterNeedsFullReadbackAnExactSubsetAndAnObservedTransition() throws {
+    let original = Scene(
+        scope: "workspace",
+        nodes: [
+            Node(id: 1, label: "Brass", kind: .toggle, state: "off"),
+            Node(id: 2, label: "Lime", kind: .toggle, state: "on"),
+            Node(id: 3, label: "Rose", kind: .toggle, state: "off"),
+            Node(id: 4, label: "Overview", kind: .button, state: "selected"),
+            Node(id: 5, label: "Favorites", kind: .button),
+        ])
+    var target = try #require(
+        try StateGoals(##"{"scope":"group","states":{"#1":"on","#2":"on","#3":"off"},"after":"#5"}"##, scene: original))
+    var prior = original.nodes
+    prior[0].state = "on"
+    let filtered = Scene(
+        scope: original.scope,
+        nodes: [
+            prior[0], prior[1], Node(id: 3, label: "Overview", kind: .button),
+            Node(id: 4, label: "Favorites", kind: .button, state: "selected"),
+        ])
+    let steps = [
+        TaskEffect(id: 1, operation: "click", target: "Brass", effect: "changed", verified: true, postState: "on"),
+        TaskEffect(id: 2, operation: "click", target: "Favorites", effect: "selected", verified: true),
+    ]
+    func read(_ r: StateGoals, _ view: Scene, _ before: [Node], _ actions: [TaskEffect]) -> TaskVerdict? {
+        r.filteredResult(
+            reviewed: original, before: before, after: view, effects: actions, goal: "Keep the chosen colors")
+    }
+    #expect(read(target, filtered, prior, steps) == nil)
+    target.shown = "on"
+    let result = try #require(read(target, filtered, prior, steps))
+    #expect(result.status == .met && result.proof == ["V1-on", "V2-on", "H3-off", "R1", "R2", "V4-selected"])
+    #expect(read(target, filtered, original.nodes, steps) == nil)
+    #expect(read(target, filtered, prior, [steps[1]]) == nil)
+    var changed = filtered
+    changed.nodes.removeFirst()
+    #expect(read(target, changed, prior, steps) == nil)
+    changed = filtered
+    changed.nodes.append(Node(id: 7, label: "Try again", kind: .label))
+    #expect(read(target, changed, prior, steps) == nil)
+    changed = filtered
+    changed.nodes[0].state = "off"
+    #expect(read(target, changed, prior, steps) == nil)
+    changed = filtered
+    changed.nodes[3].state = "visually-selected"
+    #expect(read(target, changed, prior, steps) == nil)
+    changed = filtered
+    changed.captureResumed = true
+    #expect(read(target, changed, prior, steps) == nil)
+}

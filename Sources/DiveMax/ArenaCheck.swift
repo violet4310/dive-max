@@ -202,6 +202,51 @@ import AVFoundation
             )
             try await snapshot("desktop-events-small")
             print("PASS · same-Mac receipts, versions, incomplete trial, corrected click, timing and narrow chart")
+            let interactive = file.deletingLastPathComponent().appendingPathComponent("dist/实时智能体验证.html")
+            host.setContentSize(NSSize(width: 1160, height: 1050))
+            web.loadFileURL(interactive, allowingReadAccessTo: interactive)
+            let reportTimer = Stopwatch()
+            while web.isLoading && reportTimer.ms < 8000 { try await sleepMS(25) }
+            try await check(
+                """
+                (()=>{
+                  const rows=()=>document.querySelectorAll('#compare tbody tr').length;
+                  const common=[],clean=[];
+                  for(const tab of $('wave').children){
+                    tab.click();
+                    if(rows()!==6) return false;
+                    for(const choice of $('metric').options){
+                      $('metric').value=choice.value;$('metric').dispatchEvent(new Event('change'));
+                      if(/NaN|undefined/.test(document.body.innerText))return false
+                    }
+                    $('metric').value='elapsed';$('clean').click();clean.push(rows());$('clean').click();
+                    $('complete').click();common.push(rows());
+                    if(document.querySelector('.bad'))return false;
+                    $('complete').click()
+                  }
+                  for(const turn of $('turn').children){
+                    turn.click();
+                    if(!$('words').textContent || !$('end').textContent || $('track').children.length!==4)return false
+                  }
+                  const deskCounts=[];
+                  for (const task of $('deskPick').children){
+                    task.click();deskCounts.push($('deskSteps').children.length);
+                    for(const b of $('deskSteps').children){
+                      b.click();
+                      if($('deskView').querySelectorAll('.rowkeys span').length!==18 || b.getAttribute('aria-pressed')!=='true')return false;
+                    }
+                  }
+                  if(deskCounts.join(',')!=='1,6,2' || !$('deskOutcome').textContent.includes('1/3'))return false;
+                  return common.join(',')==='0,0,2,4,4' && clean.join(',')==='6,5,6,6,6'
+                      && $('frames').children.length===3 && $('turn').children.length===6;
+                })()
+                """)
+            try await snapshot("agent-report")
+            host.setContentSize(NSSize(width: 390, height: 900))
+            try await sleepMS(90)
+            try await check("innerWidth<500 && document.body.scrollWidth<=innerWidth")
+            print("PASS · matched trials, joint successes, gateway filter and voice timing")
+
         }
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == before else { throw DiveError("前台已切换") }
         print("PASS · WebKit layouts, five tasks, rescore, timeout, misclick, invalid JSON schema and text failure")
@@ -219,8 +264,6 @@ import AVFoundation
         ]
         guard (1...goals.count).contains(number), process.isRunning else { throw DiveError("Unknown test case") }
         let pid = process.processIdentifier
-        let worker = MLXWorker()
-        defer { Task { await worker.stop() } }
         let load = Stopwatch()
         while load.ms < 12000 {
             if let page = try? AXReader.scan(pid), AXReader.text(page.window, kAXTitleAttribute) == "Dive Max · ready",
@@ -290,7 +333,8 @@ import AVFoundation
                 guard number == 2 else { throw DiveError("云端网页测试仅适用于第 2 项") }
                 planner = HTTPPlanner(options: try CloudSettings().chatOptions(studio: false))
             } else {
-                planner = number == 2 ? LocalPlanner(worker: worker) : nil
+                guard number != 2 else { throw DiveError("语义网页测试需显式启用 --cloud") }
+                planner = nil
             }
             pilot.submit(goal, to: desktop, options: RunOptions(pace: .fast, planner: planner))
         }
@@ -321,7 +365,6 @@ import AVFoundation
             }
             try await sleepMS(8)
         }
-        await worker.stop()
         try await sleepMS(100)
         guard process.isRunning, !app.isActive else { throw DiveError("Fixture unexpectedly active") }
         let result = try AXReader.scan(pid)

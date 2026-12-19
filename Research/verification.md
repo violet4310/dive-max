@@ -1,6 +1,8 @@
-# Dive Max 实测记录
+# Dive Max 历史实测记录
 
 公开仓库含测试回执，历史演示视频仅记录录制方法与文件名。`dist` 下的网页报告请按[项目首页](../README.md)说明生成。
+
+本页记录 0.11.2 及以前的实现。当前的连续会话与复杂任务见[新版验证](../Docs/Validation.md)。
 
 2026-12-16 在 Apple M1、8 GB 内存、macOS 27.2、Apple Swift 6.4.4 和 macOS 26.5 SDK 上验收。构建脚本在签名前清理打包副本中的本机构建路径。交付包是本地临时签名的 arm64 应用，尚未做开发者公证或跨机器兼容性测试。不同输入、起点和界面不可混算。
 
@@ -160,7 +162,7 @@ CU_EVAL_TASK=dive-ax .build/debug/DiveMax --probe --zh --mixed
 
 ## 2. 之前的本机对照与内置画布
 
-以下离线三条来自较早的 0.3.0 Release，留作旧版对照。MLX 使用 GPU，权重及配套文件 10 项的 SHA-256 与[固定清单](../Scripts/Local/model.json)一致。三条指令同一进程依次运行，第一条包含本机模型启动。耗时从提交开始，不计应用启动和听写。
+以下离线三条来自较早的 0.3.0 Release，留作旧版对照。MLX 使用 GPU，当时核对过配套文件的 SHA-256。0.12 已移除模型、安装器和本地推理支持。三条指令同一进程依次运行，第一条包含本机模型启动。耗时从提交开始，不计应用启动和听写。
 
 | 指令 | 核实的结果 | 毫秒 |
 |---|---|---:|
@@ -183,21 +185,20 @@ CU_EVAL_TASK=dive-ax .build/debug/DiveMax --probe --zh --mixed
 
 ## 复测
 
-复测真实付费 API 的单条命令见[使用说明](../README.md#复测和构建)。[同机对照](Opensky/README.md)列出带本机回环和付费开关的命令。通过 `python3 -IB Scripts/report.py` 可离线核对记录并重新生成报告。
+复测真实付费 API 的单条命令见[使用说明](../GUIDE.md#离线检查与付费回放)。[同机对照](Opensky/README.md)列出带本机回环和付费开关的命令。通过 `python3 -IB Scripts/report.py` 可离线核对记录并重新生成报告。
 
-使用有图形会话的 Mac，在项目根目录依次执行。基础检查不操作外部用户应用。`--pairs` 依赖[固定版本对照代码](Opensky/README.md#复测)。带模型的选项需要本机权重，带语音的选项需要 macOS 26 以上、普通话本机语音资源和系统 Tingting 语音。
+使用有图形会话的 Mac，在项目根目录依次执行。基础检查不操作外部用户应用。`--pairs` 依赖[固定版本对照代码](Opensky/README.md#复测)。语音测试使用 macOS 26 以上系统和已安装的 Tingting 语音来生成输入。0.12 的智能任务、语音转写和播报均使用云端服务，离线协议模拟使用固定响应。
 
 ```sh
 ./Scripts/check.sh
-./Scripts/check.sh --speech --model --render --live --pairs
+./Scripts/check.sh --speech --render --live --pairs
 ./Scripts/build.sh
 codesign --verify --strict --verbose=2 'dist/Dive Max.app'
 CU_EVAL_TASK=dive-release 'dist/Dive Max.app/Contents/MacOS/DiveMax' --ui-check
-CU_EVAL_TASK=dive-release 'dist/Dive Max.app/Contents/MacOS/DiveMax' --model-check
 CU_EVAL_TASK=dive-release 'dist/Dive Max.app/Contents/MacOS/DiveMax' --bench
 ```
 
-独立窗口测试单独运行，每条结束后检查前台与回执。需要测试进程具有辅助功能权限，窗口采集还需要屏幕录制权限。命令行的权限结果无法代替应用里的授权状态。`--ocr-bench` 只处理程序绘制的合成图。演示脚本需要上述语音和模型环境及 ffmpeg。
+独立窗口测试单独运行，每条结束后检查前台与回执。需要测试进程具有辅助功能权限，窗口采集还需要屏幕录制权限。命令行的权限结果无法代替应用里的授权状态。`--ocr-bench` 只处理程序绘制的合成图。演示脚本的合成输入需要上述系统语音。录制视频还需要 ffmpeg。
 
 ```sh
 .build/debug/DiveMax --doctor

@@ -23,16 +23,18 @@ extension String {
 }
 
 enum Op: String, Codable, CaseIterable {
-    case click, mark, label, point, focus, type, key, scroll, launch, show, wait, awaitTarget, answer, done
+    case click, mark, label, point, focus, type, key, scroll, launch, show, wait, awaitTarget, answer, done, adjust
 }
 
 struct Intent: Equatable, Codable {
     let op: Op
     let value: String
-    // Set only by the host grammar for an explicit, named replacement.
-    // The model wire format is restricted to op and value.
+    // Constructed by the host for literal named replacements or a validated
+    // empty-field plan. No provider may supply this property directly.
     let replacing: String?
-    init(_ op: Op, _ value: String = "", replacing: String? = nil) {
+    let amount: Int?
+    init(_ op: Op, _ value: String = "", replacing: String? = nil, amount: Int? = nil) {
+        self.amount = amount
         self.op = op
         self.value = value
         self.replacing = replacing
@@ -40,6 +42,7 @@ struct Intent: Equatable, Codable {
     var title: String {
         switch op {
         case .click: return "点击 " + value
+        case .adjust: return "调整 " + value + " 到 " + (amount.map(String.init) ?? "未知")
         case .mark: return "标注 " + value
         case .point: return "画面标注"
         case .label: return "标签 · " + value.brief()
@@ -54,12 +57,12 @@ struct Intent: Equatable, Codable {
         case .answer, .done: return value
         }
     }
-    var targeted: Bool { [.click, .focus, .mark].contains(op) }
-    var changesUI: Bool { [.click, .focus, .type, .key, .scroll, .launch].contains(op) }
+    var targeted: Bool { [.click, .focus, .mark, .adjust].contains(op) }
+    var changesUI: Bool { [.click, .focus, .type, .key, .scroll, .launch, .adjust].contains(op) }
 }
 
 struct Node: Hashable, Identifiable {
-    enum Kind: String { case button, field, label, toggle, vision }
+    enum Kind: String { case button, field, label, toggle, vision, number }
     let id: Int
     let label: String
     let kind: Kind
@@ -67,6 +70,22 @@ struct Node: Hashable, Identifiable {
     var focused = false
     var state: String = ""
     var help = ""
+    // In-process fingerprint only. A picker can change without changing its
+    // AX title. Never serialize the original value or fingerprint to a model.
+    var valueRevision: Int?
+    // A role description is not a real accessible name. Never match an
+    // anonymous option across redraws or approve it as part of a group.
+    var anonymous = false
+    var graphic: Bool { anonymous && kind == .button }
+    /// Coordinates describe observed controls only, never a writable address.
+    func center(in bounds: CGRect?) -> [Int] {
+        guard let bounds, !bounds.isEmpty else { return [Int(frame.midX), Int(frame.midY)] }
+        return [
+            Int(((frame.midX - bounds.minX) * 1000 / bounds.width).rounded()),
+            Int(((frame.midY - bounds.minY) * 1000 / bounds.height).rounded()),
+        ]
+    }
+
     var hint: String { "#\(id) \(label)" }
 
     func overlapsLabel(of other: Node) -> Bool {
@@ -82,10 +101,15 @@ struct Node: Hashable, Identifiable {
     func supports(_ operation: Op) -> Bool {
         switch operation {
         case .focus: return kind == .field
-        case .click: return kind != .label
+        case .click: return kind != .label && kind != .number
+        case .adjust: return kind == .number
         default: return true
         }
     }
+}
+
+struct InputNotSent: LocalizedError {
+    var errorDescription: String? { "识别画面已变化，未发出输入" }
 }
 
 struct Scene {
@@ -96,13 +120,35 @@ struct Scene {
     var image: Data?
     var truncated = false
     var bounds: CGRect?
+    // Optional restrictions supplied by the executor, never by a model.
+    // Real desktop input still passes the full policy and binding checks.
+    var inputs: Set<Op>?
+
+    func supports(_ step: Intent) -> Bool {
+        guard step.changesUI, let inputs else { return true }
+        guard inputs.contains(step.op) else { return false }
+        if !inputs.contains(.focus) {
+            if step.op == .type && step.replacing == nil { return false }
+            if step.op == .click, let field = try? resolve(step.value, for: .click),
+                field.kind == .field, field.state != "picker"
+            {
+                return false
+            }
+        }
+        return true
+    }
     var focused: Node? { nodes.first { $0.focused && $0.kind == .field } }
     var signature: Int {
         var h = Hasher()
         h.combine(scope)
         h.combine(revision)
         h.combine(nodes)
+        h.combine(inputs)
         return h.finalize()
+    }
+
+    func position(_ node: Node) -> [Int] {
+        node.center(in: bounds)
     }
 
     func resolve(_ query: String, for operation: Op = .mark) throws -> Node {
@@ -157,6 +203,7 @@ protocol Surface: AnyObject {
     var sandbox: Bool { get }
     func start() async throws
     func observe(vision: TextScan, image: Bool) async throws -> Scene
+    func planIsStale(_ evidence: Scene) async throws -> Bool
     func mark(_ items: [Node], numbered: Bool) throws
     func label(_ text: String) throws
     func point(_ spot: Spot) throws
@@ -168,6 +215,7 @@ protocol Surface: AnyObject {
 }
 
 extension Surface {
+    func planIsStale(_ evidence: Scene) async throws -> Bool { false }
     func point(_ spot: Spot) throws { throw DiveError("该界面不支持画面标注") }
     func label(_ text: String) throws { throw DiveError("该界面不支持显示标签") }
     var supportsNamedEdits: Bool { false }

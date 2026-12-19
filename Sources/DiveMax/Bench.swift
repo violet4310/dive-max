@@ -1,33 +1,6 @@
 import Foundation
 
 enum Bench {
-    @MainActor static func semantic() async throws {
-        let pilot = Pilot(), studio = Studio(), worker = MLXWorker()
-        let options = RunOptions(pace: .fast, planner: LocalPlanner(worker: worker))
-        do {
-            let goals = ["我想把风景换成金黄色的沙漠", "哪里可以调整月亮，指给我就好", "给我看看海边的样子，然后把标题改为「潮汐」", "把海报恢复初始状态"]
-            for (idx, goal) in goals.enumerated() {
-                pilot.submit(goal, to: studio, options: options)
-                try await waitFor(pilot)
-                let success: Bool
-                switch idx {
-                case 0: success = studio.poster.place == .dune && pilot.steps == 1
-                case 1: success = studio.marks == [5] && pilot.steps == 0
-                case 2: success = studio.poster.place == .sea && pilot.steps == 4 && studio.poster.title == "潮汐"
-                default: success = studio.poster == Poster() && pilot.steps == 1
-                }
-                print("model", idx + 1, await worker.lastRoute, pilot.status, "steps", pilot.steps, "ms", pilot.elapsed)
-                if !success || pilot.receipts.last?.level == .failed {
-                    throw DiveError("本机模型验收未通过，第 " + String(idx + 1) + " 项")
-                }
-            }
-        } catch {
-            await worker.stop()
-            throw error
-        }
-        await worker.stop()
-        print("PASS · local planner")
-    }
     @MainActor static func waitFor(_ pilot: Pilot) async throws {
         let watch = Stopwatch()
         while pilot.active {

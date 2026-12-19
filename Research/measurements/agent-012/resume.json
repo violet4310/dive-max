@@ -1,0 +1,82 @@
+[
+  {
+    "active": true,
+    "applied": [
+      "海岸",
+      "网格"
+    ],
+    "begin": {
+      "first": 2529
+    },
+    "binary": "4dd4d065918355177f05a284a5073006727c9f985488ccdc0270233d7ebf8c57",
+    "build": "U",
+    "correct": true,
+    "firstApplied": [
+      "海岸"
+    ],
+    "index": 1,
+    "passed": true,
+    "paused": [
+      "海岸"
+    ],
+    "progress": {
+      "answer": 1767,
+      "audio": 18432,
+      "cancel": 68,
+      "feedback": 1
+    },
+    "resume": {
+      "ASR": 1739,
+      "action": 3604,
+      "audio": 16384,
+      "elapsed": 6322,
+      "feedback": 2,
+      "frames": 3,
+      "turns": 3,
+      "undos": 2
+    },
+    "statusChecked": true,
+    "target": "海岸",
+    "verified": true
+  },
+  {
+    "active": true,
+    "applied": [
+      "沙丘",
+      "月亮"
+    ],
+    "begin": {
+      "first": 5367
+    },
+    "binary": "4dd4d065918355177f05a284a5073006727c9f985488ccdc0270233d7ebf8c57",
+    "build": "U",
+    "correct": true,
+    "firstApplied": [
+      "沙丘"
+    ],
+    "index": 2,
+    "passed": true,
+    "paused": [
+      "沙丘"
+    ],
+    "progress": {
+      "answer": 1998,
+      "audio": 16384,
+      "cancel": 75,
+      "feedback": 1
+    },
+    "resume": {
+      "ASR": 1558,
+      "action": 2916,
+      "audio": 16384,
+      "elapsed": 4781,
+      "feedback": 2,
+      "frames": 3,
+      "turns": 3,
+      "undos": 2
+    },
+    "statusChecked": true,
+    "target": "沙丘",
+    "verified": true
+  }
+]

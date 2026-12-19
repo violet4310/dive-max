@@ -1,6 +1,14 @@
 import AVFoundation
 import Foundation
 
+typealias SpeechUpdate = @MainActor (String, Bool, Bool) -> Void
+
+protocol AudioSink: AnyObject {
+    func feed(_ buffer: AVAudioPCMBuffer)
+    func finishInput() async throws
+    func close()
+}
+
 /// One converter per input tap. The buffer is copied before leaving the audio
 /// callback. The writer receives mono 16-bit PCM in packets of at most 20 ms.
 final class LivePCM: @unchecked Sendable {

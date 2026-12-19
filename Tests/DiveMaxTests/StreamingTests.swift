@@ -187,3 +187,22 @@ private func event(_ content: String) throws -> String {
     options.vendor = .seed
     #expect(throws: DiveError.self) { try options.request(environment: vars) }
 }
+
+@Test func plannerStreamingOnlyDisplaysACompleteChecklistItem() {
+    var preview = PlanExcerpt()
+    for data in [" {", "\"pla", "n\":[\"A ", "\\\"quote", "\\\" ]", " ok\""] {
+        #expect(preview.receive(data) == nil)
+    }
+    #expect(preview.receive(",") == "A \"quote\" ] ok")
+    #expect(preview.receive(#""other"],"op":"click"}"#) == nil)
+    var entire = PlanExcerpt()
+    #expect(entire.receive(#"{"plan":["查看图片"],"op":"click"}"#) == "查看图片")
+    for text in [
+        #"{"value":{"plan":["nested"]}}"#, #"{"plan":["password"]}"#,
+        #"{"plan":["head\nbody"]}"#, #"{"plan":["claimed"more"]}"#, #"{"plan":[""]}"#,
+        ##"{"plan":["click #12"]}"##, #"{"plan":["truncated""#, String(repeating: " ", count: 1600),
+    ] {
+        var parser = PlanExcerpt()
+        #expect(parser.receive(text) == nil)
+    }
+}

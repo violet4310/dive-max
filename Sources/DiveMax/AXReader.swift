@@ -126,13 +126,186 @@ enum AXReader {
         }
     }
 
+    static func number(_ item: AXUIElement) -> Int? {
+        guard let value = get(item, kAXValueAttribute) as? NSNumber, value.doubleValue.isFinite,
+            CFGetTypeID(value) != CFBooleanGetTypeID()
+        else { return nil }
+        return Int(exactly: value.doubleValue)
+    }
+
+    // Some steppers acknowledge AXValue writes without applying them.
+    // Prefer advertised relative actions for bounded changes. Every unit
+    // is revalidated and read back before the next is sent.
+    static func useUnitSteps(from start: Int, to end: Int) -> Bool {
+        (-1_000_000...1_000_000).contains(end) && start != end && (end - 64...end + 64).contains(start)
+    }
+
+    static func canAdjust(_ item: AXUIElement, to value: Int) -> Bool {
+        var writable = DarwinBoolean(false)
+        guard text(item, kAXRoleAttribute) == "AXIncrementor",
+            AXUIElementIsAttributeSettable(item, kAXValueAttribute as CFString, &writable) == .success,
+            writable.boolValue, let current = number(item), current != value,
+            (-1_000_000...1_000_000).contains(value)
+        else { return false }
+        let minimum = (get(item, kAXMinValueAttribute) as? NSNumber)?.doubleValue ?? -.infinity
+        let maximum = (get(item, kAXMaxValueAttribute) as? NSNumber)?.doubleValue ?? .infinity
+        return Double(value) >= minimum && Double(value) <= maximum
+    }
+
     static func node(_ item: AXUIElement, id: Int, page: AXPage) -> Node? {
         node(item, role: text(item, kAXRoleAttribute), id: id, page: page)
     }
 
+    // Some accessibility trees expose an unlabeled switch beside the
+    // row's sole text node. Use only an unambiguous native relationship.
+    // Re-resolve it at dispatch and verification, never infer from order.
+    static func paired(_ field: CGRect, with label: CGRect) -> Bool {
+        guard field.width >= 8, field.height >= 8, label.width >= 4, label.height >= 4 else { return false }
+        let overlap = min(field.maxY, label.maxY) - max(field.minY, label.minY)
+        let distance = max(0, max(label.minX - field.maxX, field.minX - label.maxX))
+        return overlap >= min(field.height, label.height) * 0.65
+            && abs(field.midY - label.midY) <= max(field.height, label.height) * 0.38 && distance <= 48
+    }
+
+    private static func adjacentTitle(_ item: AXUIElement, frame: CGRect) -> String {
+        if let linked = child(item, kAXTitleUIElementAttribute),
+            text(linked, kAXRoleAttribute) == "AXStaticText"
+        {
+            return text(linked, kAXValueAttribute).trimmed
+        }
+        guard let group = child(item, kAXParentAttribute), text(group, kAXRoleAttribute) == "AXGroup",
+            let children = get(group, kAXChildrenAttribute) as? [AXUIElement], children.count == 2,
+            children.contains(item), let label = children.first(where: { !CFEqual($0, item) }),
+            text(label, kAXRoleAttribute) == "AXStaticText",
+            let rect = bounds(label), paired(frame, with: rect)
+        else { return "" }
+        return text(label, kAXValueAttribute).trimmed
+    }
+
+    // Expose a semantic relation, never the URL, query or fragment. An id
+    // changing after navigation says nothing about which view was selected.
+    static func sameLocation(_ link: URL, _ area: URL) -> Bool {
+        guard let fragment = link.fragment, !fragment.isEmpty else { return false }
+        return area.absoluteString == link.absoluteString
+    }
+
+    // A web view can expose its visual selection through accessibility
+    // without exposing a native selected flag. Only export the styling cue,
+    // not site-specific classes. It does not prove a navigation succeeded.
+    static func selectionCue(_ classes: [String]) -> Bool {
+        classes.contains { ["is-selected", "selected", "is-current", "current"].contains($0.lowercased()) }
+    }
+
+    private static func currentLink(_ item: AXUIElement, url: URL) -> Bool {
+        guard let fragment = url.fragment, !fragment.isEmpty else { return false }
+        var parent = item
+        for _ in 0..<12 {
+            guard let group = child(parent, kAXParentAttribute) else { return false }
+            if text(group, kAXRoleAttribute) == "AXWebArea" {
+                guard let location = get(group, kAXURLAttribute) as? URL else { return false }
+                return sameLocation(url, location)
+            }
+            parent = group
+        }
+        return false
+    }
+
+    private static func pressable(_ item: AXUIElement) -> Bool {
+        var list: CFArray?
+        return AXUIElementCopyActionNames(item, &list) == .success
+            && (list as? [String])?.contains(kAXPressAction) == true
+    }
+
+    // Zoomed lists can expose fewer AXVisibleChildren than fully
+    // displayed rows. In that case use only an enabled native option
+    // fully clipped by its own list, with one unambiguous row rectangle.
+    // Never target a coordinate or export the remainder of a scrolled list.
+    private static func visibleListChild(_ row: AXUIElement, in list: AXUIElement, frame: CGRect) -> Bool {
+        guard let viewport = bounds(list), listItemVisible(frame, in: viewport),
+            (get(row, "AXHidden") as? Bool) != true
+        else { return false }
+        if let shown = get(list, kAXVisibleChildrenAttribute) as? [AXUIElement], shown.contains(row) { return true }
+        var array: CFArray?
+        guard AXUIElementCopyAttributeValues(list, kAXChildrenAttribute as CFString, 0, 65, &array) == .success,
+            let children = array as? [AXUIElement], children.count <= 64, children.contains(row)
+        else { return false }
+        return children.allSatisfy { other in
+            if CFEqual(other, row) { return true }
+            guard let area = bounds(other) else { return false }
+            return !area.contains(CGPoint(x: frame.midX, y: frame.midY))
+        }
+    }
+
+    static func listItemVisible(_ area: CGRect, in viewport: CGRect) -> Bool {
+        !area.isEmpty && !viewport.isEmpty && viewport.contains(area)
+    }
+
+    static func unnamedChoice(_ role: String, frame: CGRect, bounds: CGRect, state: String) -> String? {
+        guard frame.width >= 8, frame.height >= 8, bounds.contains(frame),
+            ["on", "off"].contains(state)
+        else { return nil }
+        switch role {
+        case "AXRadioButton": return "未命名单选项"
+        case "AXCheckBox": return "未命名复选框"
+        case "AXSwitch": return "未命名开关"
+        default: return nil
+        }
+    }
+
+    // Some apps expose an actionable vector path or image only as an
+    // AXImage or AXGroup. Accept its actual native press action, never a
+    // coordinate inferred by a model. Large containers are not targets.
+    static func graphicName(_ role: String, frame: CGRect, bounds: CGRect) -> String? {
+        guard frame.width >= 8, frame.height >= 8, bounds.contains(frame),
+            frame.minY >= bounds.minY + 18, frame.width * frame.height <= bounds.width * bounds.height * 0.4
+        else { return nil }
+        switch role {
+        case "AXImage": return "图形"
+        case "AXGroup": return "图形区域"
+        case "AXButton": return "图标按钮"
+        case "AXPopUpButton": return "下拉菜单"
+        default: return nil
+        }
+    }
+
+    /// A collapsed text run can occupy a thin strip on the edge of a
+    /// much larger drawing. Its AXValue may describe something not painted.
+    /// Keep the native object, but never expose a placeholder as its name.
+    static func collapsed(_ rect: CGRect, in area: CGRect) -> Bool {
+        if rect.width <= 1 || rect.height <= 1 { return true }
+        return rect.height < 12 && rect.height * 8 < area.height
+            && (abs(rect.minY - area.minY) <= 2 || abs(rect.maxY - area.maxY) <= 2)
+    }
+
+    private static func leafGraphic(_ item: AXUIElement, role: String, frame: CGRect) -> Bool {
+        guard !secure(item), !["AXButton", "AXPopUpButton"].contains(role) || pressable(item) else { return false }
+        if let parent = child(item, kAXParentAttribute) {
+            let parentRole = text(parent, kAXRoleAttribute)
+            if controls.contains(parentRole) || fields.contains(parentRole) || toggles.contains(parentRole) {
+                return false
+            }
+        }
+        guard role != "AXImage" else { return true }
+        let children = get(item, kAXChildrenAttribute) as? [AXUIElement] ?? []
+        // Never promote a parent covering a field or several smaller controls.
+        // Do not expose the value of a collapsed, one-point text placeholder.
+        return children.count <= 1
+            && children.allSatisfy { child in
+                guard text(child, kAXRoleAttribute) == "AXStaticText", let rect = bounds(child) else { return false }
+                return collapsed(rect, in: frame)
+            }
+    }
+
     private static func node(_ item: AXUIElement, role: String, id: Int, page: AXPage) -> Node? {
-        let kind: Node.Kind
-        if fields.contains(role) {
+        var kind: Node.Kind
+        let graphic = role == "AXImage" || role == "AXGroup"
+        if graphic {
+            // Avoid fetching arbitrary group text on the common non-actionable path.
+            guard pressable(item) else { return nil }
+            kind = .button
+        } else if role == "AXIncrementor" {
+            kind = .number
+        } else if fields.contains(role) {
             kind = .field
         } else if controls.contains(role) {
             kind = .button
@@ -147,26 +320,117 @@ enum AXReader {
             item,
             [
                 kAXPositionAttribute, kAXSizeAttribute, kAXEnabledAttribute, kAXTitleAttribute, kAXDescriptionAttribute,
-            ])
-        guard let frame = rect(attrs), page.bounds.contains(CGPoint(x: frame.midX, y: frame.midY)),
+            ] + (kind == .field ? [kAXNumberOfCharactersAttribute] : [])
+                + (kind == .button ? [kAXSelectedAttribute] : [])
+                + (role == "AXLink" ? [kAXURLAttribute, "AXDOMClassList"] : []))
+        // An accessibility node can outlive the visible control during a
+        // page transition. Skip 1-point placeholders instead of proposing a
+        // click on a collapsed or visually hidden item.
+        guard let frame = rect(attrs), frame.width > 1, frame.height > 1,
+            page.bounds.contains(CGPoint(x: frame.midX, y: frame.midY)),
             (attrs[kAXEnabledAttribute] as? Bool) != false
         else { return nil }
         let focused = page.focused.map { CFEqual($0, item) } ?? false
         var label = (attrs[kAXTitleAttribute] as? String)?.trimmed ?? ""
         if label.isEmpty { label = (attrs[kAXDescriptionAttribute] as? String)?.trimmed ?? "" }
+        if label.isEmpty && kind == .number {
+            let name = adjacentTitle(item, frame: frame)
+            label = name.isEmpty ? "数值" : name
+        }
         if label.isEmpty && kind == .field { label = text(item, kAXPlaceholderValueAttribute) }
         if label.isEmpty && kind == .field { label = role == "AXTextArea" ? "正文" : "输入框" }
+        if kind == .label, frame.height < 12, let parent = child(item, kAXParentAttribute),
+            text(parent, kAXRoleAttribute) == "AXGroup", let area = bounds(parent),
+            collapsed(frame, in: area), pressable(parent)
+        {
+            return nil
+        }
         if label.isEmpty && kind == .label { label = text(item, kAXValueAttribute) }
-        if label.isEmpty && kind == .button {
+        var anonymous = false
+        var state = ""
+        if kind == .toggle {
+            state = toggleState(get(item, kAXValueAttribute) as? NSNumber)
+            if label.isEmpty { label = adjacentTitle(item, frame: frame) }
+            if label.isEmpty, let roleName = unnamedChoice(role, frame: frame, bounds: page.bounds, state: state),
+                pressable(item)
+            {
+                label = roleName
+                anonymous = true
+            }
+        }
+        if label.isEmpty && kind == .button && !graphic {
             let children = get(item, kAXChildrenAttribute) as? [AXUIElement] ?? []
-            if let title = children.first(where: { text($0, kAXRoleAttribute) == "AXStaticText" }) {
+            if let title = children.first(where: { text($0, kAXRoleAttribute) == "AXStaticText" }),
+                let area = bounds(title), area.width > 1, area.height > 1, area.intersects(frame)
+            {
                 label = text(title, kAXValueAttribute)
             }
         }
+        if graphic || (["AXButton", "AXPopUpButton"].contains(role) && label.isEmpty) {
+            guard let fallback = graphicName(role, frame: frame, bounds: page.bounds),
+                leafGraphic(item, role: role, frame: frame)
+            else { return nil }
+            if label.isEmpty { label = fallback }
+            // Even an image description may not name its actual effect.
+            anonymous = true
+        }
         guard !label.isEmpty, !Policy.sensitive(label) else { return nil }
-        var state = ""
-        if kind == .toggle { state = toggleState(get(item, kAXValueAttribute) as? NSNumber) }
-        return Node(id: id, label: label.brief(120), kind: kind, frame: frame, focused: focused, state: state)
+        // AXCell often means ordinary table data. Conversely, a scripted
+        // HTML control may expose its actual press action on static text.
+        if ["AXRow", "AXCell"].contains(role), !pressable(item) { kind = .label }
+        var hint = role == "AXRadioButton" ? "exclusive" : ""
+        if role == "AXStaticText", let parent = child(item, kAXParentAttribute) {
+            let role = text(parent, kAXRoleAttribute)
+            if role == "AXGroup" && pressable(item) { kind = .button }
+            if role == "AXList" {
+                // A scrolled list can still export offscreen items with
+                // bounds overlapping unrelated controls, including Submit.
+                // Recheck clipping and the native selection on every read.
+                guard visibleListChild(item, in: parent, frame: frame) else { return nil }
+                var mutable = DarwinBoolean(false)
+                if !secure(item), !secure(parent), !label.contains("…"), label.count <= 120,
+                    AXUIElementIsAttributeSettable(item, kAXSelectedAttribute as CFString, &mutable) == .success,
+                    mutable.boolValue, let selected = get(item, kAXSelectedAttribute) as? Bool
+                {
+                    kind = .button
+                    hint = "listOption"
+                    state = selected ? "selected" : ""
+                }
+            }
+        }
+        var revision: Int?
+        if kind == .number {
+            guard !secure(item), let current = number(item) else { return nil }
+            state = String(current)
+        }
+        if kind == .field {
+            // Share occupancy, never a user's existing field contents. The
+            // write path must re-read the actual text just before dispatch.
+            let length = attrs[kAXNumberOfCharactersAttribute] as? Int
+            let empty = length.map { $0 == 0 } ?? (get(item, kAXValueAttribute) as? String)?.isEmpty
+            var writable = DarwinBoolean(false)
+            let canSet = AXUIElementIsAttributeSettable(item, kAXValueAttribute as CFString, &writable)
+            if canSet == .success && !writable.boolValue {
+                // Some date and option pickers look like text fields. Never
+                // advertise an AXValue write that the app will refuse.
+                state = pressable(item) ? "picker" : "read-only"
+                if state == "picker", !secure(item), let value = get(item, kAXValueAttribute) as? String {
+                    revision = value.hashValue
+                }
+            } else if let empty {
+                state = empty ? "empty" : "filled"
+            }
+        }
+        if role == "AXLink", let classes = attrs["AXDOMClassList"] as? [String], selectionCue(classes) {
+            state = "visually-selected"
+        }
+        if kind == .button, attrs[kAXSelectedAttribute] as? Bool == true { state = "selected" }
+        if role == "AXLink", let url = attrs[kAXURLAttribute] as? URL, currentLink(item, url: url) {
+            state = "current"
+        }
+        return Node(
+            id: id, label: label.brief(120), kind: kind, frame: frame, focused: focused, state: state,
+            help: hint, valueRevision: revision, anonymous: anonymous)
     }
 
     static func scan(_ pid: pid_t) throws -> AXPage {
@@ -184,7 +448,8 @@ enum AXReader {
             page.nodes.append(
                 Node(
                     id: id, label: entry.label, kind: entry.kind, frame: entry.frame, focused: entry.focused,
-                    state: entry.state))
+                    state: entry.state, help: entry.help, valueRevision: entry.valueRevision, anonymous: entry.anonymous
+                ))
             page.elements[id] = item
         }
         while index < queue.count {

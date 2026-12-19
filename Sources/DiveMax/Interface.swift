@@ -69,7 +69,7 @@ struct WorkbenchView: View {
                 Spacer()
                 if desk.mode == .cloud {
                     Toggle(isOn: $desk.cloud.shareAudio) {
-                        Label(desk.handsFree ? "连续指令" : "云端实时语音", systemImage: "waveform")
+                        Label(desk.handsFree ? "连续对话" : "云端实时语音", systemImage: "waveform")
                             .font(.system(size: 12, weight: .medium))
                     }
                     .toggleStyle(.switch).controlSize(.small).tint(Color.mintLight)
@@ -94,7 +94,7 @@ struct WorkbenchView: View {
                 if desk.tab == .studio {
                     StudioView(desk: desk, studio: desk.studio, pilot: pilot)
                 } else {
-                    DesktopView(desk: desk)
+                    DesktopView(desk: desk, pilot: pilot, voice: voice)
                 }
                 LogView(desk: desk, pilot: pilot).frame(width: 286)
             }
@@ -104,11 +104,13 @@ struct WorkbenchView: View {
                     ForEach(
                         desk.tab == .studio
                             ? (desk.mode == .cloud ? Studio.cloudExamples : Studio.examples)
-                            : ["显示编号", "圈出搜索", "向下滚动", "打开计算器"], id: \.self
+                            : (desk.mode == .cloud
+                                ? ["总结当前窗口的内容", "圈出搜索框", "显示编号", "向下滚动"]
+                                : ["显示编号", "圈出搜索", "向下滚动", "打开计算器"]), id: \.self
                     ) {
                         sample in
                         Button {
-                            desk.draft = sample
+                            desk.editDraft(sample)
                         } label: {
                             HStack(spacing: 5) {
                                 Text(sample.replacingOccurrences(of: "，然后", with: " · ")).lineLimit(1)

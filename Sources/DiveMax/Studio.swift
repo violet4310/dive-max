@@ -64,8 +64,13 @@ final class Studio: ObservableObject, Surface {
         return value
     }
     func start() async throws {}
+    func planIsStale(_ evidence: Scene) async throws -> Bool {
+        nodes != evidence.nodes || (selected ? "selected" : "") != evidence.revision
+    }
     func observe(vision: TextScan, image: Bool) async throws -> Scene {
-        var scene = Scene(scope: "studio", nodes: nodes, revision: selected ? "selected" : "")
+        var scene = Scene(
+            scope: "studio", nodes: nodes, revision: selected ? "selected" : "",
+            inputs: [.click, .type, .key, .focus])
         if image { scene.image = try self.image() }
         return scene
     }

@@ -1,3 +1,5 @@
+#if DEBUG
+// Geometry oracle for capture regression tests. Never linked into the product.
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -182,3 +184,5 @@ enum BarSelection {
         }
     }
 }
+
+#endif

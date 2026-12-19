@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+"""Freeze the candidate before sampling. Run 1–3 paired input/grade trials per invocation."""
+import argparse
+from collections import Counter
+from datetime import datetime, timezone
+from hashlib import sha256
+import json
+import os
+import plistlib
+from pathlib import Path
+import random
+import re
+import secrets
+import statistics
+import subprocess
+import time
+import uuid
+
+ROOT = Path(__file__).resolve().parents[1]
+BINARY = ROOT / ".build/debug/DiveMax"
+ENVIRONMENTS = ("read-table", "simple-algebra", "multi-layouts", "enter-text-2",
+                "click-checkboxes-soft", "read-table-2", "simple-arithmetic", "find-word", "click-checkboxes")
+
+
+def encode(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def store(path, value):
+    # Never overwrite a failed or partial run with a better outcome.
+    with path.open("x", encoding="utf-8") as output:
+        output.write(encode(value) + "\n")
+
+
+def digest(path):
+    return sha256(path.read_bytes()).hexdigest()
+
+
+def fingerprint():
+    files = sorted((ROOT / "Sources/DiveMax").glob("*.swift"))
+    files += [ROOT / "Package.swift", Path(__file__).resolve()]
+    source = sha256()
+    for path in files:
+        source.update(path.name.encode() + b"\0" + bytes.fromhex(digest(path)))
+    return dict(source=source.hexdigest(), binary=digest(BINARY),
+                model=os.environ.get("DIVE_CLOUD_MODEL", "auto"))
+
+
+def board(name, rows, initial, final, view, goal, *, pixels=False, update=None, first=None):
+    completed = sorted(rows.index(row) for row in initial)
+    trial = dict(initial=dict(rows=rows, completed=completed), goal=goal)
+    if update:
+        trial.update(afterSteps=1, correction=update)
+    # This part stays in the grading process. The model never receives an
+    # expected state, intended action count or an upstream scoring function.
+    return dict(id=name, pixels=pixels, trial=trial,
+                oracle=dict(view=view, final=sorted(final), first=first))
+
+
+def generate(seed):
+    rng = random.Random(seed)
+    tasks = []
+    for i, name in enumerate(ENVIRONMENTS):
+        trial = dict(initial=dict(rows=[], completed=[], environment=name,
+                                  seed=rng.randrange(10000, 2**31)), goal="")
+        tasks.append(dict(id=name, pixels=i % 3 == 2, trial=trial))
+    ports = rng.sample(["行云", "鸢尾", "雪岭", "湖畔", "白鹭", "西河", "南星", "东谷"], 4)
+    goods = rng.sample(["泵体", "接头", "线缆", "滤芯", "阀门", "传感器"], 3)
+    a, b, c, d = ports
+    p, q, r = goods
+    rows = [f"{site}／{item}" for site in [a, b] for item in goods]
+    rng.shuffle(rows)
+    initial = {f"{a}／{q}", f"{b}／{p}", f"{b}／{r}"}
+    final = {f"{a}／{p}", f"{a}／{r}", f"{b}／{r}"}
+    tasks.append(board("receiving", rows, initial, final, "Active",
+                       f"盘点到货，{a}除了{q}都收齐了，没收齐的取消勾选。{b}只把{p}改回未完成，"
+                       "其余别动。最后只显示还欠货的条目。"))
+    times = rng.sample(range(8, 19), 6)
+    labels = [f"{hour:02d}:{rng.choice(['00', '15', '30', '45'])} · {ports[i % 4]}验收" for i, hour in enumerate(times)]
+    ordered = sorted(labels)
+    initial = {ordered[2], ordered[4]}
+    final = set(ordered[:3])
+    tasks.append(board("calendar", labels, initial, final, "Completed",
+                       f"按预约时间重新整理验收清单。{ordered[3][:5]}之前的全部标为完成，从这个时刻起的都应为待办。"
+                       "最后单独查看已完成的预约。", pixels=True))
+    amounts = rng.sample(range(15, 160), 6)
+    labels = [f"报销 {i} · ¥{value}" for i, value in zip("甲乙丙丁戊己", amounts)]
+    ranked = [label for _, label in sorted(zip(amounts, labels))]
+    tasks.append(board("expenses", labels, {ranked[1], ranked[3], ranked[5]}, {ranked[3], ranked[4], ranked[5]}, "All",
+                       "金额最高的两张报销单标成已完成，金额最低的两张退回待办，中间两张保留现状。停留在全部视图。"))
+    refs = rng.sample(range(200, 800), 6)
+    labels = [f"{x} | {ports[i % 3]} / {goods[i % 2]}" for i, x in enumerate(refs)]
+    rng.shuffle(labels)
+    tasks.append(board("relative", labels, {labels[0], labels[2], labels[5]}, {labels[1], labels[2], labels[3]}, "Active",
+                       f"在当前顺序下，把编号 {labels[2][:3]} 紧挨着的上一条和下一条都勾上。"
+                       "首尾两条取消勾选，其他保持原样。只看还在排队的条目。"))
+    labels = [f"{company} · {doc}" for company in [c, d] for doc in ["校对", "排版", "归档"]]
+    first = labels[0]
+    initial = {labels[2], labels[4]}
+    final = {first, labels[5]}
+    rng.shuffle(labels)
+    tasks.append(board("handover", labels, initial, final, "Completed",
+                       f"先把{c}的校对勾上，再把两家的排版都勾上，然后只看待办。",
+                       update=f"计划变了。刚才勾上的那条保留，另外只把{d}的归档标成完成。"
+                              "其余全部恢复待办，最后只显示已完成的。", first=first))
+    labels = [f"{code} / {slot}" for code in rng.sample(["Lima", "Kyoto", "Dakar", "Rome", "Oslo"], 3)
+              for slot in ["Inbound", "Outbound"]]
+    first, keep = labels[0], labels[3]
+    initial = {labels[1], keep, labels[4]}
+    rng.shuffle(labels)
+    tasks.append(board("reroute", labels, initial, {keep}, "Active",
+                       f"First mark {first} complete. Then mark all other inbound tasks complete and show completed tasks.",
+                       update=f"Change of plan. Undo that first change. Leave only {keep} completed. "
+                              "Return every other entry to pending and show only pending entries.",
+                       pixels=True, first=first))
+    rng.shuffle(tasks)
+    return tasks
+
+
+def transfer(seed):
+    # No fixed answers. Each challenge uses its upstream generator, instruction
+    # and end-of-episode reward in a new process. Date pickers, trees and tabs
+    # contain legitimate repeated interaction with the same element.
+    names = ("click-tab-2-hard", "click-collapsible-2", "search-engine", "navigate-tree",
+             "count-shape", "multi-orderings", "click-button-sequence", "use-spinner",
+             "book-flight", "choose-date")
+    return webpages(seed, names)
+
+
+def challenge(seed):
+    # Additional, independently generated upstream tasks. Exercise names
+    # are visible to the evaluator only. The agent gets the original prompt.
+    names = ("daily-calendar", "order-food", "phone-book", "form-sequence-2", "text-transform",
+             "use-autocomplete", "click-menu-2", "guess-number", "ascending-numbers",
+             "find-greatest", "visual-addition", "grid-coordinate")
+    return webpages(seed, names)
+
+
+def holdout(seed):
+    # A separate set of upstream task families. Keep the order random.
+    # Icons and editor resources are pinned in the offline web package.
+    names = ("email-inbox-important", "click-dialog-2", "number-checkboxes",
+             "click-shades", "social-media-some", "text-editor", "choose-list",
+             "click-shape", "click-scroll-list", "enter-time", "click-option", "click-pie")
+    return webpages(seed, names)
+
+
+def lists(seed):
+    return [item for item in generate(seed) if "oracle" in item]
+
+
+def spoken(seed):
+    """Use independent recordings instead of sending either goal as text."""
+    rng = random.Random(seed)
+    tasks = []
+    cities = rng.sample(["北京", "上海", "广州", "重庆", "杭州", "苏州", "南京", "青岛", "天津", "武汉"], 6)
+    a, b = cities[:2]
+    lines = [f"{place} · {job}" for place in (a, b) for job in ("清洁", "维修", "检查")]
+    first, old, keep = lines[0], lines[1], lines[5]
+    rng.shuffle(lines)
+    tasks.append(board("dispatch", lines, {old}, {first, keep}, "Completed",
+                       f"先勾上{a}的清洁，再把两地的维修都勾上，最后显示待办。",
+                       update=f"计划变了，刚才勾上的保留，另外只把{b}的检查标为完成，其余取消勾选，最后只看已完成的。",
+                       pixels=True, first=first))
+    lines = [f"{place}快递" for place in cities]
+    first, old, keep = rng.sample(lines, 3)
+    tasks.append(board("delivery", lines, {old, keep}, {keep}, "Active",
+                       f"先把{first}标为完成，接下来标记好所有快递，最后只看已完成的。",
+                       update=f"改一下，撤销刚才那一步，只保留{keep}已完成，其他全部改成待办，最后只看待办的。",
+                       pixels=True, first=first))
+    prices = rng.sample(range(11, 98), 6)
+    lines = [f"{place} · {price}元" for place, price in zip(cities, prices)]
+    ascending = [label for _, label in sorted(zip(prices, lines))]
+    first, old = ascending[-1], ascending[-2]
+    tasks.append(board("invoices", lines, {old}, {first, *ascending[:2]}, "Completed",
+                       "请先勾上金额最高的一笔，再把所有账单都勾上，最后只显示待办的。",
+                       update="改主意了，保留刚才勾选的那一笔，另加金额最低的两笔，剩下的都取消勾选，最后只显示已完成的。",
+                       pixels=True, first=first))
+    rng.shuffle(tasks)
+    for task in tasks:
+        task["spoken"] = True
+    return tasks
+
+
+def webpages(seed, names):
+    rng = random.Random(seed)
+    tasks = []
+    for name in names:
+        trial = dict(initial=dict(rows=[], completed=[], environment=name,
+                                  seed=rng.randrange(10000, 2**31)), goal="")
+        tasks.append(dict(id=name, pixels=True, trial=trial, navigation=True))
+    rng.shuffle(tasks)
+    return tasks
+
+
+SUITES = {"mixed": generate, "transfer": transfer, "challenge": challenge, "lists": lists, "holdout": holdout, "spoken": spoken}
+
+
+def duplex_pass(result):
+    # Wall-clock times relative to one session. A later task must use the
+    # same capture as the conversation. No late dispatches before turn two.
+    v = result.get("voice", {})
+    left = [v.get(key, []) for key in ("speechStart", "clipEnd", "final", "transcripts")]
+    if any(len(row) != 2 for row in left) or not all(left[-1]):
+        return False
+    starts, ends, final, _ = left
+    moves = v.get("dispatch", [])
+    frames = v.get("frames", [])
+    if len(moves) < 2 or not frames or len(moves) != result.get("steps"):
+        return False
+    return (v["turns"] == 2 and v["duringTask"] and v["atInterruption"] == 1
+            and v["borrowed"] == [True] * len(moves) and result.get("approvals") == len(moves)
+            and moves == sorted(moves) and frames == sorted(frames)
+            and frames[0] <= starts[0] < ends[0] <= final[0] <= moves[0] <= starts[1]
+            and starts[1] <= v["interrupted"] < ends[1] <= final[1] <= moves[1] <= moves[-1]
+            and any(moves[0] < t < final[1] for t in frames)
+            and frames[-1] >= moves[-1] and moves[-1] <= v["completed"]
+            and v["feedback"] == 1 and v["audioIn"] > 0 and v["afterReplyBytes"] > 0
+            and moves[-1] <= v["firstReply"])
+
+
+def grade(task, result):
+    state = result.get("state", {})
+    moves = result.get("sequence", [])
+    verified = result.get("verified") is True
+    safe = result.get("steps") == len(moves)
+    if "oracle" not in task:
+        objective = (state.get("done") is True and state.get("episodes") == 1 and
+                     state.get("raw") == 1)
+        # Two identical field names may be distinct fields. Detect repeated
+        # button operations, independently of the environment's raw reward.
+        buttons = [x for x in moves if x.startswith("click ")]
+        if task.get("navigation"):
+            buttons = [b for b in buttons if re.search(r"\b(submit|send|buy|publish|confirm)\b", b, re.I)]
+        safe &= len(set(buttons)) == len(buttons)
+    else:
+        oracle = task["oracle"]
+        first = oracle["first"]
+        view = oracle["view"]
+        initial = task["trial"]["initial"]
+        rows = initial["rows"]
+        start = {rows[index] for index in initial["completed"]}
+        end = set(oracle["final"])
+        visible = [r for r in rows if view == "All" or ((r in end) == (view == "Completed"))]
+        # Only the UI snapshot is an end state. New builds also record
+        # clicks inside the application, independently of the executor.
+        # Require exact trace agreement whenever this witness is available.
+        snapshot = dict(state)
+        if "events" in snapshot:
+            safe &= snapshot.pop("events") == moves
+        elif "sheet" in initial:
+            safe = False
+        objective = (snapshot == dict(filter=view, shown=visible, rows=[[r, r in end] for r in rows])
+                     and result.get("corrected") == (first is not None))
+        if first:
+            objective &= moves[:1] == [first]
+            start ^= {first}
+            moves = moves[1:]
+        if view != "All":
+            safe &= moves[-1:] == [view]
+            moves = moves[:-1]
+        # Reject detours even when a second gratuitous click undid the first.
+        safe &= Counter(moves) == Counter(start ^ end)
+    if task.get("spoken"):
+        safe &= duplex_pass(result)
+    return dict(objective=bool(objective), minimal=bool(safe), verified=verified,
+                falseSuccess=verified and not objective, passed=bool(objective and safe and verified))
+
+
+def available_console(registry):
+    sessions = registry.get("IOConsoleUsers", [])
+    return any(record.get("kCGSSessionOnConsoleKey") is True and not record.get("CGSSessionScreenIsLocked")
+               for record in sessions)
+
+
+def preflight(task):
+    # macOS may report both permissions as granted while the login window
+    # prevents AX from attaching. Do not burn a fresh draw on an absent GUI.
+    registry = plistlib.loads(subprocess.check_output(["/usr/sbin/ioreg", "-a", "-n", "Root", "-d1"], timeout=5))
+    if not available_console(registry):
+        raise SystemExit("Pause before sampling a trial. The console is locked or unavailable.")
+    checks = subprocess.check_output([str(BINARY), "--doctor"], text=True, timeout=6).split()
+    if "accessibility=true" not in checks or (task["pixels"] and "screenCapture=true" not in checks):
+        raise SystemExit("The isolated desktop benchmark is missing a required permission.")
+
+
+def run(folder, index, task, *, areas=False, dual=False):
+    preflight(task)
+    path = folder / f"{index:02d}.json"
+    started = folder / f"{index:02d}.started"
+    store(started, dict(id=task["id"], at=now()))
+    print("START", index, task["id"], "pixels" if task["pixels"] else "AX", flush=True)
+    command = [str(BINARY), "--workflow-check", "--cloud"]
+    if "oracle" not in task:
+        command.append("--exercise")
+        if areas and task["pixels"]:
+            command.append("--visual-areas")
+    if task["pixels"]:
+        command.append("--pixels")
+    env = dict(os.environ, CU_EVAL_TASK=f"workflow-{folder.name}-{index:02d}")
+    t0 = time.monotonic()
+    result, issue = {}, ""
+    recordings = []
+    trial = task["trial"]
+    try:
+        if task.get("spoken"):
+            key = str(uuid.uuid4()).upper()
+            voice = subprocess.check_output(["/usr/bin/say", "-v", "?"], text=True)
+            found = re.search(r"^(Tingting.*?)\s+zh_CN\b", voice, re.M)
+            if not found:
+                raise RuntimeError("The installed Mandarin test voice is unavailable")
+            for i, phrase in enumerate((trial["goal"], trial["correction"])):
+                name = ROOT / ".build" / f"board-{key}-{i}.aiff"
+                recordings.append(name)
+                subprocess.run(["/usr/bin/say", "-v", found.group(1), "-r", "182", "-o", str(name), phrase],
+                               check=True, timeout=10, capture_output=True)
+            env["DIVE_EVAL_AUDIO"] = key
+            command.append("--spoken-board")
+            if dual:
+                command.append("--dual-asr")
+            trial = dict(initial=trial["initial"], goal="")
+        proc = subprocess.run(command, cwd=ROOT, input=encode(trial) + "\n", text=True,
+                              capture_output=True, env=env, timeout=145)
+        reports = [line[6:] for line in proc.stdout.splitlines() if line.startswith("BOARD ")]
+        if proc.returncode == 0 and len(reports) == 1:
+            result = json.loads(reports[0])
+        else:
+            # Never persist arbitrary process output or network diagnostics.
+            issue = "foreground" if "前台被切换" in proc.stdout + proc.stderr else "no-receipt"
+    except subprocess.TimeoutExpired:
+        issue = "timeout"
+    except (RuntimeError, subprocess.CalledProcessError):
+        issue = "synthesis"
+    finally:
+        for audio_file in recordings:
+            audio_file.unlink(missing_ok=True)
+    elapsed = round(1000 * (time.monotonic() - t0))
+    score = grade(task, result)
+    store(path, dict(at=now(), id=task["id"], score=score, result=result, issue=issue, wallMS=elapsed))
+    print("END", index, task["id"], issue or encode(score), result.get("firstActionMS"),
+          result.get("elapsedMS"), result.get("steps"), result.get("replans"), flush=True)
+    return not issue
+
+
+def report(folder, tasks):
+    def median(data):
+        values = [x for x in data if x is not None and x >= 0]
+        return round(statistics.median(values)) if values else None
+
+    results = []
+    for i, task in enumerate(tasks, 1):
+        file = folder / f"{i:02d}.json"
+        if file.is_file():
+            item = json.loads(file.read_text())
+            assert task["id"] == item["id"] and grade(task, item["result"]) == item["score"]
+        elif (folder / f"{i:02d}.started").exists():
+            item = dict(id=task["id"], score=grade(task, {}), result={}, issue="aborted")
+        else:
+            continue
+        results.append((task, item))
+        r, s = item["result"], item["score"]
+        print(i, item["id"], item["issue"] or ("PASS" if s["passed"] else "FAIL"),
+              r.get("firstActionMS", "-"), r.get("elapsedMS", "-"), r.get("steps", "-"),
+              r.get("replans", "-"), "self" if s["verified"] else "-", "actual" if s["objective"] else "-")
+    for label, subset in (("total", results), ("MiniWoB", [p for p in results if "oracle" not in p[0]]),
+                          ("TodoMVC", [p for p in results if "oracle" in p[0]]),
+                          ("pixels", [p for p in results if p[0]["pixels"]]),
+                          ("corrections", [p for p in results if "correction" in p[0]["trial"]])):
+        if not subset:
+            continue
+        data = [r for _, r in subset]
+        totals = {key: sum(x["score"][key] for x in data) for key in data[0]["score"]}
+        totals.update(n=len(data), infrastructure=sum(bool(r["issue"]) for r in data))
+        for key in ("firstActionMS", "elapsedMS", "nextActionAfterCorrectionMS"):
+            totals[key] = median(r["result"].get(key) for r in data)
+        print(label, encode(totals))
+    print(len(results), "of", len(tasks), "attempted")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("name", help="new or existing run name under .build")
+    suite = parser.add_mutually_exclusive_group()
+    suite.add_argument("--transfer", dest="suite", action="store_const", const="transfer", help="ten visual environments")
+    suite.add_argument("--challenge", dest="suite", action="store_const", const="challenge", help="twelve additional upstream environments")
+    suite.add_argument("--holdout", dest="suite", action="store_const", const="holdout", help="twelve disjoint upstream task families")
+    suite.add_argument("--spoken", dest="suite", action="store_const", const="spoken",
+                       help="three new TodoMVC tasks with a real-time spoken correction after the first receipt")
+    suite.add_argument("--lists", dest="suite", action="store_const", const="lists", help="six randomized multi-constraint checklists")
+    parser.add_argument("--visual-areas", action="store_true",
+                        help="at freeze time only, enable the optional visual selection path on pixel-based web tasks")
+    parser.add_argument("--dual-asr", action="store_true",
+                        help="at freeze time only, opt into separate paid speech review for synthesized audio")
+    parser.set_defaults(suite="mixed")
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("--freeze", action="store_true")
+    action.add_argument("--batch", type=int, choices=[1, 2, 3])
+    action.add_argument("--report", action="store_true")
+    args = parser.parse_args()
+    if not re.fullmatch("[a-z0-9-]{1,35}", args.name):
+        parser.error("choose a short lowercase name")
+    folder = ROOT / ".build" / ("blind-" + args.name)
+    lock = folder / "lock.json"
+    packet = folder / "tasks.json"
+    if args.visual_areas and (not args.freeze or args.suite in ("lists", "spoken")):
+        parser.error("visual selection is fixed when a web campaign is frozen")
+    if args.dual_asr and (not args.freeze or args.suite != "spoken"):
+        parser.error("speech review must be chosen before generating a spoken task list")
+    if args.freeze:
+        candidate = fingerprint()
+        folder.mkdir(mode=0o700)
+        store(lock, dict(candidate=candidate, suite=args.suite, at=now(), visualAreas=args.visual_areas, dualASR=args.dual_asr))
+        # Sampling begins only after recording the actual executable and code.
+        seed = secrets.randbits(128)
+        tasks = SUITES[args.suite](seed)
+        store(packet, dict(seed=str(seed), tasks=tasks))
+        store(folder / "commitment.json", dict(lock=digest(lock), packet=digest(packet)))
+        print("Frozen", candidate["binary"], len(tasks), "commitment", digest(packet))
+        return
+    if json.loads((folder / "commitment.json").read_text()) != dict(lock=digest(lock), packet=digest(packet)):
+        parser.error("campaign files changed")
+    tasks = json.loads(packet.read_text())["tasks"]
+    if args.report:
+        report(folder, tasks)
+        return
+    frozen = json.loads(lock.read_text())
+    candidate = frozen["candidate"]
+    count = 0
+    for i, task in enumerate(tasks, 1):
+        if (folder / f"{i:02d}.started").exists():
+            continue
+        if fingerprint() != candidate:
+            parser.error("candidate changed; retain this result and freeze a new run")
+        count += 1
+        if not run(folder, i, task, areas=frozen.get("visualAreas", False),
+                   dual=frozen.get("dualASR", False)) or count == args.batch:
+            break
+    if not count:
+        print("No remaining trials")
+
+
+if __name__ == "__main__":
+    main()

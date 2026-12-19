@@ -140,9 +140,8 @@ private final class BufferedTestInput: AudioSink {
     #expect(try scene.resolve(label.label, for: .awaitTarget) == label)
     scene.nodes.append(button)
     #expect(try scene.resolve("蓝调", for: .click) == button)
-    let packet = try LocalPlanner.request("蓝色", scene: scene, op: "click")
-    #expect(packet.contains("蓝调") && !packet.contains(label.label))
-    #expect(try LocalPlanner.request("蓝色", scene: scene, op: "mark").contains(label.label))
+    #expect(throws: DiveError.self) { try scene.resolve("#1", for: .click) }
+    #expect(try scene.resolve("#1", for: .mark) == label)
 }
 
 @Test func labelsRequireExplicitRequest() throws {

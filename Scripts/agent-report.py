@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+"""Render an offline comparison from recomputed grades and relative event clocks."""
+from pathlib import Path
+from statistics import median
+import json
+import runpy
+
+ROOT=Path(__file__).resolve().parents[1]
+DATA=ROOT/"Research/measurements/agent-012"
+AUDIT=runpy.run_path(str(ROOT/"Benchmarks/audit-workflows.py"))
+PEERS=runpy.run_path(str(ROOT/"Benchmarks/compare.py"))
+WEB=runpy.run_path(str(ROOT/"Benchmarks/web_compare.py"))
+read=lambda name: json.loads((DATA/(name+".json")).read_text(encoding="utf-8"))
+AGENTS=("dive","freefall","opensky")
+TOPICS={
+    "nu-2044":"找出最后一位运动员","nu-3491":"按进球范围选人","nu-600":"核对末名选手国籍",
+    "nu-470":"按出现次数选解说员","nu-2703":"最小直径陨石坑的纬度","nu-1203":"常规赛观众峰值",
+    "nu-1690":"节目集数","nu-3068":"首轮跳得最远的选手",
+    "archive":"看颜色标记并归档","routing":"报价失效后改选并确认",
+    "social-media-all":"逐条标记指定账号的帖子","click-color":"按颜色选图形","odd-or-even":"逐行标注奇偶并提交",
+    "choose-date-medium":"选择日历日期并提交","click-tab-2":"切换选项卡找链接",
+    "click-checkboxes-transfer":"筛选并提交复选项",
+    "click-checkboxes-large":"多选长清单并提交","scroll-text-2":"按要求滚动文本区",
+    "identify-shape":"辨认几何图形","tic-tac-toe":"井字棋抉择",
+    "social-media":"在信息流里定位操作","click-collapsible-2-nodelay":"展开面板查找链接",
+}
+
+
+def comparison(name,web=False):
+    data=read(name)
+    if web:
+        WEB["verify"](data)
+    else:
+        PEERS["verify"](data)
+    assert len(data["records"])==18
+    cases=[]
+    for i,task in enumerate(data["tasks"]):
+        key=task["name"] if web else task["ids"][0] if "ids" in task else task["kind"]
+        results={}
+        for item in data["records"]:
+            if item["index"]!=i+(not web):
+                continue
+            first=item["events"][0] if web and item["events"] else item.get("first",-1)
+            status="异常" if item.get("failed") or item["reason"]=="environment" else (
+                "通过" if item["objective"] else "未操作" if first<0 else "未完成")
+            results[item["agent"]]=dict(first=first,elapsed=item["elapsed"],ok=item["objective"],status=status,
+                steps=len(item.get("actions",[])))
+        assert set(results)==set(AGENTS)
+        cases.append(dict(label=TOPICS[key],results=results))
+    return cases
+
+
+def speech(batch):
+    bundle=read("run-spoken-"+batch)
+    AUDIT["regrade"]("spoken-"+batch,bundle)
+    assert bundle["lock"]["dualASR"]
+    labels={"delivery":"快递","invoices":"账单","dispatch":"派工"}
+    data=[]
+    for _,receipt in bundle["receipts"]:
+        src=receipt["result"]
+        events=src["voice"]
+        onset=events["speechStart"][1]
+        end=events["clipEnd"][1]
+        action=events["dispatch"][events["atInterruption"]]
+        done=events["completed"]
+        assert onset<=events["interrupted"]<=end<=events["final"][1]<=action<=done<=events["firstReply"]
+        data.append(dict(label=batch.upper()+" "+labels[receipt["id"]],goal=events["transcripts"][1],passed=receipt["score"]["passed"],
+            cancel=events["interrupted"]-onset,asr=events["final"][1]-end,action=action-end,done=done-end,
+            audio=events["firstReply"]-end,clicks=[t-end for t in events["dispatch"] if t>=end]))
+    assert len(data)==3
+    return data
+
+
+def desk_trials():
+    # Only positions and relative times remain. Replay every click so an
+    # edited end state cannot silently disagree with the interactive trace.
+    desk=runpy.run_path(str(ROOT/"Benchmarks/desk_pair.py"))
+    bundle=read("desk-ak")
+    desk["verify"](bundle)
+    records=[]
+    for task,r in zip(bundle["tasks"],bundle["records"]["own"]):
+        checks=set(task["initial"])
+        view="All"
+        for event in r["events"]:
+            if type(event) is int and 0 <= event < 6:
+                checks ^= {event}
+            elif event in ("Active","Completed","All"):
+                view=event
+            else:
+                raise ValueError("Unreplayable page event")
+        assert r["rows"]==[[k,k in checks] for k in range(6)] and r["filter"]==view
+        assert r["shown"]==[k for k in range(6) if view=="All" or (k in checks)==(view=="Completed")]
+        assert r["consistent"] and len(r["events"]) == r["steps"] == r["approvals"]
+        records.append(dict(initial=task["initial"],goal=r["key"],events=r["events"],clock=r["domClockMS"],
+                            elapsed=r["elapsedMS"],passed=r["grade"]["passed"],verified=r["verified"]))
+    return records
+
+
+def main():
+    series=speech("ag")+speech("ah")
+    waves=[comparison("comparison-aa"),comparison("comparison-ab"),
+           comparison("web-ac",True),comparison("web-ad",True),comparison("web-aj",True)]
+    AUDIT["timed_pictures"]()
+    stamps=[dict(mode=t["indexed"],place=t["result"],ms=t["ASR"]+t["elapsed"])
+            for t in read("timed-pictures")["attempts"]]
+    data=dict(waves=waves,turns=series,frames=stamps,desk=desk_trials(),
+              metrics={k:median(v[k] for v in series) for k in ("cancel","asr","action","done")})
+    packed=json.dumps(data,ensure_ascii=False,separators=(",",":")).replace("<",r"\u003c")
+    doc=(ROOT/"Research"/"agent.html.in").read_text(encoding="utf-8")
+    assert doc.count("__RESULTS__")==1
+    output=ROOT/"dist"/"实时智能体验证.html"
+    output.parent.mkdir(exist_ok=True)
+    output.write_text(doc.replace("__RESULTS__",packed),encoding="utf-8")
+    print("PASS · 90 comparison records, 6 spoken corrections, 3 timeline replays, 3 page traces")
+
+
+if __name__=="__main__":
+    main()

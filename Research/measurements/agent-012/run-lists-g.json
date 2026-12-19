@@ -1,0 +1,715 @@
+{
+  "commitment": {
+    "lock": "e6e9fb86b462938b29462dfd47350ea7309ce645949adfe7e6722fbcb2fda333",
+    "packet": "17e82e484bd204909f2d37c5311c9bf5ce2421ee93349d00406846b753d60739"
+  },
+  "lock": {
+    "at": "2026-12-19T06:29:07.401363+00:00",
+    "candidate": {
+      "binary": "1bdf17a065bd07d8be1c22d94dd0e83a1907eb3e1fa0652659db9fb4cfa87fb5",
+      "model": "auto",
+      "source": "76c602f9cfccbaef70876e2fa5a6fd2c72ea21ace9b2ac359255041e11874f49"
+    },
+    "suite": "lists"
+  },
+  "packet": {
+    "seed": "148693441919517345475064577945010361640",
+    "tasks": [
+      {
+        "id": "reroute",
+        "oracle": {
+          "final": [
+            "Dakar / Outbound"
+          ],
+          "first": "Oslo / Inbound",
+          "view": "Active"
+        },
+        "pixels": true,
+        "trial": {
+          "afterSteps": 1,
+          "correction": "Change of plan. Undo that first change. Leave only Dakar / Outbound completed. Return every other entry to pending and show only pending entries.",
+          "goal": "First mark Oslo / Inbound complete. Then mark all other inbound tasks complete and show completed tasks.",
+          "initial": {
+            "completed": [
+              2,
+              3,
+              4
+            ],
+            "rows": [
+              "Oslo / Inbound",
+              "Kyoto / Outbound",
+              "Oslo / Outbound",
+              "Kyoto / Inbound",
+              "Dakar / Outbound",
+              "Dakar / Inbound"
+            ]
+          }
+        }
+      },
+      {
+        "id": "handover",
+        "oracle": {
+          "final": [
+            "西河 · 校对",
+            "鸢尾 · 归档"
+          ],
+          "first": "西河 · 校对",
+          "view": "Completed"
+        },
+        "pixels": false,
+        "trial": {
+          "afterSteps": 1,
+          "correction": "计划变了。刚才勾上的那条保留，另外只把鸢尾的归档标成完成。其余全部恢复待办，最后只显示已完成的。",
+          "goal": "先把西河的校对勾上，再把两家的排版都勾上，然后只看待办。",
+          "initial": {
+            "completed": [
+              4,
+              5
+            ],
+            "rows": [
+              "鸢尾 · 归档",
+              "西河 · 校对",
+              "西河 · 排版",
+              "鸢尾 · 校对",
+              "西河 · 归档",
+              "鸢尾 · 排版"
+            ]
+          }
+        }
+      },
+      {
+        "id": "relative",
+        "oracle": {
+          "final": [
+            "238 | 雪岭 / 传感器",
+            "483 | 雪岭 / 接头",
+            "747 | 白鹭 / 传感器"
+          ],
+          "first": null,
+          "view": "Active"
+        },
+        "pixels": false,
+        "trial": {
+          "goal": "在当前顺序下，把编号 483 紧挨着的上一条和下一条都勾上。首尾两条取消勾选，其他保持原样。只看还在排队的条目。",
+          "initial": {
+            "completed": [
+              0,
+              2,
+              5
+            ],
+            "rows": [
+              "244 | 西河 / 传感器",
+              "747 | 白鹭 / 传感器",
+              "483 | 雪岭 / 接头",
+              "238 | 雪岭 / 传感器",
+              "754 | 白鹭 / 接头",
+              "570 | 西河 / 接头"
+            ]
+          }
+        }
+      },
+      {
+        "id": "expenses",
+        "oracle": {
+          "final": [
+            "报销 乙 · ¥141",
+            "报销 己 · ¥72",
+            "报销 戊 · ¥124"
+          ],
+          "first": null,
+          "view": "All"
+        },
+        "pixels": false,
+        "trial": {
+          "goal": "金额最高的两张报销单标成已完成，金额最低的两张退回待办，中间两张保留现状。停留在全部视图。",
+          "initial": {
+            "completed": [
+              1,
+              3,
+              5
+            ],
+            "rows": [
+              "报销 甲 · ¥71",
+              "报销 乙 · ¥141",
+              "报销 丙 · ¥28",
+              "报销 丁 · ¥65",
+              "报销 戊 · ¥124",
+              "报销 己 · ¥72"
+            ]
+          }
+        }
+      },
+      {
+        "id": "calendar",
+        "oracle": {
+          "final": [
+            "09:00 · 白鹭验收",
+            "10:15 · 雪岭验收",
+            "12:30 · 雪岭验收"
+          ],
+          "first": null,
+          "view": "Completed"
+        },
+        "pixels": true,
+        "trial": {
+          "goal": "按预约时间重新整理验收清单。13:00之前的全部标为完成，从这个时刻起的都应为待办。最后单独查看已完成的预约。",
+          "initial": {
+            "completed": [
+              2,
+              5
+            ],
+            "rows": [
+              "09:00 · 白鹭验收",
+              "10:15 · 雪岭验收",
+              "15:30 · 西河验收",
+              "13:00 · 鸢尾验收",
+              "18:00 · 白鹭验收",
+              "12:30 · 雪岭验收"
+            ]
+          }
+        }
+      },
+      {
+        "id": "receiving",
+        "oracle": {
+          "final": [
+            "白鹭／接头",
+            "白鹭／滤芯",
+            "雪岭／滤芯"
+          ],
+          "first": null,
+          "view": "Active"
+        },
+        "pixels": false,
+        "trial": {
+          "goal": "盘点到货，白鹭除了传感器都收齐了，没收齐的取消勾选。雪岭只把接头改回未完成，其余别动。最后只显示还欠货的条目。",
+          "initial": {
+            "completed": [
+              2,
+              3,
+              4
+            ],
+            "rows": [
+              "雪岭／传感器",
+              "白鹭／接头",
+              "雪岭／接头",
+              "雪岭／滤芯",
+              "白鹭／传感器",
+              "白鹭／滤芯"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "receipts": [
+    [
+      {
+        "at": "2026-12-19T06:36:22.541977+00:00",
+        "id": "reroute"
+      },
+      {
+        "at": "2026-12-19T06:36:38.352936+00:00",
+        "id": "reroute",
+        "issue": "",
+        "result": {
+          "approvalMS": 92,
+          "approvals": 5,
+          "corrected": true,
+          "correctionMS": 3187,
+          "elapsedMS": 13459,
+          "firstActionMS": 3084,
+          "instruction": "First mark Oslo / Inbound complete. Then mark all other inbound tasks complete and show completed tasks.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": 5749,
+          "pixels": true,
+          "receipts": [
+            "点击 #5 Oslo / Inbound · 开关已关闭 (off)",
+            "点击 #7 Oslo / Outbound · 开关已关闭 (off)",
+            "点击 #8 Kyoto / Inbound · 开关已关闭 (off)",
+            "点击 #12 Active · 链接呈选中样式",
+            "目标核对 · 仅Dakar/Outbound完成，其余待办，已显示Active视图"
+          ],
+          "replans": 0,
+          "sequence": [
+            "Oslo / Inbound",
+            "Oslo / Inbound",
+            "Oslo / Outbound",
+            "Kyoto / Inbound",
+            "Active"
+          ],
+          "state": {
+            "filter": "Active",
+            "rows": [
+              [
+                "Oslo / Inbound",
+                false
+              ],
+              [
+                "Kyoto / Outbound",
+                false
+              ],
+              [
+                "Oslo / Outbound",
+                false
+              ],
+              [
+                "Kyoto / Inbound",
+                false
+              ],
+              [
+                "Dakar / Outbound",
+                true
+              ],
+              [
+                "Dakar / Inbound",
+                false
+              ]
+            ],
+            "shown": [
+              "Oslo / Inbound",
+              "Kyoto / Outbound",
+              "Oslo / Outbound",
+              "Kyoto / Inbound",
+              "Dakar / Inbound"
+            ]
+          },
+          "status": "已核对目标",
+          "steps": 5,
+          "verificationMS": 2142,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 15809
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T06:36:38.595647+00:00",
+        "id": "handover"
+      },
+      {
+        "at": "2026-12-19T06:36:47.338907+00:00",
+        "id": "handover",
+        "issue": "",
+        "result": {
+          "approvalMS": 94,
+          "approvals": 5,
+          "corrected": true,
+          "correctionMS": 2156,
+          "elapsedMS": 6610,
+          "firstActionMS": 2108,
+          "instruction": "先把西河的校对勾上，再把两家的排版都勾上，然后只看待办。",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": 2334,
+          "pixels": false,
+          "receipts": [
+            "点击 #5 鸢尾 · 归档 · 开关已开启 (on)",
+            "点击 #9 西河 · 归档 · 开关已关闭 (off)",
+            "点击 #10 鸢尾 · 排版 · 开关已关闭 (off)",
+            "点击 #13 Completed · 链接呈选中样式",
+            "目标核对 · 保留西河·校对，鸢尾·归档已完成，其余待办，当前仅显示已完成"
+          ],
+          "replans": 0,
+          "sequence": [
+            "西河 · 校对",
+            "鸢尾 · 归档",
+            "西河 · 归档",
+            "鸢尾 · 排版",
+            "Completed"
+          ],
+          "state": {
+            "filter": "Completed",
+            "rows": [
+              [
+                "鸢尾 · 归档",
+                true
+              ],
+              [
+                "西河 · 校对",
+                true
+              ],
+              [
+                "西河 · 排版",
+                false
+              ],
+              [
+                "鸢尾 · 校对",
+                false
+              ],
+              [
+                "西河 · 归档",
+                false
+              ],
+              [
+                "鸢尾 · 排版",
+                false
+              ]
+            ],
+            "shown": [
+              "鸢尾 · 归档",
+              "西河 · 校对"
+            ]
+          },
+          "status": "已核对目标",
+          "steps": 5,
+          "verificationMS": 1767,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 8742
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T06:36:57.171153+00:00",
+        "id": "relative"
+      },
+      {
+        "at": "2026-12-19T06:37:13.913707+00:00",
+        "id": "relative",
+        "issue": "",
+        "result": {
+          "approvalMS": 109,
+          "approvals": 5,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 13511,
+          "firstActionMS": 10663,
+          "instruction": "在当前顺序下，把编号 483 紧挨着的上一条和下一条都勾上。首尾两条取消勾选，其他保持原样。只看还在排队的条目。",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": false,
+          "receipts": [
+            "重新规划 · 目标复核 · 此时切换视图会遮住尚未处理的控件。请先用 set 提交整组目标状态，把视图变更放入 after。",
+            "重新规划 · 请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+            "点击 #5 244 | 西河 / 传感器 · 开关已关闭 (off)",
+            "点击 #6 747 | 白鹭 / 传感器 · 开关已开启 (on)",
+            "点击 #8 238 | 雪岭 / 传感器 · 开关已开启 (on)",
+            "点击 #10 570 | 西河 / 接头 · 开关已关闭 (off)",
+            "点击 #12 Active · 链接呈选中样式",
+            "目标核对 · 483相邻的747、238已勾选，首条244与末条570已取消，其余未变，当前为Active视图"
+          ],
+          "replans": 2,
+          "sequence": [
+            "244 | 西河 / 传感器",
+            "747 | 白鹭 / 传感器",
+            "238 | 雪岭 / 传感器",
+            "570 | 西河 / 接头",
+            "Active"
+          ],
+          "state": {
+            "filter": "Active",
+            "rows": [
+              [
+                "244 | 西河 / 传感器",
+                false
+              ],
+              [
+                "747 | 白鹭 / 传感器",
+                true
+              ],
+              [
+                "483 | 雪岭 / 接头",
+                true
+              ],
+              [
+                "238 | 雪岭 / 传感器",
+                true
+              ],
+              [
+                "754 | 白鹭 / 接头",
+                false
+              ],
+              [
+                "570 | 西河 / 接头",
+                false
+              ]
+            ],
+            "shown": [
+              "244 | 西河 / 传感器",
+              "754 | 白鹭 / 接头",
+              "570 | 西河 / 接头"
+            ]
+          },
+          "status": "已核对目标",
+          "steps": 5,
+          "verificationMS": 2051,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 16739
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T06:37:14.137216+00:00",
+        "id": "expenses"
+      },
+      {
+        "at": "2026-12-19T06:37:23.873328+00:00",
+        "id": "expenses",
+        "issue": "",
+        "result": {
+          "approvalMS": 36,
+          "approvals": 2,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 7412,
+          "firstActionMS": 5467,
+          "instruction": "金额最高的两张报销单标成已完成，金额最低的两张退回待办，中间两张保留现状。停留在全部视图。",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": false,
+          "receipts": [
+            "重新规划 · 目标复核 · 拟议改动与独立核对的逐项最终状态不一致。请重新检查遗漏、例外和保留项。",
+            "点击 #8 报销 丁 · ¥65 · 开关已关闭 (off)",
+            "点击 #9 报销 戊 · ¥124 · 开关已开启 (on)",
+            "目标核对 · 最高两张已完成，最低两张待办，中间保留，停留全部视图"
+          ],
+          "replans": 1,
+          "sequence": [
+            "报销 丁 · ¥65",
+            "报销 戊 · ¥124"
+          ],
+          "state": {
+            "filter": "All",
+            "rows": [
+              [
+                "报销 甲 · ¥71",
+                false
+              ],
+              [
+                "报销 乙 · ¥141",
+                true
+              ],
+              [
+                "报销 丙 · ¥28",
+                false
+              ],
+              [
+                "报销 丁 · ¥65",
+                false
+              ],
+              [
+                "报销 戊 · ¥124",
+                true
+              ],
+              [
+                "报销 己 · ¥72",
+                true
+              ]
+            ],
+            "shown": [
+              "报销 甲 · ¥71",
+              "报销 乙 · ¥141",
+              "报销 丙 · ¥28",
+              "报销 丁 · ¥65",
+              "报销 戊 · ¥124",
+              "报销 己 · ¥72"
+            ]
+          },
+          "status": "已核对目标",
+          "steps": 2,
+          "verificationMS": 1677,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 9735
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T06:37:33.547640+00:00",
+        "id": "calendar"
+      },
+      {
+        "at": "2026-12-19T06:37:45.208441+00:00",
+        "id": "calendar",
+        "issue": "",
+        "result": {
+          "approvalMS": 87,
+          "approvals": 4,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 9053,
+          "firstActionMS": 4545,
+          "instruction": "按预约时间重新整理验收清单。13:00之前的全部标为完成，从这个时刻起的都应为待办。最后单独查看已完成的预约。",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "点击 #5 09:00 · 白鹭验收 · 开关已开启 (on)",
+            "点击 #6 10:15 · 雪岭验收 · 开关已开启 (on)",
+            "点击 #7 15:30 · 西河验收 · 开关已关闭 (off)",
+            "点击 #13 Completed · 链接呈选中样式",
+            "目标核对 · 13:00前均已完成，之后为待办，已切换至Completed视图"
+          ],
+          "replans": 0,
+          "sequence": [
+            "09:00 · 白鹭验收",
+            "10:15 · 雪岭验收",
+            "15:30 · 西河验收",
+            "Completed"
+          ],
+          "state": {
+            "filter": "Completed",
+            "rows": [
+              [
+                "09:00 · 白鹭验收",
+                true
+              ],
+              [
+                "10:15 · 雪岭验收",
+                true
+              ],
+              [
+                "15:30 · 西河验收",
+                false
+              ],
+              [
+                "13:00 · 鸢尾验收",
+                false
+              ],
+              [
+                "18:00 · 白鹭验收",
+                false
+              ],
+              [
+                "12:30 · 雪岭验收",
+                true
+              ]
+            ],
+            "shown": [
+              "09:00 · 白鹭验收",
+              "10:15 · 雪岭验收",
+              "12:30 · 雪岭验收"
+            ]
+          },
+          "status": "已核对目标",
+          "steps": 4,
+          "verificationMS": 2209,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 11659
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T06:37:45.421748+00:00",
+        "id": "receiving"
+      },
+      {
+        "at": "2026-12-19T06:37:55.574891+00:00",
+        "id": "receiving",
+        "issue": "",
+        "result": {
+          "approvalMS": 98,
+          "approvals": 5,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 8171,
+          "firstActionMS": 2273,
+          "instruction": "盘点到货，白鹭除了传感器都收齐了，没收齐的取消勾选。雪岭只把接头改回未完成，其余别动。最后只显示还欠货的条目。",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": false,
+          "receipts": [
+            "点击 #6 白鹭／接头 · 开关已开启 (on)",
+            "点击 #10 白鹭／滤芯 · 开关已开启 (on)",
+            "点击 #9 白鹭／传感器 · 开关已关闭 (off)",
+            "点击 #7 雪岭／接头 · 开关已关闭 (off)",
+            "重新规划 · 目标未满足 · 勾选已改好，尚未切到 Active 只显示欠货条目",
+            "点击 #12 Active · 链接呈选中样式",
+            "目标核对 · 白鹭接头/滤芯已勾选、传感器取消；雪岭仅接头改回未完成；Active视图显示3项欠货"
+          ],
+          "replans": 1,
+          "sequence": [
+            "白鹭／接头",
+            "白鹭／滤芯",
+            "白鹭／传感器",
+            "雪岭／接头",
+            "Active"
+          ],
+          "state": {
+            "filter": "Active",
+            "rows": [
+              [
+                "雪岭／传感器",
+                false
+              ],
+              [
+                "白鹭／接头",
+                true
+              ],
+              [
+                "雪岭／接头",
+                false
+              ],
+              [
+                "雪岭／滤芯",
+                true
+              ],
+              [
+                "白鹭／传感器",
+                false
+              ],
+              [
+                "白鹭／滤芯",
+                true
+              ]
+            ],
+            "shown": [
+              "雪岭／传感器",
+              "雪岭／接头",
+              "白鹭／传感器"
+            ]
+          },
+          "status": "已核对目标",
+          "steps": 5,
+          "verificationMS": 3897,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 10152
+      }
+    ]
+  ]
+}

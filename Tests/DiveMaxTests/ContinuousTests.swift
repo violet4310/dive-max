@@ -63,7 +63,6 @@ private func pcm(_ level: Int16, frames: Int = 320) -> Data {
     voice.simulateFollowUp = true
     var attempts = 0
     voice.begin(
-        language: "zh-CN", continuous: false,
         wake: {
             attempts += 1
             throw DiveError("Must not connect")
@@ -86,7 +85,6 @@ private func pcm(_ level: Int16, frames: Int = 320) -> Data {
     voice.onIdle = { closed = true }
     let clock = Stopwatch()
     voice.begin(
-        language: "zh-CN", continuous: false,
         wake: {
             opened = true
             throw DiveError("Must remain offline")

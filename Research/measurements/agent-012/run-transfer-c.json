@@ -1,0 +1,687 @@
+{
+  "commitment": {
+    "lock": "e0111825004e777ff51aee2d4fc67838e9c8310607f06ca737ac350ef8a651d9",
+    "packet": "f8fe9f36b98369436de67c9dafa6171548789ab433803c54b8edd1ae6a4a960a"
+  },
+  "lock": {
+    "at": "2026-12-19T05:43:26.730756+00:00",
+    "candidate": {
+      "binary": "3ccaa8fb95e5b3d2dcf361b91bf61fab42c7d45d45d4777c0090fa5e5e328748",
+      "model": "auto",
+      "source": "5ef6d8fa1ef6718d7136abdde1bcd984d8b187fb5e45edbaaf5939ae77f698ea"
+    },
+    "suite": "transfer"
+  },
+  "packet": {
+    "seed": "318851160222518468197605491765796375024",
+    "tasks": [
+      {
+        "id": "click-button-sequence",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "click-button-sequence",
+            "rows": [],
+            "seed": 114889730
+          }
+        }
+      },
+      {
+        "id": "click-collapsible-2",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "click-collapsible-2",
+            "rows": [],
+            "seed": 706659541
+          }
+        }
+      },
+      {
+        "id": "count-shape",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "count-shape",
+            "rows": [],
+            "seed": 377158956
+          }
+        }
+      },
+      {
+        "id": "use-spinner",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "use-spinner",
+            "rows": [],
+            "seed": 1577769933
+          }
+        }
+      },
+      {
+        "id": "book-flight",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "book-flight",
+            "rows": [],
+            "seed": 516308402
+          }
+        }
+      },
+      {
+        "id": "navigate-tree",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "navigate-tree",
+            "rows": [],
+            "seed": 879655149
+          }
+        }
+      },
+      {
+        "id": "multi-orderings",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "multi-orderings",
+            "rows": [],
+            "seed": 98437868
+          }
+        }
+      },
+      {
+        "id": "search-engine",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "search-engine",
+            "rows": [],
+            "seed": 400101029
+          }
+        }
+      },
+      {
+        "id": "choose-date",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "choose-date",
+            "rows": [],
+            "seed": 477676619
+          }
+        }
+      },
+      {
+        "id": "click-tab-2-hard",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "click-tab-2-hard",
+            "rows": [],
+            "seed": 1868937670
+          }
+        }
+      }
+    ]
+  },
+  "receipts": [
+    [
+      {
+        "at": "2026-12-19T05:56:31.043613+00:00",
+        "id": "click-button-sequence"
+      },
+      {
+        "at": "2026-12-19T05:56:41.803554+00:00",
+        "id": "click-button-sequence",
+        "issue": "",
+        "result": {
+          "approvalMS": 16,
+          "approvals": 1,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 7831,
+          "firstActionMS": 3553,
+          "instruction": "Click button ONE, then click button TWO.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "点击 #1 ONE · 画面已更新",
+            "上次点击效果不明，未重复操作"
+          ],
+          "replans": 0,
+          "sequence": [
+            "click ONE"
+          ],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "上次点击效果不明，未重复操作",
+          "steps": 1,
+          "verificationMS": 3925,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 10757
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:56:41.834171+00:00",
+        "id": "click-collapsible-2"
+      },
+      {
+        "at": "2026-12-19T05:57:06.170218+00:00",
+        "id": "click-collapsible-2",
+        "issue": "",
+        "result": {
+          "approvalMS": 26,
+          "approvals": 3,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 13580,
+          "firstActionMS": 3614,
+          "instruction": "Expand the sections below, to find and click on the link \"amet,\".",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "点击 #1 Section #1 · 开关已开启 (on)",
+            "点击 #2 Section #2 · 开关已开启 (on)",
+            "点击 #4 amet, · 控件已更新",
+            "目标核对 · 已展开分区并点击链接 amet,，奖励更新为0.78"
+          ],
+          "replans": 0,
+          "sequence": [
+            "click Section #1",
+            "click Section #2",
+            "click amet,"
+          ],
+          "state": {
+            "adjusted": 0.7778777777777778,
+            "done": true,
+            "episodes": 1,
+            "raw": 1
+          },
+          "status": "已核对目标",
+          "steps": 3,
+          "verificationMS": 6981,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 24334
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:57:16.844419+00:00",
+        "id": "count-shape"
+      },
+      {
+        "at": "2026-12-19T05:57:20.289187+00:00",
+        "id": "count-shape",
+        "issue": "",
+        "result": {
+          "approvalMS": 0,
+          "approvals": 0,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 1898,
+          "firstActionMS": -1,
+          "instruction": "How many Ms are there?",
+          "model": "ali/qwen3.5-flash",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "There is **1** \"M\" in the image.\n\nIt appears as a green letter \"M\" below the yellow triangle and above the yellow \"N\"."
+          ],
+          "replans": 0,
+          "sequence": [],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "已回答",
+          "steps": 0,
+          "verificationMS": 0,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 3444
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:57:20.312912+00:00",
+        "id": "use-spinner"
+      },
+      {
+        "at": "2026-12-19T05:57:31.971229+00:00",
+        "id": "use-spinner",
+        "issue": "",
+        "result": {
+          "approvalMS": 22,
+          "approvals": 2,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 10558,
+          "firstActionMS": 3185,
+          "instruction": "Select 7 with the spinner and hit Submit.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "调整 #1 Select a value: 到 7 · 数值已核对 7",
+            "点击 #2 Submit · 控件已更新",
+            "目标核对 · 已用微调器选7并提交，回合数1、奖励0.91"
+          ],
+          "replans": 0,
+          "sequence": [
+            "adjust Select a value:",
+            "click Submit"
+          ],
+          "state": {
+            "adjusted": 0.9096555555555556,
+            "done": true,
+            "episodes": 1,
+            "raw": 1
+          },
+          "status": "已核对目标",
+          "steps": 2,
+          "verificationMS": 6770,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 11657
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:57:31.999962+00:00",
+        "id": "book-flight"
+      },
+      {
+        "at": "2026-12-19T05:58:22.532936+00:00",
+        "id": "book-flight",
+        "issue": "",
+        "result": {
+          "approvalMS": 98,
+          "approvals": 6,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 49425,
+          "firstActionMS": 3756,
+          "instruction": "Book the cheapest one-way flight from: TEK to: RMP on 12/23/2016.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "输入 3 个字符 · 文本已写入",
+            "输入 3 个字符 · 文本已写入",
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "点击 #5 Rampart, AK (RMP) · 控件已更新",
+            "点击 #3 输入框 · 控件已更新",
+            "点击 #28 23 · 控件已更新",
+            "点击 #4 Search · 画面已更新",
+            "等待界面更新",
+            "等待界面更新",
+            "等待界面更新",
+            "重新规划 · 已阻止在相同界面重复上次动作，请检查已有结果或请求澄清",
+            "重新规划 · 已阻止在相同界面重复上次动作，请检查已有结果或请求澄清",
+            "重新规划 · 已阻止在相同界面重复上次动作，请检查已有结果或请求澄清",
+            "已暂停，未能安全推进任务。已阻止在相同界面重复上次动作，请检查已有结果或请求澄清"
+          ],
+          "replans": 4,
+          "sequence": [
+            "type From:",
+            "type To:",
+            "click Rampart, AK (RMP)",
+            "click 输入框",
+            "click 23",
+            "click Search"
+          ],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "已暂停，未能安全推进任务。已阻止在相同界面重复上次动作，请检查已有结果或请求澄清",
+          "steps": 6,
+          "verificationMS": 12723,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 50532
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:58:26.194575+00:00",
+        "id": "navigate-tree"
+      },
+      {
+        "at": "2026-12-19T05:58:33.992215+00:00",
+        "id": "navigate-tree",
+        "issue": "",
+        "result": {
+          "approvalMS": 14,
+          "approvals": 1,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 6341,
+          "firstActionMS": 3898,
+          "instruction": "Navigate through the file tree. Find and click on the folder or file named \"Chas\".",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "点击 #1 Chas · 控件已更新",
+            "目标核对 · Clicked Chas; episode completed with reward 0.95."
+          ],
+          "replans": 0,
+          "sequence": [
+            "click Chas"
+          ],
+          "state": {
+            "adjusted": 0.9530888888888889,
+            "done": true,
+            "episodes": 1,
+            "raw": 1
+          },
+          "status": "已核对目标",
+          "steps": 1,
+          "verificationMS": 2139,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 7796
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:58:34.021353+00:00",
+        "id": "multi-orderings"
+      },
+      {
+        "at": "2026-12-19T05:58:44.742328+00:00",
+        "id": "multi-orderings",
+        "issue": "",
+        "result": {
+          "approvalMS": 82,
+          "approvals": 4,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 9626,
+          "firstActionMS": 5516,
+          "instruction": "Search for political movies directed by Francis from year 2003.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "输入 9 个字符 · 文本已写入",
+            "输入 4 个字符 · 文本已写入",
+            "输入 7 个字符 · 文本已写入",
+            "点击 #1 Submit · 控件已更新",
+            "目标核对 · 已搜索2003年Francis执导的政治电影，奖励0.92"
+          ],
+          "replans": 0,
+          "sequence": [
+            "type 输入框",
+            "type 输入框",
+            "type 输入框",
+            "click Submit"
+          ],
+          "state": {
+            "adjusted": 0.9246555555555556,
+            "done": true,
+            "episodes": 1,
+            "raw": 1
+          },
+          "status": "已核对目标",
+          "steps": 4,
+          "verificationMS": 5309,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 10720
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:58:44.773251+00:00",
+        "id": "search-engine"
+      },
+      {
+        "at": "2026-12-19T05:58:59.119321+00:00",
+        "id": "search-engine",
+        "issue": "",
+        "result": {
+          "approvalMS": 71,
+          "approvals": 4,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 13292,
+          "firstActionMS": 2847,
+          "instruction": "Use the textbox to enter \"Dannie\" and press \"Search\", then find and click the 4th search result.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "输入 6 个字符 · 文本已写入",
+            "点击 #2 Search · 控件已更新",
+            "点击 #7 2 · 画面已更新",
+            "点击 #1 Dannie · 控件已更新",
+            "目标核对 · 已输入Dannie并搜索，点击第4条结果，奖励0.87"
+          ],
+          "replans": 0,
+          "sequence": [
+            "type 输入框",
+            "click Search",
+            "click 2",
+            "click Dannie"
+          ],
+          "state": {
+            "adjusted": 0.8732222222222222,
+            "done": true,
+            "episodes": 1,
+            "raw": 1
+          },
+          "status": "已核对目标",
+          "steps": 4,
+          "verificationMS": 6071,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 14346
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:59:04.841209+00:00",
+        "id": "choose-date"
+      },
+      {
+        "at": "2026-12-19T05:59:29.359766+00:00",
+        "id": "choose-date",
+        "issue": "",
+        "result": {
+          "approvalMS": 13,
+          "approvals": 1,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 23047,
+          "firstActionMS": 4239,
+          "instruction": "Select 06/02/2016 as the date and hit submit.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "点击 #2 输入框 · 控件已更新",
+            "重新规划 · 请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+            "重新规划 · 请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+            "重新规划 · 请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+            "已暂停，未能安全推进任务。请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执"
+          ],
+          "replans": 3,
+          "sequence": [
+            "click 输入框"
+          ],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "已暂停，未能安全推进任务。请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+          "steps": 1,
+          "verificationMS": 2522,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 24515
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:59:29.393367+00:00",
+        "id": "click-tab-2-hard"
+      },
+      {
+        "at": "2026-12-19T05:59:40.991213+00:00",
+        "id": "click-tab-2-hard",
+        "issue": "",
+        "result": {
+          "approvalMS": 20,
+          "approvals": 1,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 8997,
+          "firstActionMS": 3084,
+          "instruction": "Switch between the tabs to find and click on the link \"enim.\".",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "点击 #8 enim. · 控件已更新",
+            "目标核对 · 已点击链接 enim.，任务完成（奖励0.96）"
+          ],
+          "replans": 0,
+          "sequence": [
+            "click enim."
+          ],
+          "state": {
+            "adjusted": 0.9613888888888888,
+            "done": true,
+            "episodes": 1,
+            "raw": 1
+          },
+          "status": "已核对目标",
+          "steps": 1,
+          "verificationMS": 5615,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 11596
+      }
+    ]
+  ]
+}

@@ -1,28 +1,56 @@
 # Dive Max for macOS
 
-Dive Max lets you type or speak an instruction, preview the proposed action, and inspect what changed. Its native SwiftUI workspace includes an interactive poster, a floating command bar, streaming model adapters and a separate AppKit benchmark. [中文](../README.md)
+Dive Max lets you type or speak an instruction, preview the proposed action, and inspect what changed. Its native SwiftUI workspace includes a single-window live monitor, a practice canvas, a floating command bar, streaming model adapters and a separate AppKit benchmark. [中文](../README.md)
 
 ![The built-in canvas and inspector](studio.png)
 
 ## Build
 
-Use Swift 6, a macOS 26 or newer SDK and Python 3. The deployment target is macOS 14. The tested machine was an Apple M1 on macOS 27.2. The build uses a local ad hoc signature and has no Apple notarization.
+In the unpacked 0.12 source directory, use Swift 6, a macOS 26 or newer SDK and Python 3. The deployment target is macOS 14. The tested machine was an Apple M1 on macOS 27.2. The build uses a local ad hoc signature and has no Apple notarization.
 
 ```sh
-git clone https://github.com/violet4310/dive-max.git
-cd dive-max
 ./Scripts/build.sh
 open "dist/Dive Max.app"
 ```
 
-Try a built-in command such as `点击「海岸」` in the poster workspace. This changes the scene to the coast without any API call. The interface and command examples are mainly in Chinese. To work with a real app, select the desktop tab, grant Accessibility to the relevant build and choose a test window. Start in preview. Enable Screen Recording only if you need window OCR or vision.
+Launch opens **桌面** in preview mode, with no target, microphone or window image sharing enabled. Choose **画布** to try a built-in command such as `点击「海岸」` in the poster workspace. This changes the scene to the coast without any API call. The interface and command examples are mainly in Chinese. To work with a real app, select the desktop tab, grant Accessibility to the relevant build and choose a test window. Start in preview. Enable Screen Recording only if you need window OCR or vision.
 
 - Control–Option–D toggles the panel. Control–Option–V toggles speech. Control–Option–Period stops the current task.
-- Plain instructions can run without a model. The cloud mode supports `SSY_API_KEY` or a key entered in the app. The configurable service accepts compatible Chat Completions requests. Other adapters and optional local models are documented in the [guide](../GUIDE.md).
-- Preview can make paid requests. A cloud planner can receive the goal, visible control labels and recent actions. The built-in canvas can include an image. Sharing a desktop window, cloud audio or follow-up listening requires separate opt-in. Review actions carefully and avoid private or consequential windows. A stop cannot undo a completed action or recall submitted data.
-- Clear desktop clicks can run immediately in execution mode. Model proposals, edits, visual choices and selected higher-impact actions require review. A proposed mark can be drawn without issuing a click. The system rechecks targets on each step.
+- Under **模型 → 云端 API**, supply a Shengsuanyun key for this process, or inherit `SSY_API_KEY`. Under **语音**, allow microphone audio and click the microphone to start. Automatic routing uses Qwen for task planning and may ask Gemini to resolve a disagreement over switch states through the same gateway. A fixed model selection disables this extra route. Cloud inference may be billed during preview, speculative planning, retries or review. The app does not install or load model weights.
+- One live Seed Realtime socket carries PCM16 input, changed images, captions and PCM16 output. The live service receives sound even while a task runs or the conversation is idle. Uploads use at most about two JPEGs per second, from the canvas or a single window that you explicitly share. This can miss a brief visual change. System audio is excluded.
+- A severely shortened or split transcript pauses the task. Standalone assent cannot authorize an action. Enable **整句复核** under **语音** to also stream each utterance and up to 260 ms of preceding audio to Shengsuanyun Seed ASR 2.0 for a separate fee. Only a suspect final waits up to two additional seconds. A recovered command requires individual confirmation for desktop actions. This setting defaults to off.
+- A separate streaming planner proposes actions, and the native Swift executor checks the target and the result. A local speech onset or the first keystroke in the composer cancels pending work and clears the previous review. The connection carries silence during a keyboard edit. Stopping cannot undo completed actions or retract data already sent.
+- Desktop requests can include control labels, state and recent task context even without images. Window images and microphone audio require opt-in. Keep sensitive content out of the selected window. Switches can be grouped for review. Avoid unattended operation.
+- Ask “How far along are you?” to pause a running task and hear the executor's confirmed step count. With memory enabled say “Resume the previous task” within 30 seconds in the same window. This starts a new plan only when a short, standalone request was interrupted after verified selections or toggle changes that are still uniquely visible. It never restores old approvals or retries uncertain input.
+- Enable 按时间回看 to index up to 60 sent frames for 30 seconds in memory. The default buffer holds three. Try “What was on the screen 5 seconds ago?” or select a shared frame using 回看 in the desktop preview. A spoken time refers to speech onset. Frame times are local send times. The current window is checked again before any input.
+- To revert a verified group of ordinary switches within 30 seconds, say “Undo the last switch changes.” Each desktop action needs a new confirmation. Other changes, navigation and submissions are excluded.
+- Same-window task summaries expire after 10 minutes. A running session can refer to recent pictures under the current sharing permission. For a scrolling task, one earlier image can summarize up to three prior viewports side by side. They expire after at most 30 seconds. Only the current view supplies action targets. Clear memory in settings to stop the session and remove local task context. The screen can still display the latest instruction or receipt.
+- The current implementation has failed on multi-step reasoning and dynamic forms. The [new evaluation](Validation.md) includes those failures. No paired comparison on these workflows establishes an overall lead over another assistant.
 
-## Reproduce the comparison
+For graphics with a native Accessibility press action, the agent can use current window images to identify a control. Each press needs a separate review. An optional setting under window sharing also allows a proposed click on a locally detected shape. This sends an extra thumbnail key derived from the same screenshot for an independent cloud check. Only explicitly reviewed targets are eligible. Avoid sensitive windows or irreversible actions. The setting turns off when window sharing is disabled. Historical captions and previously visited pictures help with comparisons. They cannot authorize a click. When a user changes their mind, input that already reached the target stays in effect.
+
+The optional **自动 · 分歧时深入复核** setting requests a limited reasoning budget on selected text-only disagreements. It can increase latency and cost. Separate cloud readers check structured forms and switch changes. A local calculation can supply counts and ranks from previously observed rows. The figures still need a complete source and a correctly interpreted question.
+
+[Validation and limitations](Validation.md) includes real cloud speech replays with simulated voices, third-party web tasks, multi-page decisions and reports based on the human-authored WikiTableQuestions test split. These trials have no paired end-to-end results for the three other assistants.
+
+**Use selected text from another app.** In Cloud API mode, stop the voice session, choose the destination, then select 引用文字. Pick a different source and review its static text or switch labels locally. Choose up to 32 lines or 2,400 characters, enter the request in the same sheet and submit. The selected lines and optional calculations are sent for this task only. The source is a snapshot and receives no actions. Preview and execution are separate requests. Execution requires confirmation at each step. The task does not share memory with other turns.
+
+[Matched planner comparison](Comparison.md) runs the upstream Freefall and Opensky loops on the same question, rendered screen and cloud model as Dive Max. These are small, adapter-based experiments with no voice input or live Skydive run.
+
+
+## Offline checks
+
+```sh
+./Scripts/check.sh
+python3 -IB Benchmarks/audit-workflows.py
+python3 -IB Scripts/agent-report.py
+```
+
+Open `dist/实时智能体验证.html` locally to explore five matched batches, filter by joint success, and inspect the timing of each spoken correction. The report is in Chinese and makes no network requests.
+
+The guide covers [speech, barge-in and visual history](../GUIDE.md) using generated audio. The `--during` check begins a second utterance after the first action is verified, while the original task is still running. It tests cancellation, preserving the first change and applying the correction. Real cloud tests require credentials and can incur charges. See the [architecture](Realtime.md) for pinned code references and data paths.
+
+## Reproduce the historical comparison
 
 ```sh
 python3 -IB Benchmarks/test_score.py

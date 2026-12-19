@@ -6,6 +6,7 @@ struct Approval: Identifiable {
     let reason: String
     let action: String
     let details: String
+    var grouped = false
 }
 
 /// Avoid OCR for keyboard/focus operations. Numbered targets must be resolved
@@ -52,6 +53,10 @@ struct RunOptions {
     var planner: Planner?
     var requireEveryStep = false
     var speech: SpeechContext?
+    var agent: AgentRun?
+    var requiredScope: String?
+    var fromMicrophone = false
+    var memory: TaskMemory?
 }
 
 @MainActor
@@ -60,11 +65,39 @@ final class Pilot: ObservableObject {
     @Published private(set) var status = "准备就绪"
     @Published private(set) var receipts = [Receipt]()
     @Published private(set) var approval: Approval?
+    @Published private(set) var firstTokenMS: Int?
     @Published private(set) var firstReadyMS: Int?
     @Published private(set) var firstActionMS: Int?
     @Published private(set) var elapsed = 0
     @Published private(set) var steps = 0
+    #if DEBUG
+    // An approval can expire before dispatch. The benchmark must measure
+    // actual inputs separately from how many confirmations were granted.
+    var onApplied: ((Intent, Node?) -> Void)?
+    var preparationLeadMS: Int { activeAgent?.overlapMS ?? overlapMS }
+    #endif
     @Published private(set) var answer = ""
+    @Published private(set) var draftAnswer = ""
+    @Published private(set) var remaining = [String]()
+    @Published private(set) var replans = 0
+    @Published private(set) var goalVerified = false
+    @Published private(set) var verificationMS = 0
+    private(set) var overlapMS = 0
+    // The UI log also contains verifier summaries and speculative
+    // messages. Only the executor can increase this receipt count.
+    private var verifiedInputs = 0
+    private var dispatchedWithoutReceipt = false
+    var progressReport: String {
+        let count = "已核实 \(verifiedInputs) 步。"
+        if dispatchedWithoutReceipt || steps > verifiedInputs {
+            return count + "有操作结果未核实，请先查看窗口。"
+        }
+        if goalVerified { return count + "目标已核实完成。" }
+        if receipts.last?.level == .stopped { return count + "任务已暂停，整体目标尚未核实。" }
+        if steps == 0 { return "没有已核实的操作。" }
+        return count + "没有单独核实整个目标。"
+    }
+    private var activeAgent: AgentRun?
     private(set) var speech: SpeechContext?
     @Published private(set) var engine = "本机"
     private var stopwatch = Stopwatch()
@@ -88,6 +121,39 @@ final class Pilot: ObservableObject {
     #endif
     var didFinish: ((Receipt.Level, String) -> Void)?
 
+    // Only reset results after cancellation. Otherwise a prior receipt
+    // or live answer can appear under a different application's name.
+    func clearResult() {
+        guard !active else { return }
+        speech = nil
+        remaining = []
+        goalVerified = false
+        steps = 0
+        verifiedInputs = 0
+        dispatchedWithoutReceipt = false
+        answer = ""
+        draftAnswer = ""
+        receipts.removeAll()
+        firstTokenMS = nil
+        firstReadyMS = nil
+        firstActionMS = nil
+        status = "准备就绪"
+        engine = "本机"
+        elapsed = 0
+        reviewMS = 0
+        verificationMS = 0
+        overlapMS = 0
+        replans = 0
+    }
+
+    func beginConversationReply() {
+        guard !active else { return }
+        clearMarks()
+        clearResult()
+        status = "实时对话"
+        engine = "胜算云 · 实时视听"
+    }
+
     func record(_ level: Receipt.Level, _ text: String) {
         receipts.append(Receipt(text: text, level: level, ms: stopwatch.ms))
         if receipts.count > 60 { receipts.removeFirst() }
@@ -102,6 +168,10 @@ final class Pilot: ObservableObject {
     func cancel(_ message: String = "已停止，控制权交还给你") {
         generation += 1
         run?.cancel()
+        activeAgent?.close("中断", interrupted: true)
+        activeAgent = nil
+        draftAnswer = ""
+        remaining = []
         activePlanner?.close()
         activePlanner = nil
         run = nil
@@ -146,10 +216,17 @@ final class Pilot: ObservableObject {
         stopwatch = speech?.from ?? Stopwatch()
         active = true
         steps = 0
+        verifiedInputs = 0
+        dispatchedWithoutReceipt = false
+        replans = 0
+        goalVerified = false
+        verificationMS = 0
+        overlapMS = 0
         reviewMS = 0
         elapsed = 0
         firstActionMS = nil
         let clicks = options.speech?.clicks
+        firstTokenMS = nil
         firstReadyMS = ModelIntent.requestsSpot(goal) || clicks != nil ? nil : speech?.firstProposalMS
         if clicks != nil {
             // Discard any concurrent live proposal. This closes the uplink
@@ -162,16 +239,58 @@ final class Pilot: ObservableObject {
         answer = ""
         status = "正在理解"
         surface = world
+        // A literal command alone cannot account for attached source data.
+        let hasSource = options.agent?.referenceText != nil || FrameReference.parse(goal) != nil
+        let restoring = TaskControl(goal) == .restore
         let plan =
-            speech != nil
-            ? clicks?.plan
-            : Commands.agenda(goal, semantic: options.planner?.selectsOne == true, namedEdits: world.supportsNamedEdits)
+            hasSource || restoring
+            ? nil
+            : speech != nil
+                ? clicks?.plan
+                : options.agent != nil
+                    ? Commands.cloudAgenda(goal, namedEdits: world.supportsNamedEdits)
+                    : Commands.agenda(
+                        goal, semantic: options.planner?.selectsOne == true, namedEdits: world.supportsNamedEdits)
         let semantic =
             plan?.contains {
                 if case .choose = $0 { return true }
                 return false
             } ?? false
-        engine = clicks != nil ? "云端听写" : semantic ? "本机模型" : (plan == nil && options.planner != nil ? "模型" : "本机")
+        engine = clicks != nil ? "云端听写" : semantic ? "控件选择" : (plan == nil && options.planner != nil ? "模型" : "本机")
+        if plan == nil, let agent = options.agent,
+            !ModelIntent.requestsSpot(goal), !ModelIntent.requestsLabel(goal),
+            hasSource || restoring || !ModelIntent.singleChoice(goal)
+        {
+            activeAgent = agent
+            engine = restoring ? "本机 · 逐项还原" : "胜算云 · 智能任务"
+            agent.onFirstToken = { [weak self] in
+                guard let self, self.generation == current else { return }
+                self.firstTokenMS = self.stopwatch.ms
+            }
+            agent.onDraftStep = { [weak self] item in
+                guard let self, self.generation == current, self.approval == nil else { return }
+                self.status = "正在拟定 · " + item
+            }
+            agent.onText = { [weak self] text in
+                guard let self, self.generation == current else { return }
+                self.draftAnswer = text
+            }
+            agent.onProgress = { [weak self, weak agent] text in
+                guard let self, self.generation == current else { return }
+                self.status = text
+                self.remaining = agent?.plan ?? []
+            }
+            agent.onRecovery = { [weak self, weak agent] reason in
+                guard let self, self.generation == current else { return }
+                self.status = "正在重新观察"
+                self.replans = agent?.replans ?? 0
+                self.record(.info, "重新规划 · " + reason)
+            }
+        }
+        // The agent consumes any interrupted work only after observing
+        // the new window. A direct command has no such check or handoff.
+        if activeAgent == nil { options.memory?.discardPause() }
+        if !restoring && activeAgent == nil { options.memory?.discardSwitches() }
         run = Task { [weak self] in
             guard let self, current == self.generation else { return }
             do {
@@ -189,6 +308,12 @@ final class Pilot: ObservableObject {
         guard current == generation else { return }
         activePlanner?.close()
         activePlanner = nil
+        overlapMS = activeAgent?.overlapMS ?? 0
+        verificationMS = activeAgent?.reviewMS ?? 0
+        activeAgent?.close(level == .failed ? "未完成" : message)
+        activeAgent = nil
+        draftAnswer = ""
+        remaining = []
         elapsed = stopwatch.ms
         status = message
         approval = nil
@@ -199,10 +324,19 @@ final class Pilot: ObservableObject {
         didFinish?(level, message)
     }
 
-    private func confirm(_ step: Intent, _ target: Node?, reason: String) async throws {
-        let prompt = Approval(
-            reason: reason, action: step.title,
-            details: [target?.hint, step.op == .type ? step.value : nil].compactMap { $0 }.joined(separator: "  ·  "))
+    private func confirm(_ step: Intent, _ target: Node?, reason: String, group: ControlPlan.Group? = nil) async throws
+    {
+        let prompt: Approval
+        if let group {
+            prompt = Approval(
+                reason: "请核对整组开关，其他操作将另行确认", action: "变更以下 \(group.switches.count) 个开关", details: group.details,
+                grouped: true)
+        } else {
+            prompt = Approval(
+                reason: reason, action: step.title,
+                details: [target?.hint, step.op == .type ? step.value : nil].compactMap { $0 }.joined(
+                    separator: "  ·  "))
+        }
         status = "等待确认"
         try Task.checkCancellation()
         let accepted = await withCheckedContinuation { reply in
@@ -234,18 +368,30 @@ final class Pilot: ObservableObject {
             }
         }
         guard goal.count <= 3000 else { throw DiveError("指令过长，请拆成几步") }
-        guard plan != nil || options.planner?.selectsOne == false else {
+        let agent = activeAgent
+        if FrameReference.parse(goal) != nil && (agent?.history?.timed == nil || clicks != nil) {
+            throw DiveError("找不到指定时刻的共享画面。")
+        }
+        if TaskControl(goal) == .restore && (agent == nil || clicks != nil) {
+            throw DiveError("还原需要同一窗口的已验证更改记录。")
+        }
+        guard plan != nil || agent != nil || options.planner?.selectsOne == false else {
             throw DiveError("试试「显示编号」「点击 搜索」「输入 你好」，或在设置中启用模型")
         }
         try Task.checkCancellation()
         try await world.start()
         let freePlan = plan == nil
-        let oneChoice = freePlan && options.speech == nil && ModelIntent.singleChoice(goal)
+        let namedClick = NamedClick(goal)
+        let oneChoice =
+            freePlan && agent?.referenceText == nil && agent?.history?.timed == nil && options.speech == nil
+            && ModelIntent.singleChoice(goal)
         let evidence = oneChoice && options.planner is HTTPPlanner ? ChoiceEvidence.route(goal) : nil
         var history = [String](), repeats = [String: Int](), lastShown = prior
         var keep = false, observations = 0
+        var approvedGroup: UUID?
         var labeled = false
-        for index in 0..<(plan?.count ?? Commands.maxSteps) {
+        let limit = plan?.count ?? (agent == nil ? Commands.maxSteps : 32)
+        for index in 0..<limit {
             try Task.checkCancellation()
             let part = plan?[index] ?? .choose(goal)
             var expected: Op = .awaitTarget
@@ -261,9 +407,14 @@ final class Pilot: ObservableObject {
             }
             if clicks != nil || evidence != nil { scan = .none }
             status = scan == .none ? "正在观察" : "正在识别文字，首次加载可能较慢"
-            let image = freePlan && options.planner?.needsImage == true && evidence?.needsPixels != false
+            let image =
+                freePlan && (agent?.model.needsImage ?? options.planner?.needsImage) == true
+                && evidence?.needsPixels != false
             var scene = try await world.observe(vision: scan, image: image)
             try Task.checkCancellation()
+            if let required = options.requiredScope, required != scene.scope {
+                throw DiveError("本次任务绑定的窗口已变更，未执行")
+            }
             try clicks?.validate(scene, from: index)
             let step: Intent
             let viaModel: Bool
@@ -271,9 +422,87 @@ final class Pilot: ObservableObject {
             if case .action(let explicit) = part {
                 step = explicit
                 viaModel = false
+            } else if let agent {
+                viaModel = true
+                status = history.isEmpty ? "正在规划任务" : "根据新画面核对下一步"
+                do {
+                    let candidate = try await agent.next(goal: goal, scene: scene, world: world)
+                    try ModelIntent.guardReadOnly(goal, candidate)
+                    try agent.validate(candidate, in: scene)
+                    try Task.checkCancellation()
+                    if candidate.op == .done {
+                        status = "正在独立核对目标"
+                        let observed = try await world.observe(vision: scan, image: image)
+                        try Task.checkCancellation()
+                        guard scene.sameEvidence(as: observed) else { throw AgentRun.Stale() }
+                        let result = try await agent.check(scene: observed, world: world)
+                        let fresh = try await world.observe(vision: scan, image: image)
+                        try Task.checkCancellation()
+                        guard observed.sameEvidence(as: fresh) else { throw AgentRun.Stale() }
+                        switch result.status {
+                        case .more:
+                            if agent.pendingCommit {
+                                record(.pending, "操作已发出，结果未证实。请核对，未重复提交。")
+                                return ("等待核对提交结果", false)
+                            }
+                            try agent.recover("目标未满足 · " + result.summary)
+                            continue
+                        case .unsure:
+                            record(.pending, result.summary)
+                            return ("结果未证实，已暂停", false)
+                        case .met:
+                            agent.confirmed(in: fresh)
+                            goalVerified = true
+                            answer = result.summary
+                            record(.verified, "目标核对 · " + result.summary)
+                            return ("已核对目标", false)
+                        }
+                    }
+                    if candidate.op == .answer {
+                        let fresh = try await world.observe(vision: scan, image: image)
+                        try Task.checkCancellation()
+                        guard scene.sameEvidence(as: fresh) else { throw AgentRun.Stale() }
+                        if ModelIntent.classify(goal) != .answer {
+                            record(.pending, candidate.value)
+                            return ("需要你核对或补充信息", false)
+                        }
+                    }
+                    step = candidate
+                } catch let issue as AgentRun.Revision {
+                    try agent.recover("目标复核 · " + issue.reason)
+                    continue
+                } catch let change as AgentRun.Stale {
+                    try agent.recover(change.reason)
+                    continue
+                } catch let error as DiveError where error == AgentRecord.invalid {
+                    try agent.recover("请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执")
+                    continue
+                } catch let error as DiveError
+                    where [EventStream.truncated, EventStream.cutOff, EventStream.transient].contains(error)
+                {
+                    if error == EventStream.truncated {
+                        try agent.recover(error.message)
+                    } else {
+                        try agent.recoverConnection()
+                    }
+                    try await sleepMS(160 * agent.replans)
+                    continue
+                } catch let error as URLError
+                    where [.timedOut, .networkConnectionLost, .cannotConnectToHost].contains(error.code)
+                {
+                    try agent.recoverConnection()
+                    try await sleepMS(200 * agent.replans)
+                    continue
+                }
+                let key = "\(scene.signature)|\(step.op.rawValue)|\(step.value)"
+                repeats[key, default: 0] += 1
+                if repeats[key, default: 0] > (step.op == .wait ? 3 : 1) {
+                    try agent.recover("已阻止在相同界面重复上次动作，请检查已有结果或请求澄清")
+                    continue
+                }
             } else if case .choose(let clause) = part, let planner = options.planner {
                 viaModel = true
-                status = planner.selectsOne ? "本机模型正在定位控件" : "模型思考中"
+                status = planner.selectsOne ? "控件选择正在定位控件" : "模型思考中"
                 if let proposal = try await evidence?.proposal(in: scene) {
                     step = proposal.step
                     evidenceReason = proposal.reason
@@ -306,8 +535,14 @@ final class Pilot: ObservableObject {
                 if step.op == .point && (reference?.isEmpty != false || !freePlan || !history.isEmpty) {
                     throw DiveError("请允许共享目标画面，单独发起画面标注")
                 }
-                let latest = try await world.observe(vision: overlay ? .none : scan, image: reference != nil)
+                let latest = try await world.observe(
+                    vision: overlay ? .none : scan, image: agent == nil ? reference != nil : image)
                 try Task.checkCancellation()
+                if agent != nil, !scene.sameEvidence(as: latest) {
+                    guard scene.scope == latest.scope else { throw DiveError("等待建议时窗口已切换") }
+                    try agent?.recover("建议到达时界面已变化，未提交")
+                    continue
+                }
                 if let reference, latest.image != reference {
                     throw DiveError(overlay ? "画面已经变化，未显示旧标注" : "选项画面已变化，已丢弃旧建议")
                 }
@@ -319,9 +554,7 @@ final class Pilot: ObservableObject {
                     if reference != nil
                         && (latest.revision != scene.revision || latest.captureResumed != scene.captureResumed)
                     {
-                        guard case .bars(let tallest) = evidence, evidenceReason != nil, step.op == .click,
-                            try BarSelection.remeasured(step.value, tallest: tallest, before: scene, current: latest)
-                        else { throw DiveError("等待建议时选项已变化或不完整，请重新选择") }
+                        throw DiveError("等待建议时选项已变化或不完整，请重新选择")
                     }
                 }
                 if step.targeted {
@@ -378,7 +611,15 @@ final class Pilot: ObservableObject {
                 record(.verified, "已找到「" + step.value + "」")
                 continue
             case .wait:
-                try await sleepMS(450)
+                if agent != nil {
+                    let delay = Stopwatch()
+                    while delay.ms < 1100 {
+                        try await sleepMS(85)
+                        if try await world.planIsStale(scene) { break }
+                    }
+                } else {
+                    try await sleepMS(450)
+                }
                 history.append("wait")
                 record(.info, step.title)
                 continue
@@ -397,17 +638,36 @@ final class Pilot: ObservableObject {
 
             let node: Node?
             if let field = step.replacing {
-                guard !viaModel, step.op == .type else { throw DiveError("只接受明确指定字段的替换") }
-                node = try scene.resolve(field, for: .focus)
+                guard step.op == .type else { throw DiveError("只接受明确指定字段的替换") }
+                let bound = try scene.resolve(field, for: .focus)
+                if viaModel {
+                    guard agent != nil, world.supportsNamedEdits, !scene.truncated,
+                        field == "#\(bound.id)", bound.kind == .field, bound.state == "empty"
+                    else {
+                        throw DiveError("云端填写只支持可核实的空白输入框")
+                    }
+                }
+                node = bound
             } else {
                 node =
                     step.targeted
                     ? try scene.resolve(step.value, for: step.op) : (step.op == .type ? scene.focused : nil)
             }
+            // Enforce an explicitly quoted target after binding and before
+            // either highlighting it or soliciting any approval.
+            try namedClick?.check(step, target: node, in: scene, previousInputs: steps)
             if !viaModel && step.targeted && step.value.hasPrefix("#") {
                 guard numberTime.ms <= 12_000, let lastShown, lastShown.scope == scene.scope,
                     let node, lastShown.nodes.contains(node)
                 else { throw DiveError("编号对应的控件已变化，请先说「显示编号」") }
+            }
+            if node?.graphic == true && step.changesUI {
+                // A label or ordinal alone cannot bind a graphic. Require
+                // a full image and the normal post-approval scene recheck.
+                guard agent != nil, viaModel, !scene.truncated, scene.bounds != nil, scene.image?.isEmpty == false
+                else {
+                    throw DiveError("图形操作需要智能任务与本次窗口画面，请手动核对")
+                }
             }
             var review = Policy.review(step, target: node, viaModel: viaModel, sandbox: world.sandbox)
             if oneChoice, node?.kind != .button && node?.kind != .toggle {
@@ -439,13 +699,27 @@ final class Pilot: ObservableObject {
             }
             if step.op == .type, let node { try world.prepareWrite(to: node, whole: step.replacing != nil) }
             if !world.sandbox && review == .allow {
-                if clicks != nil {
+                if clicks != nil || options.fromMicrophone {
                     review = .ask("云端听写的点击，请确认目标")
-                } else if options.requireEveryStep {
+                } else if agent?.isRestoring == true {
+                    review = .ask("还原上次更改，请确认当前开关")
+                } else if options.requireEveryStep || agent?.history?.timed != nil {
                     review = .ask("逐步确认已开启")
                 }
             }
-            if case .ask(let reason) = review { try await confirm(step, node, reason: evidenceReason ?? reason) }
+            if case .ask(let reason) = review {
+                if !options.requireEveryStep, agent?.isRestoring != true, agent?.history?.timed == nil, viaModel,
+                    step.op == .click, let node,
+                    let group = agent?.group, group.contains(node)
+                {
+                    if approvedGroup != group.id {
+                        try await confirm(step, node, reason: reason, group: group)
+                        approvedGroup = group.id
+                    }
+                } else {
+                    try await confirm(step, node, reason: evidenceReason ?? reason)
+                }
+            }
             if options.pace.delay > 0 { try await sleepMS(options.pace.delay) }
             try Task.checkCancellation()
             if oneChoice {
@@ -464,8 +738,31 @@ final class Pilot: ObservableObject {
                 try Task.checkCancellation()
                 try clicks.validate(scene, from: index)
             }
+            if let agent {
+                let fresh = try await world.observe(vision: scan, image: image)
+                try Task.checkCancellation()
+                guard fresh.scope == scene.scope else { throw DiveError("操作窗口已更换") }
+                guard scene.sameEvidence(as: fresh) else {
+                    try agent.recover("确认期间界面已改变，旧确认失效")
+                    continue
+                }
+                scene = fresh
+                try agent.checkTimeBeforeDispatch()
+                agent.willApply(in: scene)
+            }
             let dispatch = stopwatch.ms
-            try await world.apply(step, to: node, in: scene)
+            dispatchedWithoutReceipt = true
+            do {
+                try await world.apply(step, to: node, in: scene)
+            } catch is InputNotSent {
+                if !Task.isCancelled { dispatchedWithoutReceipt = false }
+                guard let agent else { throw InputNotSent() }
+                try agent.notDispatched()
+                continue
+            }
+            #if DEBUG
+            onApplied?(step, node)
+            #endif
             try Task.checkCancellation()
             if firstActionMS == nil { firstActionMS = dispatch }
             steps += 1
@@ -473,11 +770,27 @@ final class Pilot: ObservableObject {
             numbered = nil
             lastShown = nil
             status = "正在核对"
-            let evidence = try await world.verify(step, target: node, before: scene)
+            var evidence = try await world.verify(step, target: node, before: scene)
+            if evidence == .unknown, step.op == .scroll, let agent, scene.image != nil {
+                // Only a scroll can be re-observed this way. An unconfirmed
+                // click, edit or key press must still halt the executor.
+                try Task.checkCancellation()
+                let after = try await world.observe(vision: scan, image: true)
+                evidence = agent.observedScroll(step, before: scene, after: after)
+            }
             try Task.checkCancellation()
+            dispatchedWithoutReceipt = false
+            if case .verified = evidence { verifiedInputs += 1 }
+            agent?.applied(step, target: node, evidence: evidence, before: scene)
+            // Direct, exactly parsed clicks skip the cloud. A later correction
+            // can still refer to the effect without retaining literal text.
+            if agent == nil, step.op == .click, let node, case .verified(let text) = evidence {
+                options.memory?.recordClick(node, in: scene.scope, receipt: text)
+            }
             let title =
                 step.op == .type
-                ? "输入 \(step.value.count) 个字符" : (viaModel && step.targeted ? Intent(step.op, desc).title : step.title)
+                ? "输入 \(step.value.count) 个字符"
+                : (viaModel && step.targeted ? Intent(step.op, desc, amount: step.amount).title : step.title)
             let entry: String
             switch evidence {
             case .verified(let effect):
@@ -498,7 +811,7 @@ final class Pilot: ObservableObject {
                 return (observations == 0 ? "已核对选项" : "已点击 \(desc)，请核对界面变化", false)
             }
         }
-        if freePlan { throw DiveError("已达到 \(Commands.maxSteps) 步上限") }
+        if freePlan { throw DiveError("已达到 \(limit) 步上限") }
         if observations > 0 { return ("已执行 \(steps) 步，\(observations) 步仅观察到界面变化", keep) }
         return (steps == 0 ? (receipts.last?.text ?? "已完成") : "已核对 \(steps) 步", keep)
     }

@@ -1,0 +1,693 @@
+{
+  "commitment": {
+    "lock": "76a480e001bea510039e8794aefb59527ba36cf4d5bf69dbe91f9b09179f2755",
+    "packet": "cec3f1f9955943bee5a2f1cbd30bfc801e37e9d796e6a8a5028a3df739b0e3a8"
+  },
+  "lock": {
+    "at": "2026-12-19T05:21:23.509907+00:00",
+    "candidate": {
+      "binary": "e58b7a6e30fa5cc3d78c70b3965efacc67a87875b61f3a37601bd41dc829375d",
+      "model": "auto",
+      "source": "ceb9a5f4d7f251d390ae7192ef7383e497c801f2638873998bc0e409551a5dc7"
+    },
+    "suite": "transfer"
+  },
+  "packet": {
+    "seed": "39554896347603540506647199909089254612",
+    "tasks": [
+      {
+        "id": "click-collapsible-2",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "click-collapsible-2",
+            "rows": [],
+            "seed": 1973602203
+          }
+        }
+      },
+      {
+        "id": "click-button-sequence",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "click-button-sequence",
+            "rows": [],
+            "seed": 1774674053
+          }
+        }
+      },
+      {
+        "id": "navigate-tree",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "navigate-tree",
+            "rows": [],
+            "seed": 1041608226
+          }
+        }
+      },
+      {
+        "id": "multi-orderings",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "multi-orderings",
+            "rows": [],
+            "seed": 1510071366
+          }
+        }
+      },
+      {
+        "id": "count-shape",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "count-shape",
+            "rows": [],
+            "seed": 2027116937
+          }
+        }
+      },
+      {
+        "id": "search-engine",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "search-engine",
+            "rows": [],
+            "seed": 554374074
+          }
+        }
+      },
+      {
+        "id": "choose-date",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "choose-date",
+            "rows": [],
+            "seed": 1334099325
+          }
+        }
+      },
+      {
+        "id": "click-tab-2-hard",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "click-tab-2-hard",
+            "rows": [],
+            "seed": 842673924
+          }
+        }
+      },
+      {
+        "id": "use-spinner",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "use-spinner",
+            "rows": [],
+            "seed": 1862722213
+          }
+        }
+      },
+      {
+        "id": "book-flight",
+        "navigation": true,
+        "pixels": true,
+        "trial": {
+          "goal": "",
+          "initial": {
+            "completed": [],
+            "environment": "book-flight",
+            "rows": [],
+            "seed": 1344833698
+          }
+        }
+      }
+    ]
+  },
+  "receipts": [
+    [
+      {
+        "at": "2026-12-19T05:21:23.716631+00:00",
+        "id": "click-collapsible-2"
+      },
+      {
+        "at": "2026-12-19T05:21:40.117861+00:00",
+        "id": "click-collapsible-2",
+        "issue": "",
+        "result": {
+          "approvalMS": 7,
+          "approvals": 1,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 4844,
+          "firstActionMS": 4331,
+          "instruction": "Expand the sections below, to find and click on the link \"curabitur.\".",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "点击 #1 Section #1 · 开关已开启 (on)",
+            "采集期间控件已变化，请重新定位"
+          ],
+          "replans": 0,
+          "sequence": [
+            "click Section #1"
+          ],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "采集期间控件已变化，请重新定位",
+          "steps": 1,
+          "verificationMS": 0,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 16399
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:21:40.173681+00:00",
+        "id": "click-button-sequence"
+      },
+      {
+        "at": "2026-12-19T05:21:58.925547+00:00",
+        "id": "click-button-sequence",
+        "issue": "",
+        "result": {
+          "approvalMS": 67,
+          "approvals": 2,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 15986,
+          "firstActionMS": 5376,
+          "instruction": "Click button ONE, then click button TWO.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "点击 #1 ONE · 画面已更新",
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "点击 #2 TWO · 控件已更新",
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "目标核对 · Clicked ONE then TWO; episode completed with reward 0.89"
+          ],
+          "replans": 3,
+          "sequence": [
+            "click ONE",
+            "click TWO"
+          ],
+          "state": {
+            "adjusted": 0.8861555555555556,
+            "done": true,
+            "episodes": 1,
+            "raw": 1
+          },
+          "status": "已核对目标",
+          "steps": 2,
+          "verificationMS": 8525,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 18749
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:22:08.717345+00:00",
+        "id": "navigate-tree"
+      },
+      {
+        "at": "2026-12-19T05:22:21.077730+00:00",
+        "id": "navigate-tree",
+        "issue": "",
+        "result": {
+          "approvalMS": 30,
+          "approvals": 2,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 10627,
+          "firstActionMS": 4250,
+          "instruction": "Navigate through the file tree. Find and click on the folder or file named \"Ashlea\".",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "点击 #1 Nieves · 控件已更新",
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "点击 #4 Ashlea · 控件已更新",
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "目标核对 · 已点击 Ashlea，任务完成（奖励0.91）"
+          ],
+          "replans": 3,
+          "sequence": [
+            "click Nieves",
+            "click Ashlea"
+          ],
+          "state": {
+            "adjusted": 0.9128666666666667,
+            "done": true,
+            "episodes": 1,
+            "raw": 1
+          },
+          "status": "已核对目标",
+          "steps": 2,
+          "verificationMS": 5300,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 12358
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:22:21.103862+00:00",
+        "id": "multi-orderings"
+      },
+      {
+        "at": "2026-12-19T05:22:33.573050+00:00",
+        "id": "multi-orderings",
+        "issue": "",
+        "result": {
+          "approvalMS": 59,
+          "approvals": 4,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 10746,
+          "firstActionMS": 6270,
+          "instruction": "Search for drama movies directed by Garcia from year 1994.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "输入 5 个字符 · 文本已写入",
+            "输入 4 个字符 · 文本已写入",
+            "输入 6 个字符 · 文本已写入",
+            "点击 #1 Submit · 控件已更新",
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "目标核对 · 已搜索Garcia执导的1994年剧情片，奖励0.92"
+          ],
+          "replans": 2,
+          "sequence": [
+            "type 输入框",
+            "type 输入框",
+            "type 输入框",
+            "click Submit"
+          ],
+          "state": {
+            "adjusted": 0.9175,
+            "done": true,
+            "episodes": 1,
+            "raw": 1
+          },
+          "status": "已核对目标",
+          "steps": 4,
+          "verificationMS": 5079,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 12468
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:22:52.084432+00:00",
+        "id": "count-shape"
+      },
+      {
+        "at": "2026-12-19T05:22:57.176507+00:00",
+        "id": "count-shape",
+        "issue": "",
+        "result": {
+          "approvalMS": 0,
+          "approvals": 0,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 2874,
+          "firstActionMS": -1,
+          "instruction": "How many large items are there?",
+          "model": "ali/qwen3.5-flash",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "There are 2 large items: the red triangle and the black triangle."
+          ],
+          "replans": 1,
+          "sequence": [],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "已回答",
+          "steps": 0,
+          "verificationMS": 0,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 5091
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:22:57.207762+00:00",
+        "id": "search-engine"
+      },
+      {
+        "at": "2026-12-19T05:23:18.755527+00:00",
+        "id": "search-engine",
+        "issue": "",
+        "result": {
+          "approvalMS": 52,
+          "approvals": 4,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 20512,
+          "firstActionMS": 6162,
+          "instruction": "Use the textbox to enter \"Nieves\" and press \"Search\", then find and click the 7th search result.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "输入 6 个字符 · 文本已写入",
+            "点击 #2 Search · 控件已更新",
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "点击 #8 3 · 控件已更新",
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "重新规划 · 目标未满足 · 未点击第7个搜索结果",
+            "点击 #1 Nieves · 控件已更新",
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "无法确认已点击第7个搜索结果，点击未验证且结果列表不可见"
+          ],
+          "replans": 5,
+          "sequence": [
+            "type 输入框",
+            "click Search",
+            "click 3",
+            "click Nieves"
+          ],
+          "state": {
+            "adjusted": 0.8092333333333334,
+            "done": true,
+            "episodes": 1,
+            "raw": 1
+          },
+          "status": "结果未证实，已暂停",
+          "steps": 4,
+          "verificationMS": 9098,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 21544
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:23:18.786441+00:00",
+        "id": "choose-date"
+      },
+      {
+        "at": "2026-12-19T05:23:27.720321+00:00",
+        "id": "choose-date",
+        "issue": "",
+        "result": {
+          "approvalMS": 0,
+          "approvals": 0,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 7044,
+          "firstActionMS": -1,
+          "instruction": "Select 09/11/2016 as the date and hit submit.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "该窗口不支持可核实的整段替换。请单独聚焦普通输入框后再输入。"
+          ],
+          "replans": 1,
+          "sequence": [],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "该窗口不支持可核实的整段替换。请单独聚焦普通输入框后再输入。",
+          "steps": 0,
+          "verificationMS": 2671,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 8933
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:23:37.165660+00:00",
+        "id": "click-tab-2-hard"
+      },
+      {
+        "at": "2026-12-19T05:24:03.656194+00:00",
+        "id": "click-tab-2-hard",
+        "issue": "",
+        "result": {
+          "approvalMS": 63,
+          "approvals": 4,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 24413,
+          "firstActionMS": 4950,
+          "instruction": "Switch between the tabs to find and click on the link \"enim\".",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "点击 #2 2 · 开关已开启 (on)",
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "重新规划 · 请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+            "点击 #3 3 · 开关已开启 (on)",
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "重新规划 · 请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+            "点击 #4 4 · 开关已开启 (on)",
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "点击 #8 enim · 控件已更新",
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "目标核对 · 已找到并点击链接 enim，奖励 0.76，完成 1 次"
+          ],
+          "replans": 7,
+          "sequence": [
+            "click 2",
+            "click 3",
+            "click 4",
+            "click enim"
+          ],
+          "state": {
+            "adjusted": 0.7624555555555556,
+            "done": true,
+            "episodes": 1,
+            "raw": 1
+          },
+          "status": "已核对目标",
+          "steps": 4,
+          "verificationMS": 13448,
+          "verified": true
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 26483
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:24:03.693421+00:00",
+        "id": "use-spinner"
+      },
+      {
+        "at": "2026-12-19T05:24:13.853405+00:00",
+        "id": "use-spinner",
+        "issue": "",
+        "result": {
+          "approvalMS": 0,
+          "approvals": 0,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 8259,
+          "firstActionMS": -1,
+          "instruction": "Select -7 with the spinner and hit Submit.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "重新规划 · 请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+            "重新规划 · 请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+            "已暂停，未能安全推进任务。请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执"
+          ],
+          "replans": 3,
+          "sequence": [],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "已暂停，未能安全推进任务。请从当前观察复制编号和名称，点击开关须带 to 字段声明相反状态。核对时只引用真实状态和已验证回执",
+          "steps": 0,
+          "verificationMS": 0,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 10157
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T05:24:13.887440+00:00",
+        "id": "book-flight"
+      },
+      {
+        "at": "2026-12-19T05:24:21.371630+00:00",
+        "id": "book-flight",
+        "issue": "",
+        "result": {
+          "approvalMS": 23,
+          "approvals": 2,
+          "corrected": false,
+          "correctionMS": -1,
+          "elapsedMS": 5548,
+          "firstActionMS": 4958,
+          "instruction": "Book the shortest one-way flight from: SCC to: MYR on 11/08/2016.",
+          "model": "ali/qwen4-max",
+          "nextActionAfterCorrectionMS": -1,
+          "pixels": true,
+          "receipts": [
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "输入 3 个字符 · 文本已写入",
+            "输入 3 个字符 · 文本已写入",
+            "该窗口不支持可核实的整段替换。请单独聚焦普通输入框后再输入。"
+          ],
+          "replans": 1,
+          "sequence": [
+            "type From:",
+            "type To:"
+          ],
+          "state": {
+            "adjusted": 0,
+            "done": false,
+            "episodes": 0,
+            "raw": 0
+          },
+          "status": "该窗口不支持可核实的整段替换。请单独聚焦普通输入框后再输入。",
+          "steps": 2,
+          "verificationMS": 0,
+          "verified": false
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": false,
+          "passed": false,
+          "verified": false
+        },
+        "wallMS": 7482
+      }
+    ]
+  ]
+}

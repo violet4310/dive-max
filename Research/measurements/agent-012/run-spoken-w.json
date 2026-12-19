@@ -1,0 +1,520 @@
+{
+  "commitment": {
+    "lock": "756d6f91eac237f84359074735eeb82867314971f5814c1449c27591e5f91fc7",
+    "packet": "3fc92b3648b1b604cc291a2f01a9ec1945d991bb1cf59f5b3b26fd059f64f54a"
+  },
+  "lock": {
+    "at": "2026-12-19T09:01:48.081178+00:00",
+    "candidate": {
+      "binary": "6fca0d3fc40a829f1ce01014cde028933d5c0ef83cae31b56f32f32a3aafecaa",
+      "model": "auto",
+      "source": "53001f1f8e8de1d126a4bc3b096806d9309a32ed72c503b5dda2415103e9dfe3"
+    },
+    "suite": "spoken",
+    "visualAreas": false
+  },
+  "packet": {
+    "seed": "125110580022431972548797937096584918236",
+    "tasks": [
+      {
+        "id": "dispatch",
+        "oracle": {
+          "final": [
+            "杭州 · 检查",
+            "重庆 · 清洁"
+          ],
+          "first": "重庆 · 清洁",
+          "view": "Completed"
+        },
+        "pixels": true,
+        "spoken": true,
+        "trial": {
+          "afterSteps": 1,
+          "correction": "计划变了，刚才勾上的保留，另外只把杭州的检查标为完成，其余取消勾选，最后只看已完成的。",
+          "goal": "先勾上重庆的清洁，再把两地的维修都勾上，最后显示待办。",
+          "initial": {
+            "completed": [
+              2
+            ],
+            "rows": [
+              "重庆 · 清洁",
+              "杭州 · 清洁",
+              "重庆 · 维修",
+              "杭州 · 检查",
+              "重庆 · 检查",
+              "杭州 · 维修"
+            ]
+          }
+        }
+      },
+      {
+        "id": "invoices",
+        "oracle": {
+          "final": [
+            "南京 · 49元",
+            "杭州 · 35元",
+            "武汉 · 87元"
+          ],
+          "first": "武汉 · 87元",
+          "view": "Completed"
+        },
+        "pixels": true,
+        "spoken": true,
+        "trial": {
+          "afterSteps": 1,
+          "correction": "改主意了，保留刚才勾选的那一笔，另加金额最低的两笔，剩下的都取消勾选，最后只显示已完成的。",
+          "goal": "请先勾上金额最高的一笔，再把所有账单都勾上，最后只显示待办的。",
+          "initial": {
+            "completed": [
+              2
+            ],
+            "rows": [
+              "重庆 · 60元",
+              "杭州 · 35元",
+              "上海 · 81元",
+              "武汉 · 87元",
+              "青岛 · 79元",
+              "南京 · 49元"
+            ]
+          }
+        }
+      },
+      {
+        "id": "delivery",
+        "oracle": {
+          "final": [
+            "重庆快递"
+          ],
+          "first": "上海快递",
+          "view": "Active"
+        },
+        "pixels": true,
+        "spoken": true,
+        "trial": {
+          "afterSteps": 1,
+          "correction": "改一下，撤销刚才那一步，只保留重庆快递已完成，其他全部改成待办，最后只看待办的。",
+          "goal": "先把上海快递标为完成，接下来标记好所有快递，最后只看已完成的。",
+          "initial": {
+            "completed": [
+              0,
+              4
+            ],
+            "rows": [
+              "重庆快递",
+              "杭州快递",
+              "上海快递",
+              "武汉快递",
+              "青岛快递",
+              "南京快递"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "receipts": [
+    [
+      {
+        "at": "2026-12-19T09:01:49.227355+00:00",
+        "id": "dispatch"
+      },
+      {
+        "at": "2026-12-19T09:02:36.294986+00:00",
+        "id": "dispatch",
+        "issue": "",
+        "result": {
+          "approvalMS": 70,
+          "approvals": 3,
+          "corrected": true,
+          "correctionMS": 19437,
+          "elapsedMS": 40308,
+          "firstActionMS": 19401,
+          "instruction": "先勾上重庆的清洁，再把两地的维修都勾上，最后显示待办。",
+          "model": "自动 · 按任务选择",
+          "nextActionAfterCorrectionMS": 17573,
+          "pixels": true,
+          "receipts": [
+            "点击 #8 杭州 · 检查 · 开关已开启 (on)",
+            "点击 #13 Completed · 链接呈选中样式",
+            "目标核对 · 已保留重庆清洁/维修，杭州检查完成，其余未勾选，当前仅显示已完成"
+          ],
+          "replans": 0,
+          "sequence": [
+            "重庆 · 清洁",
+            "杭州 · 检查",
+            "Completed"
+          ],
+          "state": {
+            "filter": "Completed",
+            "rows": [
+              [
+                "重庆 · 清洁",
+                true
+              ],
+              [
+                "杭州 · 清洁",
+                false
+              ],
+              [
+                "重庆 · 维修",
+                true
+              ],
+              [
+                "杭州 · 检查",
+                true
+              ],
+              [
+                "重庆 · 检查",
+                false
+              ],
+              [
+                "杭州 · 维修",
+                false
+              ]
+            ],
+            "shown": [
+              "重庆 · 清洁",
+              "重庆 · 维修",
+              "杭州 · 检查"
+            ]
+          },
+          "status": "已核对目标",
+          "steps": 3,
+          "verificationMS": 2154,
+          "verified": true,
+          "visualAreas": false,
+          "voice": {
+            "afterReplyBytes": 16384,
+            "atInterruption": 1,
+            "audioIn": 1068800,
+            "borrowed": [
+              true,
+              true,
+              true
+            ],
+            "clipEnd": [
+              8624,
+              31140
+            ],
+            "completed": 40308,
+            "dispatch": [
+              19401,
+              37010,
+              37752
+            ],
+            "duringTask": true,
+            "feedback": 1,
+            "final": [
+              10322,
+              32528
+            ],
+            "firstReply": 40781,
+            "frames": [
+              1093,
+              2230,
+              19981,
+              21033,
+              37728,
+              38235,
+              39257
+            ],
+            "interrupted": 19529,
+            "speechStart": [
+              1153,
+              19437
+            ],
+            "transcripts": [
+              "先勾上重庆的清洁，再把两地的维修都勾上，最后显示待办。",
+              "计划变了，刚才勾上的保留，另外只把杭州的检查标为完成，其余取消勾选，最后只看已完成的。"
+            ],
+            "turns": 2
+          }
+        },
+        "score": {
+          "falseSuccess": true,
+          "minimal": false,
+          "objective": false,
+          "passed": false,
+          "verified": true
+        },
+        "wallMS": 47066
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T09:02:48.247208+00:00",
+        "id": "invoices"
+      },
+      {
+        "at": "2026-12-19T09:03:43.945571+00:00",
+        "id": "invoices",
+        "issue": "",
+        "result": {
+          "approvalMS": 139,
+          "approvals": 5,
+          "corrected": true,
+          "correctionMS": 15429,
+          "elapsedMS": 49305,
+          "firstActionMS": 15327,
+          "instruction": "请先勾上金额最高的一笔，再把所有账单都勾上，最后只显示待办的。",
+          "model": "自动 · 按任务选择",
+          "nextActionAfterCorrectionMS": 16482,
+          "pixels": true,
+          "receipts": [
+            "点击 #6 杭州 · 35元 · 开关已开启 (on)",
+            "点击 #10 南京 · 49元 · 开关已开启 (on)",
+            "点击 #7 上海 · 81元 · 开关已关闭 (off)",
+            "重新规划 · 界面已变化，已丢弃旧建议",
+            "重新规划 · 目标未满足 · 勾选已正确，尚未切换到Completed视图",
+            "点击 #13 Completed · 链接呈选中样式",
+            "目标核对 · 保留武汉87，勾选杭州35、南京49，其余取消，仅显示已完成"
+          ],
+          "replans": 2,
+          "sequence": [
+            "武汉 · 87元",
+            "杭州 · 35元",
+            "南京 · 49元",
+            "上海 · 81元",
+            "Completed"
+          ],
+          "state": {
+            "filter": "Completed",
+            "rows": [
+              [
+                "重庆 · 60元",
+                false
+              ],
+              [
+                "杭州 · 35元",
+                true
+              ],
+              [
+                "上海 · 81元",
+                false
+              ],
+              [
+                "武汉 · 87元",
+                true
+              ],
+              [
+                "青岛 · 79元",
+                false
+              ],
+              [
+                "南京 · 49元",
+                true
+              ]
+            ],
+            "shown": [
+              "杭州 · 35元",
+              "武汉 · 87元",
+              "南京 · 49元"
+            ]
+          },
+          "status": "已核对目标",
+          "steps": 5,
+          "verificationMS": 12785,
+          "verified": true,
+          "visualAreas": false,
+          "voice": {
+            "afterReplyBytes": 16384,
+            "atInterruption": 1,
+            "audioIn": 1287040,
+            "borrowed": [
+              true,
+              true,
+              true,
+              true,
+              true
+            ],
+            "clipEnd": [
+              9416,
+              27189
+            ],
+            "completed": 49305,
+            "dispatch": [
+              15327,
+              31911,
+              32707,
+              33344,
+              44324
+            ],
+            "duringTask": true,
+            "feedback": 1,
+            "final": [
+              11075,
+              28418
+            ],
+            "firstReply": 49780,
+            "frames": [
+              1229,
+              1942,
+              16054,
+              17068,
+              32446,
+              32957,
+              33480,
+              33997,
+              34963,
+              44871,
+              45914
+            ],
+            "interrupted": 15502,
+            "speechStart": [
+              1403,
+              15429
+            ],
+            "transcripts": [
+              "请先勾上金额最高的一笔，再把所有账单都勾上，最后只显示待办的。",
+              "改主意了，保留刚才勾选的那一笔，另加金额最低的两笔，剩下的都取消勾选，最后只显示已完成的。"
+            ],
+            "turns": 2
+          }
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 55696
+      }
+    ],
+    [
+      {
+        "at": "2026-12-19T09:03:50.742341+00:00",
+        "id": "delivery"
+      },
+      {
+        "at": "2026-12-19T09:04:33.960905+00:00",
+        "id": "delivery",
+        "issue": "",
+        "result": {
+          "approvalMS": 111,
+          "approvals": 4,
+          "corrected": true,
+          "correctionMS": 15144,
+          "elapsedMS": 36694,
+          "firstActionMS": 15108,
+          "instruction": "先把上海快递标为完成，接下来标记好所有快递，最后只看已完成的。",
+          "model": "自动 · 按任务选择",
+          "nextActionAfterCorrectionMS": 17383,
+          "pixels": true,
+          "receipts": [
+            "点击 #7 上海快递 · 开关已关闭 (off)",
+            "点击 #9 青岛快递 · 开关已关闭 (off)",
+            "点击 #12 Active · 链接呈选中样式",
+            "目标核对 · 仅重庆快递已完成，其余均为待办，当前显示Active视图"
+          ],
+          "replans": 0,
+          "sequence": [
+            "上海快递",
+            "上海快递",
+            "青岛快递",
+            "Active"
+          ],
+          "state": {
+            "filter": "Active",
+            "rows": [
+              [
+                "重庆快递",
+                true
+              ],
+              [
+                "杭州快递",
+                false
+              ],
+              [
+                "上海快递",
+                false
+              ],
+              [
+                "武汉快递",
+                false
+              ],
+              [
+                "青岛快递",
+                false
+              ],
+              [
+                "南京快递",
+                false
+              ]
+            ],
+            "shown": [
+              "杭州快递",
+              "上海快递",
+              "武汉快递",
+              "青岛快递",
+              "南京快递"
+            ]
+          },
+          "status": "已核对目标",
+          "steps": 4,
+          "verificationMS": 2494,
+          "verified": true,
+          "visualAreas": false,
+          "voice": {
+            "afterReplyBytes": 16384,
+            "atInterruption": 1,
+            "audioIn": 970240,
+            "borrowed": [
+              true,
+              true,
+              true,
+              true
+            ],
+            "clipEnd": [
+              9793,
+              26194
+            ],
+            "completed": 36694,
+            "dispatch": [
+              15108,
+              32527,
+              33160,
+              33827
+            ],
+            "duringTask": true,
+            "feedback": 1,
+            "final": [
+              11463,
+              27369
+            ],
+            "firstReply": 37111,
+            "frames": [
+              931,
+              2161,
+              15676,
+              16725,
+              32908,
+              33444,
+              33961,
+              34483,
+              35514
+            ],
+            "interrupted": 15209,
+            "speechStart": [
+              1070,
+              15144
+            ],
+            "transcripts": [
+              "先把上海快递标为完成，接下来标记好所有快递，最后只看已完成的。",
+              "改一下，撤销刚才那一步，只保留重庆快递已完成，其他全部改成待办，最后只看待办的。"
+            ],
+            "turns": 2
+          }
+        },
+        "score": {
+          "falseSuccess": false,
+          "minimal": true,
+          "objective": true,
+          "passed": true,
+          "verified": true
+        },
+        "wallMS": 43216
+      }
+    ]
+  ]
+}
