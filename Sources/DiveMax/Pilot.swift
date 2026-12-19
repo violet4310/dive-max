@@ -74,6 +74,7 @@ final class Pilot: ObservableObject {
     // An approval can expire before dispatch. The benchmark must measure
     // actual inputs separately from how many confirmations were granted.
     var onApplied: ((Intent, Node?) -> Void)?
+    var onCaptureVeto: (() -> Void)?
     var preparationLeadMS: Int { activeAgent?.overlapMS ?? overlapMS }
     #endif
     @Published private(set) var answer = ""
@@ -305,6 +306,9 @@ final class Pilot: ObservableObject {
                 self.end(current, message, .info, keep: keep)
             } catch is MicrophoneCapture.Interrupted {
                 guard current == self.generation else { return }
+                #if DEBUG
+                self.onCaptureVeto?()
+                #endif
                 self.cancel("语音输入已变化，旧任务已停止")
             } catch {
                 guard current == self.generation else { return }
@@ -333,7 +337,10 @@ final class Pilot: ObservableObject {
         didFinish?(level, message)
     }
 
-    private func confirm(_ step: Intent, _ target: Node?, reason: String, group: ControlPlan.Group? = nil) async throws
+    private func confirm(
+        _ step: Intent, _ target: Node?, reason: String, lastEffect: ContinuousClock.Instant?,
+        group: ControlPlan.Group? = nil
+    ) async throws
         -> ContinuousClock.Instant
     {
         let prompt: Approval
@@ -346,6 +353,13 @@ final class Pilot: ObservableObject {
                 reason: reason, action: step.title,
                 details: [target?.hint, step.op == .type ? step.value : nil].compactMap { $0 }.joined(
                     separator: "  ·  "))
+        }
+        // After an effect, a single quiet packet can precede a spoken
+        // correction. Let verification and planning overlap one detection
+        // window. Only an active tap needs to deliver fresh samples.
+        if let lastEffect {
+            let boundary = lastEffect.advanced(by: .milliseconds(SpeechOnset.confirmationMS))
+            try await MicrophoneCapture.waitForOnset(since: max(.now, boundary))
         }
         status = "等待确认"
         try Task.checkCancellation()
@@ -402,6 +416,7 @@ final class Pilot: ObservableObject {
         var history = [String](), repeats = [String: Int](), lastShown = prior
         var keep = false, observations = 0
         var approvedGroup: UUID?
+        var lastEffect: ContinuousClock.Instant?
         var labeled = false
         let limit = plan?.count ?? (agent == nil ? Commands.maxSteps : 32)
         for index in 0..<limit {
@@ -728,11 +743,11 @@ final class Pilot: ObservableObject {
                     let group = agent?.group, group.contains(node)
                 {
                     if approvedGroup != group.id {
-                        decision = try await confirm(step, node, reason: reason, group: group)
+                        decision = try await confirm(step, node, reason: reason, lastEffect: lastEffect, group: group)
                         approvedGroup = group.id
                     }
                 } else {
-                    decision = try await confirm(step, node, reason: evidenceReason ?? reason)
+                    decision = try await confirm(step, node, reason: evidenceReason ?? reason, lastEffect: lastEffect)
                 }
             }
             if options.pace.delay > 0 { try await sleepMS(options.pace.delay) }
@@ -770,6 +785,7 @@ final class Pilot: ObservableObject {
             dispatchedWithoutReceipt = true
             do {
                 try await world.apply(step, to: node, in: scene)
+                lastEffect = .now
             } catch is InputNotSent {
                 if !Task.isCancelled { dispatchedWithoutReceipt = false }
                 guard let agent else { throw InputNotSent() }

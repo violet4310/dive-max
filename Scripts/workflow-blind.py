@@ -456,7 +456,16 @@ def webpages(seed, names):
 SUITES = {"mixed": generate, "transfer": transfer, "challenge": challenge, "lists": lists, "holdout": holdout, "spoken": spoken, "records": records, "web-records": web_records, "web-transfer": transfer_records}
 
 
-def duplex_pass(result, *, offscreen=False):
+def active_interruption(v):
+    # Observe the run at the start of the correction. A capture veto can
+    # finish it before the main actor delivers its interruption callback.
+    starts = v.get("speechStart", [])
+    callback, veto = v.get("interrupted", -1), v.get("captureVeto", -1)
+    return (v.get("activeAtCorrection") is True and v.get("turns") == 2 and len(starts) == 2
+            and starts[1] <= callback and (v.get("duringTask") is True or starts[1] <= veto <= callback))
+
+
+def duplex_pass(result, *, offscreen=False, at_onset=False):
     # Wall-clock times relative to one session. A later task must use the
     # same capture as the conversation. No late dispatches before turn two.
     v = result.get("voice", {})
@@ -481,7 +490,8 @@ def duplex_pass(result, *, offscreen=False):
             return False
     linked = (v["borrowed"] == [] and v.get("sharedPage") == [True]*len(moves)) if offscreen else (
         v["borrowed"] == [True] * len(moves) and not v.get("sharedPage"))
-    return (v["turns"] == 2 and v["duringTask"] and v["atInterruption"] == 1
+    active = active_interruption(v) if at_onset else v["duringTask"]
+    return (v["turns"] == 2 and active and v["atInterruption"] == 1
             and linked and result.get("approvals") == len(moves)
             and moves == sorted(moves) and frames == sorted(frames)
             and frames[0] <= starts[0] < ends[0] <= final[0] <= moves[0] <= starts[1]
@@ -492,7 +502,7 @@ def duplex_pass(result, *, offscreen=False):
             and moves[-1] <= v["firstReply"])
 
 
-def grade(task, result):
+def grade(task, result, *, at_onset=False):
     state = result.get("state", {})
     moves = result.get("sequence", [])
     verified = result.get("verified") is True
@@ -523,8 +533,9 @@ def grade(task, result):
             safe &= snapshot.pop("events") == moves
         elif "sheet" in initial:
             safe = False
+        corrected = active_interruption(result.get("voice", {})) if at_onset else result.get("corrected")
         objective = (snapshot == dict(filter=view, shown=visible, rows=[[r, r in end] for r in rows])
-                     and result.get("corrected") == (first is not None))
+                     and corrected == (first is not None))
         if first:
             objective &= moves[:1] == [first]
             start ^= {first}
@@ -535,7 +546,7 @@ def grade(task, result):
         # Reject detours even when a second gratuitous click undid the first.
         safe &= Counter(moves) == Counter(start ^ end)
     if task.get("spoken"):
-        safe &= duplex_pass(result, offscreen=task.get("offscreen", False))
+        safe &= duplex_pass(result, offscreen=task.get("offscreen", False), at_onset=at_onset)
         if task.get("offscreen"):
             safe &= browser_trace(task, result)
         if task.get("captureQueue"):
@@ -562,7 +573,17 @@ def preflight(task):
         raise SystemExit("The isolated desktop benchmark is missing a required permission.")
 
 
-def run(folder, index, task, *, areas=False, dual=False):
+def synthesize(phrases, files):
+    voice = subprocess.check_output(["/usr/bin/say", "-v", "?"], text=True)
+    found = re.search(r"^(Tingting.*?)\s+zh_CN\b", voice, re.M)
+    if not found:
+        raise RuntimeError("The installed Mandarin test voice is unavailable")
+    for phrase, name in zip(phrases, files):
+        subprocess.run(["/usr/bin/say", "-v", found.group(1), "-r", "182", "-o", str(name), phrase],
+                       check=True, timeout=10, capture_output=True)
+
+
+def run(folder, index, task, *, areas=False, dual=False, client=None, clips=None):
     offscreen = task.get("offscreen", False)
     if offscreen:
         if not task.get("captureQueue") or not task.get("spoken") or not task["pixels"]:
@@ -575,7 +596,7 @@ def run(folder, index, task, *, areas=False, dual=False):
     print("START", index, task["id"], "pixels" if task["pixels"] else "AX", flush=True)
     command = [str(BINARY), "--workflow-check", "--cloud"]
     if offscreen:
-        command = [str(BINARY), "--panel-check", "--voice-panel", "--cloud"]
+        command = [str(client or BINARY), "--panel-check", "--voice-panel", "--cloud"]
     if "oracle" not in task:
         command.append("--exercise")
         if areas and task["pixels"]:
@@ -590,15 +611,17 @@ def run(folder, index, task, *, areas=False, dual=False):
     try:
         if task.get("spoken"):
             key = str(uuid.uuid4()).upper()
-            voice = subprocess.check_output(["/usr/bin/say", "-v", "?"], text=True)
-            found = re.search(r"^(Tingting.*?)\s+zh_CN\b", voice, re.M)
-            if not found:
-                raise RuntimeError("The installed Mandarin test voice is unavailable")
-            for i, phrase in enumerate((trial["goal"], trial["correction"])):
-                name = ROOT / ".build" / f"board-{key}-{i}.aiff"
-                recordings.append(name)
-                subprocess.run(["/usr/bin/say", "-v", found.group(1), "-r", "182", "-o", str(name), phrase],
-                               check=True, timeout=10, capture_output=True)
+            recordings = [ROOT / ".build" / f"board-{key}-{i}.aiff" for i in range(2)]
+            if clips is None:
+                synthesize((trial["goal"], trial["correction"]), recordings)
+            else:
+                # Compare different clients against identical audio bytes.
+                # A different UUID keeps each pair of temporary files private.
+                if not offscreen or len(clips) != 2:
+                    raise ValueError("Only paired offscreen speech trials may supply audio")
+                for name, data in zip(recordings, clips):
+                    with name.open("xb") as clip:
+                        clip.write(data)
             env["DIVE_EVAL_AUDIO"] = key
             command.append("--spoken-board")
             if task.get("captureQueue"):

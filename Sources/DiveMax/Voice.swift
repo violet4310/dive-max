@@ -80,7 +80,7 @@ final class Voice: ObservableObject {
         if let duplex {
             stream = DuplexInput(session: duplex) { [weak self] in
                 guard self?.epoch == current else { return }
-                self?.problem = "输入处理积压，已关闭实时语音"
+                self?.problem = "音频转换或采集异常，已关闭实时语音"
             }
         } else if let wake {
             stream = waitingStream(current, wake: wake)
@@ -150,6 +150,10 @@ final class Voice: ObservableObject {
             finish: { [weak self] in
                 guard self?.epoch == current else { return }
                 self?.resumed?.endAudio()
+            },
+            onFailure: { [weak self] in
+                guard self?.epoch == current else { return }
+                self?.problem = "音频转换不完整，已停止等待"
             })
     }
 

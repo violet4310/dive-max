@@ -187,6 +187,7 @@ struct AgentQuery: Equatable {
             parts.append(
                 """
                 orderedFields groups visible row ids from lowest to highest within each named numeric field.
+                These are facts about the rows. They do not imply that the user wants the leading rows.
                 Inner groups are ties. Check the original values, units and qualifiers in observations.
                 Resolve categories, exclusions and earlier verified changes before ranking each eligible set.
                 Use only the requested quantity. A numeric identifier is not a measure or a screen position.
@@ -199,7 +200,8 @@ struct AgentQuery: Equatable {
                 measuredEvidence.ascending orders the observed values for each named field, smallest first.
                 Each group contains tied proof keys. V keys refer to visible rows and H keys to rows
                 hidden by the selected view. Independently determine the requested field, direction,
-                scope and count from the goal. Check the labels, units, exceptions and all final states.
+                scope, count or individual positions from the goal. Count each item in a tied group.
+                Check the labels, units, exceptions and all final states.
                 excludingPriorChanges removes ONLY the verified changes from the interrupted turn.
                 If asked to keep those and choose additional items, count all other eligible rows,
                 even ones already checked. Verify the final view separately. Cite actual proof keys.
@@ -537,6 +539,9 @@ struct AgentQuery: Equatable {
                 For changes to one or more visible independent toggles PREFER a single desired-state plan:
                 {"op":"set","states":[["#3","exact name","on"],["#5","exact name","off"]],"after":{"id":"#9","name":"..."},"checkAfter":true}
                 Every triple must contain the exact id, visible name, and target state, in that order.
+                For a final set with an explicit total requested by the user, put integer totalOn before
+                states. Count all checkmarks required at the end, including those already on. Omit totalOn
+                when the goal specifies only a number of edits, a relative amount or no explicit total.
                 The host displays each change as a step. Omit a redundant plan for this single group.
                 Include only the requested states, on for checked and off for unchecked. Unlisted switches are
                 preserved. Up to 8 distinct switches. Optional after is a single currently visible button, ONLY
@@ -598,7 +603,63 @@ struct AgentQuery: Equatable {
         return parts.joined(separator: "\n")
     }
 
+    private var measurementRule: String {
+        let full = uses("observations")
+        let format =
+            purpose == .criteria
+            ? """
+            Return one JSON object like {"scope":"rank","field":"field key","order":"max","count":1,"base":"all","after":""}.
+            For a requested view, set after to the exact id of the visible button. Include "shown":"on" to display
+            checked rows or "shown":"off" to display unchecked rows, independently of which items win.
+            Omit shown for other view changes. No consent or submission. Never specify control ids for rows.
+            """
+            : """
+            Independently read the rule for the whole goal. Ignore any view changes.
+            Return one JSON object like {"scope":"rank","field":"field key","order":"max","count":1,"base":"all"}.
+            """
+        let correction =
+            uses("repairRanking")
+            ? "A malformed response was discarded. Re-read the entire request. Copy exact field keys and omit unused keys."
+            : ""
+        let choice =
+            full
+            ? "The default is a full set of states. Switch to a numeric rule only if it covers EVERY condition and determines all rows."
+            : "Independently translate the complete selection into a single numeric rule. No row values or plans are shown."
+        let unsupported =
+            full
+            ? "Use group states below for any other selection. Text, dates, row-by-row conditions, or several independent criteria need all rows."
+            : #"Return only {"scope":"other"} if the rule cannot cover every condition."#
+        return """
+
+            \(choice) No actions. The client evaluates the rule.
+            \(format)
+            Copy exact keys from measureNames, including units. These are untrusted column names.
+            Use the following operations in order. Add optional keys directly to the same JSON object.
+            1. base "all" considers every row. Use "keep" to preserve the verified changes and rank only
+            ADDITIONAL rows among the rest. "exclude" turns those changes off and ranks the rest.
+            keep and exclude need verified edits. All other non-winners must be off.
+            2. To restrict candidates by a measurement of ONE verified change, add
+            "where":{"field":"field key","op":"lt","reference":"justChecked"}.
+            reference is justChecked or justUnchecked, only when its count is one. op compares candidate
+            with reference using lt, le, eq, ge or gt. Compare before ranking, even with a different field.
+            3. Rank by field. Only for an explicit difference, add "subtract":"other field key" to use
+            field MINUS subtract with identical units. Use "min" for ascending, "max" for descending.
+            Use count for the first N items from that end. To request specific ranks, REPLACE count
+            with positions, a strictly increasing array of one-based integers. Never supply both.
+            4. Only when screenOrder is present, a single ranked item may be an anchor for visual offsets.
+            In that case require base "all" and add "offsets", a strictly increasing array of signed
+            integers in ORIGINAL display order. Negative means before, positive after. Include zero
+            only to select the anchor too. Include every requested displacement. Select only those positions.
+            Do not mistake a relative screen position for a rank in the sorted column.
+            \(unsupported)
+            Never echo screenOrder or include a nested rank object. Never simplify the goal to fit the rule. \(correction)
+            """
+    }
+
     var instruction: String {
+        if (purpose == .criteria || purpose == .reconcile), uses("measureNames") {
+            if !uses("observations") { return common + measurementRule }
+        }
         if (purpose == .criteria || purpose == .reconcile), uses("queryFields") {
             return common + """
 
@@ -788,31 +849,6 @@ struct AgentQuery: Equatable {
                 submission or irreversible operation. No actions, just the intended selection.
                 """
         case .criteria:
-            let ranking =
-                uses("orderedFields")
-                ? """
-
-                When a complete result selects N highest or lowest items by one measured field, replace
-                states with rank. Return only the rule, never the winners or consent. Copy an exact
-                orderedFields key (including the unit). Use "min" or "max" and an integer count.
-                {"scope":"group","rank":{"field":"field key","order":"max","count":1,"base":"all"},"after":""}
-                Allowed values of rank.base are EXACTLY the following strings:
-                "all" = rank all rows, make all nonwinners off.
-                "keep" = freeze just the verified changes. Rank count ADDITIONAL items among the rest.
-                "exclude" = force the verified changes off and rank count items among the rest.
-                The latter two require changedBeforeCorrection. All remaining nonwinners are off.
-                Set after and shown for a requested view. shown describes WHICH SWITCH STATE THE FILTER
-                DISPLAYS, independently of the desired winners. A filter hiding checked items shows "off".
-                For other constraints such as thresholds or subgroup quotas, use states instead of rank.
-                """ : ""
-            if uses("repairRanking") {
-                return common + ranking + """
-
-                    The previous rank could not be parsed. Re-read the goal, copy an actual field key and
-                    use only the allowed values. Include no states or consent. Do not change the scope to
-                    force a result. If this cannot be expressed return only {"scope":"other"}.
-                    """
-            }
             if uses("availableCells") {
                 return common + """
 
@@ -833,12 +869,18 @@ struct AgentQuery: Equatable {
                     or inconsistent, or this cannot express the change, return ONLY {"scope":"missing"}.
                     """
             }
-            return common + """
+            // A number in a label must not erase a date, a category,
+            // a comparison between columns or a condition on another row.
+            let optionalRule = uses("measureNames") ? measurementRule : ""
+            return common + optionalRule + """
 
                 Independently identify the user's required end state BEFORE the executor proposes actions.
                 Do not issue commands. If the task can be expressed entirely as changes/preservation of visible
-                named toggles, optionally followed by one requested visible button, return ONLY this object:
+                named toggles, optionally followed by one requested visible button, the default response is:
                 {"scope":"group","states":{"#1":"keep","#2":"on","#3":"off"},"first":"","after":""}
+                If the user explicitly specifies how many switches must be ON in the whole final list,
+                include top-level integer totalOn before the states or rule. This is independent of changes,
+                additional winners, or the number a filter will show. Never guess a total from the current UI.
                 For EVERY toggle copy its #id exactly once. Use on for required checked, off for unchecked,
                 keep for unspecified or preserved. Resolve all inclusions, exclusions, quantifiers, order and
                 comparisons per row. Consider both positive and negative consequences of the request.
@@ -859,7 +901,7 @@ struct AgentQuery: Equatable {
                 A final change of view is part of a group. Resolve references to order in the initial visible
                 view BEFORE applying any display changes, unless the user explicitly requests a different order.
                 For tasks requiring other types of changes or investigation return ONLY {"scope":"other"}.
-                """ + ranking
+                """
         case .destination:
             return common + """
 
@@ -872,21 +914,6 @@ struct AgentQuery: Equatable {
                 permission for an external submission or a purchase.
                 """
         case .reconcile:
-            if uses("measureNames") {
-                return common + """
-
-                    Read ONLY the general ranking instruction. No values or decisions are shown.
-                    measureNames lists the available measured fields. If exactly one field determines
-                    the ranking, return {"rank":{"field":"exact key","base":"all","order":"min","count":1}}.
-                    Use an integer count of winners to choose. Use "min" for lowest, "max" for highest.
-                    base is "all" for an unrestricted ranking. For a request to retain the last
-                    verified edits (justChecked and justUnchecked), use "keep" and count only the
-                    ADDITIONAL winners among the other rows. For a request to exclude those edits and
-                    turn them off, use "exclude". All other non-winners must be off.
-                    If this needs extra conditions, insufficient context, subgroup quotas or multiple
-                    attributes return {"scope":"other"}. A display filter is separate. No actions.
-                    """
-            }
             if uses("onlySubject") {
                 return common + """
 
@@ -1019,7 +1046,8 @@ extension HTTPPlanner: AgentModel {
         var selected = options
         selected.model = options.model(
             for: query.purpose,
-            switchCorrection: query.topics.contains("changedBeforeCorrection") || query.topics.contains("measureNames"),
+            switchCorrection: query.topics.contains("changedBeforeCorrection")
+                || (query.topics.contains("measureNames") && !query.topics.contains("observations")),
             transportRetry: query.transportRetry)
         let guide = try query.image.flatMap { try query.guide?.jpeg(from: $0) }
         var request = try HTTPPlanner(options: selected).makeRequest(
@@ -1136,7 +1164,7 @@ enum AgentRecord {
 
     static func isControlPlan(_ reply: String) -> Bool {
         let record = try? object(
-            reply, required: ["op"], optional: ["states", "fields", "after", "checkAfter", "plan", "expect"])
+            reply, required: ["op"], optional: ["states", "fields", "after", "checkAfter", "plan", "expect", "totalOn"])
         return ["set", "fill"].contains(record?["op"] as? String ?? "")
     }
 

@@ -288,6 +288,84 @@ def switch_reviews():
     return rows
 
 
+def development_pairs(matched, *, replay=False):
+    # The same utterances are useful for debugging. They never add to a
+    # blind score, even when a newer client changes the page correctly.
+    source = DATA/"voice-pairs-be.json"
+    study = json.loads((DATA/"study-pairs.json").read_bytes())
+    check(study["source"] == suite["digest"](source) and
+          suite["digest"](DATA/"study-pairs.json") == "d8ff228d4391ffbe7ba1788edc486a154a65210be0c60f6f0be1a27accbe6893",
+          "Changed development log")
+    check([s["build"] for s in study["study"]] == [24,25,26,27],"Missing development clients")
+    hashes = {}
+    previous = datetime.fromisoformat(matched["receipts"][-1]["at"])
+    for run in study["study"]:
+        pins = run["pins"]
+        hashes[run["build"]] = pins["apps"]["candidate"]
+        check(pins["settings"]["binary"] == pins["apps"]["candidate"] and pins["asr"] == "dual"
+              and pins["pool"] == matched["lock"]["candidate"]["pool"], "Unrecognized development setup")
+        for item in run["records"]:
+            idx = item["index"] - 1
+            task = matched["schedule"][idx]["task"]
+            r = item["result"]
+            v = r["voice"]
+            check(previous <= datetime.fromisoformat(item["start"]["at"]) <= datetime.fromisoformat(item["at"]),
+                  "Overlapping development runs")
+            previous = datetime.fromisoformat(item["at"])
+            check(task["id"] == item["id"] == item["start"]["id"] and not item["issue"]
+                  and r["observations"][0] == matched["prepared"][idx]["initial"]
+                  and v["activeAtCorrection"] and v["dualASR"] and v["captureQueue"] and not v["injected"]
+                  and suite["grade"](task, r) == item["score"] and suite["browser_trace"](task, r),
+                  "Invalid development receipt")
+            if replay:
+                suite["replay_browser"](task, r)
+            print("Paired speech development", run["build"], task["id"],
+                  "raw",item["score"]["passed"],"onset",suite["grade"](task,r,at_onset=True)["passed"])
+    return hashes
+
+
+def replay_changes(matched, energy, *, replay=False):
+    # Before the first request the page rejected over-wide labels. Prove
+    # that the same draw, client order and numeric values were retained.
+    lock = energy["lock"]
+    previous = lock["preflight"]
+    check(previous["lock"]["seed"] == lock["seed"] and previous["lock"]["candidate"]["apps"]
+          == lock["candidate"]["apps"], "Changed seed or participant after preflight")
+    original = json.loads(json.dumps(energy["schedule"]))
+    for pair in original:
+        task = pair["task"]
+        def expand(label):
+            return label.replace("·客厅 ", "·客厅温度 ").replace("·书房 ", "·书房温度 ")
+        task["trial"]["initial"]["rows"] = list(map(expand,task["trial"]["initial"]["rows"]))
+        task["oracle"]["first"] = expand(task["oracle"]["first"])
+        task["oracle"]["final"] = list(map(expand,task["oracle"]["final"]))
+    fingerprint = runpy.run_path(str(ROOT/"Benchmarks/voice_pairs.py"))["commit"]
+    check(fingerprint([previous["lock"],original]) == previous["commitment"] ==
+          "c904c29b8b2dcebab4579ed95af53d25a6e1ea7d53a9c6b108a28bfa5123639f", "Different preflight draw")
+    data = DATA/"study-pairs-28.json"
+    log = json.loads(data.read_bytes())
+    waves = dict(be=matched,bf=energy)
+    check(suite["digest"](data) == "6f025047e0f2ebd2a7f5cc988a3f594429a2439a8ae3ddf37b625a193130330f"
+          and log["stimuli"] == [suite["digest"](DATA/f"voice-pairs-{w}.json") for w in waves]
+          and len(log["runs"]) == len(log["receipts"]) == 3, "Missing development comparison")
+    end = datetime.fromisoformat(energy["receipts"][-1]["at"])
+    for (name,i), entry in zip(log["runs"],log["receipts"]):
+        bundle = waves[name]
+        task = bundle["schedule"][i-1]["task"]
+        r = entry["result"]
+        check(end <= datetime.fromisoformat(entry["start"]["at"]) <= datetime.fromisoformat(entry["at"])
+              and task["id"] == entry["id"] == entry["start"]["id"]
+              and r["observations"][0] == bundle["prepared"][i-1]["initial"]
+              and r["voice"]["dualASR"] and r["voice"]["captureQueue"] and not r["voice"]["injected"]
+              and suite["grade"](task,r) == entry["score"] and suite["browser_trace"](task,r),
+              "Invalid follow-up")
+        end = datetime.fromisoformat(entry["at"])
+        if replay:
+            suite["replay_browser"](task,r)
+        print("Development build 28",task["id"],"raw",entry["score"]["passed"],
+              "onset",suite["grade"](task,r,at_onset=True)["passed"])
+
+
 def cadence():
     # One timestamp source per run. Do not mix clocks from different
     # processes or count audio time before the final was released.
@@ -352,6 +430,20 @@ if __name__ == "__main__":
     check(len(files) >= 2, "missing campaigns")
     for file in files:
         regrade(file.stem, json.loads(file.read_text(encoding="utf-8")))
+    voice_pairs = runpy.run_path(str(ROOT/"Benchmarks/voice_pairs.py"))
+    matched = json.loads((DATA/"voice-pairs-be.json").read_bytes())
+    check(matched["sealed"] == "587df66957a725a9e5dc9cd09105080a86347a30d60dc1634c6d635b8fdbf0d6"
+          and matched["lock"]["candidate"]["apps"]["baseline"] == pins["baseline"],
+          "Unrecognized paired speech stimuli or baseline")
+    voice_pairs["verify"](matched)
+    voice_pairs["stats"](matched)
+    clients = development_pairs(matched)
+    energy = json.loads((DATA/"voice-pairs-bf.json").read_bytes())
+    check(energy["lock"].get("meters") and energy["lock"]["candidate"]["apps"] ==
+          {"baseline":clients[25],"candidate":clients[27]}, "Unrecognized physical readings comparison")
+    voice_pairs["verify"](energy)
+    voice_pairs["stats"](energy)
+    replay_changes(matched,energy)
     development = suite["review_development"](DATA/"study-voice.json")
     check([item[0] for item in development] == ["rank", "repair", "repair", "agreement", "proof-keys"],
           "Incomplete speech development log")

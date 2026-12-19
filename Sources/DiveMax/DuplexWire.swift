@@ -98,6 +98,9 @@ enum DuplexWire {
 /// The trigger is based on PCM duration. It may stop a task, never create
 /// one. A final transcript still has to pass the per-utterance check.
 struct SpeechOnset {
+    // Use one duration for sustained PCM detection and the earliest
+    // follow-up review after an effect the user may want to correct.
+    static let confirmationMS = 80
     private var voiced = 0
     private var quiet = 0
     private var talking = false
@@ -131,7 +134,7 @@ struct SpeechOnset {
             }
             if quiet >= 360 * 32 { talking = false }
         }
-        if !talking && voiced >= 80 * 32 {
+        if !talking && voiced >= Self.confirmationMS * 32 {
             talking = true
             return true
         }
@@ -170,7 +173,7 @@ struct Utterance {
         // Continued speech after the button retracts the request. Keep
         // listening normally. Control packets have priority over buffered
         // audio, so only mark the boundary when all earlier PCM has left.
-        if gate.voicedBytes - at >= 80 * 32 || !hearing || pending != nil {
+        if gate.voicedBytes - at >= SpeechOnset.confirmationMS * 32 || !hearing || pending != nil {
             endRequestedAt = nil
             return false
         }
@@ -201,7 +204,7 @@ struct Utterance {
 
     mutating func advance(_ gate: SpeechOnset) -> Decision {
         guard let pending else { return .waiting }
-        if gate.voicedBytes - pending.at >= 80 * 32 {
+        if gate.voicedBytes - pending.at >= SpeechOnset.confirmationMS * 32 {
             let next = followingID
             followingID = nil
             invalidate()

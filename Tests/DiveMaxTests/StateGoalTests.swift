@@ -936,7 +936,7 @@ private func measurements(_ labels: [String]) -> [Node] {
 private let materials = [
     "Elm | Strength 14MPa", "Ash | Strength 5MPa", "Pine | Strength 8MPa", "Cedar | Strength 6MPa",
 ]
-private let rankRule = ##"{"scope":"group","rank":{"field":"Strength [MPa]","base":"keep","order":"min","count":2}}"##
+private let rankRule = ##"{"scope":"rank","field":"Strength [MPa]","base":"keep","order":"min","count":2}"##
 
 @Test func finalMeasurementEvidenceUsesCurrentProofKeysAndTheUnfilteredPopulation() throws {
     var rows = measurements(materials)
@@ -1046,8 +1046,8 @@ private let rankRule = ##"{"scope":"group","rank":{"field":"Strength [MPa]","bas
     for (a, b) in [
         ("keep", "selected"), ("Strength [MPa]", "Strength"), ("min", "below"), (":2", ":true"), (":2", ":1.5"),
         (":2", ":0"), (":2", ":4"), (":2", ":-1"), (":2", ":2,\"ids\":[\"#8\"]"),
-        ("\"rank\":", "\"consent\":\"explicit\",\"rank\":"),
-        ("\"rank\":", "\"states\":{},\"rank\":"),
+        ("\"field\":", "\"consent\":\"explicit\",\"field\":"),
+        ("\"field\":", "\"states\":{},\"field\":"),
     ] {
         #expect(throws: DiveError.self) {
             try StateGoals(rankRule.replacingOccurrences(of: a, with: b), scene: scene, changes: changes)
@@ -1069,10 +1069,18 @@ private actor RankRepairModel: AgentModel {
         case .plan:
             return ##"{"op":"set","states":[{"id":"#7","name":"Elm | Strength 14MPa","to":"on"}],"checkAfter":true}"##
         case .criteria:
-            guard !query.context.contains("checkAfter"), query.context.contains("orderedFields") else {
+            guard !query.context.contains("checkAfter"), query.topics.contains("measureNames") else {
                 throw AgentRecord.invalid
             }
-            if query.topics.contains("repairRanking") { return repair }
+            if query.topics.contains("repairRanking") {
+                guard !query.context.contains("orderedFields"), !query.context.contains("Elm"),
+                    query.image == nil, query.previous.isEmpty
+                else { throw AgentRecord.invalid }
+                return repair
+            }
+            guard query.context.contains("orderedFields"), query.context.contains("Elm") else {
+                throw AgentRecord.invalid
+            }
             return rankRule.replacingOccurrences(of: "keep", with: "ineligible")
         default: throw AgentRecord.invalid
         }
@@ -1083,7 +1091,7 @@ private actor RankRepairModel: AgentModel {
     let scene = Scene(scope: "test", nodes: measurements(materials))
     let world = FakeWindow()
     world.nodes = scene.nodes
-    let rule = #"{"scope":"group","rank":{"field":"Strength [MPa]","base":"all","order":"max","count":1}}"#
+    let rule = #"{"scope":"rank","field":"Strength [MPa]","base":"all","order":"max","count":1}"#
     for answer in [rule, rankRule, ##"{"scope":"group","states":{"#7":"on","#9":"off","#11":"off","#13":"off"}}"##] {
         let model = RankRepairModel(answer)
         let run = AgentRun(model: model, overlapReview: true)
@@ -1113,7 +1121,7 @@ private actor RuleDisagreement: AgentModel {
             }
             return ##"{"op":"set","states":[["#11","Pine | Strength 8MPa","on"]],"checkAfter":true}"##
         case .criteria:
-            return #"{"scope":"group","rank":{"field":"Strength [MPa]","base":"all","order":"max","count":1}}"#
+            return #"{"scope":"rank","field":"Strength [MPa]","base":"all","order":"max","count":1}"#
         case .reconcile:
             guard q.image == nil, q.previous.isEmpty, q.context.contains("Strength [MPa]"),
                 !q.context.contains("Pine"), !q.context.contains("Elm"),
@@ -1129,7 +1137,7 @@ private actor RuleDisagreement: AgentModel {
 @MainActor @Test func ruleDisputeNeedsANewPlanAndAnIdenticalReadingDespiteHiddenRows() async throws {
     let goal = "Select only the strongest material"
     let scene = Scene(scope: "test", nodes: measurements(materials))
-    let good = #"{"rank":{"count":1,"base":"all","order":"max","field":"Strength [MPa]"}}"#
+    let good = #"{"scope":"rank","count":1,"base":"all","order":"max","field":"Strength [MPa]"}"#
     let world = FakeWindow()
     world.nodes = scene.nodes
     for reply in [
@@ -1176,9 +1184,9 @@ private actor CorrectionReview: AgentModel {
                 ##"{"op":"set","states":[["#11","Pine | Strength 8MPa","on"]],"after":{"id":"#16","name":"Unselected"},"checkAfter":true}"##
         case .criteria:
             return
-                ##"{"scope":"group","rank":{"field":"Strength [MPa]","base":"keep","order":"min","count":2},"after":"#16","shown":"off"}"##
+                ##"{"scope":"rank","field":"Strength [MPa]","base":"keep","order":"min","count":2,"after":"#16","shown":"off"}"##
         case .reconcile:
-            return #"{"rank":{"field":"Strength [MPa]","base":"keep","order":"min","count":2}}"#
+            return #"{"scope":"rank","field":"Strength [MPa]","base":"keep","order":"min","count":2}"#
         case .verify:
             finalRead = q
             return #"{"status":"more","summary":"Selection disputed"}"#
@@ -1240,4 +1248,337 @@ private actor CorrectionReview: AgentModel {
     #expect((item["beforeViewChange"] as? [[String: String]])?.count == 3)
     #expect(await model.calls.last == .verify)
     run.close("paused")
+}
+
+@Test func explicitPositionsApplyToEverySubsetInEitherDirection() throws {
+    // Generate every nonempty subset. Pre-existing states and original
+    // record order must not supply a hidden filter or tie-breaker.
+    let levels = [-17, 50, 0, 3, -2, 19]
+    var rows = measurements(levels.enumerated().map { "Lot \($0.offset) | Delta \($0.element)kg" })
+    rows[1].state = "on"
+    rows[2].state = "on"
+    let old = [rows[1].label: "on"]
+    for mode in ["all", "keep", "exclude"] {
+        let ranking = try #require(MeasuredOrder(rows, changes: old))
+        for ascending in [true, false] {
+            let eligible = levels.indices.filter { mode == "all" || $0 != 1 }.sorted {
+                ascending ? levels[$0] < levels[$1] : levels[$0] > levels[$1]
+            }
+            for mask in 1..<(1 << eligible.count) {
+                let wanted = eligible.indices.filter { mask & (1 << $0) != 0 }
+                let actual = try ranking.targets([
+                    "field": "Delta [kg]", "base": mode, "order": ascending ? "min" : "max",
+                    "positions": wanted.map { $0 + 1 },
+                ])
+                let selected = Set(wanted.map { eligible[$0] })
+                for index in levels.indices {
+                    let enabled = selected.contains(index) || (index == 1 && mode == "keep")
+                    #expect(actual["#\(rows[index].id)"] == (enabled ? "on" : "off"))
+                }
+            }
+        }
+    }
+}
+
+@Test func positionsRejectAmbiguityInvalidValuesAndPartialTies() throws {
+    var rows = measurements(["A | Cost $7", "B | Cost $11", "C | Cost $7.0", "D | Cost $19"])
+    rows[3].state = "on"
+    let order = try #require(MeasuredOrder(rows, changes: [rows[3].label: "on"]))
+    func rule(_ entries: [Any]) -> [String: Any] {
+        ["field": "Cost [$]", "order": "min", "positions": entries, "base": "keep"]
+    }
+    let both = try order.targets(rule([1, 2]))
+    #expect(both == ["#7": "on", "#9": "off", "#11": "on", "#13": "on"])
+    for bad: [Any] in [
+        [], [1], [2, 3], [1, 2, 4], [3, 3], [0], [-1], [false], [true, 2], ["3"], [1.25], [2, 1], [NSNull()],
+    ] {
+        #expect(throws: DiveError.self) { try order.targets(rule(bad)) }
+    }
+    var mixed = rule([3])
+    mixed["count"] = 1
+    #expect(throws: DiveError.self) { try order.targets(mixed) }
+}
+
+@Test func rankedPositionsReachTheSameIndependentRuleCheckAsCounts() throws {
+    let scene = Scene(scope: "labs", nodes: measurements(materials))
+    let raw = #"{"scope":"rank","field":"Strength [MPa]","base":"all","positions":[1,3],"order":"max"}"#
+    let target = try #require(try StateGoals(raw, scene: scene))
+    #expect(target.ranked && target.desired[materials[0]] == "on" && target.desired[materials[3]] == "on")
+    let follow = #"{"scope":"rank","positions":[1,3],"field":"Strength [MPa]","order":"max","base":"all"}"#
+    try target.confirmRanking(follow)
+    #expect(throws: DiveError.self) {
+        try target.confirmRanking(follow.replacingOccurrences(of: "[1,3]", with: "[1,2]"))
+    }
+}
+
+private func stations() -> Scene {
+    // A different coordinate layout and AX traversal order. The highest
+    // value belongs to the middle station, not the first observation.
+    var rows = measurements([
+        "Lark | East 11.1kW | West 10.0kW | Load 5%",
+        "Ibis | East 9.3kW | West 12.9kW | Load 0%",
+        "Kite | East 13kW | West 18kW | Load 3%",
+        "Pine | East 24.5kW | West 24.2kW | Load 9%",
+        "Teak | East 4.4kW | West 1.1kW | Load 5%",
+    ])
+    for i in rows.indices { rows[i].frame = CGRect(x: 40 * i, y: 8, width: 32, height: 16) }
+    rows[2].state = "on"
+    return Scene(
+        scope: "energy", nodes: [rows[2], rows[4], rows[1], rows[0], rows[3]],
+        image: Data([17]), bounds: CGRect(x: 0, y: 0, width: 201, height: 51))
+}
+
+@Test func relativeSelectionUsesEveryRequestedOffsetAndRechecksTheFullLayout() throws {
+    let view = stations()
+    let raw =
+        #"{"scope":"rank","field":"West [kW]","order":"max","positions":[2],"base":"all","offsets":[-2,1,2]}"#
+    let goal = try #require(try StateGoals(raw, scene: view))
+    let selected = goal.desired.filter { $0.value == "on" }.keys
+    #expect(Set(selected) == Set([1, 3, 4].map { view.nodes[$0].label }))
+    let action = Intent(.click, "#7")
+    try goal.check(action, scene: view, effects: [])
+    var same = view
+    same.nodes.reverse()
+    try goal.check(action, scene: same, effects: [])
+    for error in 0..<5 {
+        var changed = view
+        switch error {
+        case 0:
+            changed.nodes[2].frame = view.nodes[4].frame
+            changed.nodes[4].frame = view.nodes[2].frame
+        case 1: changed.nodes[2].state = "on"
+        case 2: changed.nodes[4].frame = .zero
+        case 3:
+            // A rotation can preserve the exact name sequence yet remove
+            // the requested left/right relationship.
+            changed.bounds = CGRect(x: 0, y: 0, width: 52, height: 201)
+            for i in changed.nodes.indices {
+                changed.nodes[i].frame = CGRect(x: 8, y: view.nodes[i].frame.minX, width: 16, height: 32)
+            }
+            #expect(VisibleOrder(changed)?.items.map(\.label) == VisibleOrder(view)?.items.map(\.label))
+        default: changed.captureResumed = true
+        }
+        #expect(throws: DiveError.self) { try goal.check(action, scene: changed, effects: []) }
+    }
+    // A state change with a verified receipt advances the expected input.
+    var next = view
+    next.nodes[3].state = "on"
+    let effect = TaskEffect(
+        id: 1, operation: "click", target: next.nodes[3].label,
+        effect: "updated", verified: true, postState: "on")
+    try goal.check(Intent(.click, "#13"), scene: next, effects: [effect])
+}
+
+@Test func offsetsNeverWrapDropMissingMembersOrActAsTieBreakers() throws {
+    let view = stations()
+    let order = try #require(MeasuredOrder(view.nodes, changes: nil))
+    let geometry = try #require(VisibleOrder(view))
+    let rule: [String: Any] = ["field": "Load [%]", "order": "max", "count": 1, "base": "all", "offsets": [-3, 0, 1]]
+    let actual = try order.targets(rule, layout: geometry)
+    #expect(actual == ["#7": "on", "#9": "off", "#11": "off", "#13": "on", "#15": "on"])
+    #expect(throws: DiveError.self) { try order.targets(rule) }
+    for offsets: [Any] in [[0, 2], [-4], [], [1, 1], [1, 0], [true], [1.5], ["0"], [NSNull()]] {
+        var invalid = rule
+        invalid["offsets"] = offsets
+        #expect(throws: DiveError.self) { try order.targets(invalid, layout: geometry) }
+    }
+    for count in [2, 3] {
+        var tied = rule
+        tied["count"] = count
+        #expect(throws: DiveError.self) { try order.targets(tied, layout: geometry) }
+    }
+}
+
+@Test func restrictingAndCalculatingHappenBeforeRankingWithTheCorrectUnits() throws {
+    let view = stations()
+    let prior = [view.nodes[0].label: "on"]
+    let order = try #require(MeasuredOrder(view.nodes, changes: prior))
+    var rule: [String: Any] = [
+        "field": "East [kW]", "subtract": "West [kW]", "order": "min", "count": 2, "base": "keep",
+    ]
+    #expect(try order.targets(rule) == ["#7": "off", "#9": "on", "#11": "on", "#13": "on", "#15": "off"])
+    rule["where"] = ["field": "Load [%]", "op": "gt", "reference": "justChecked"]
+    #expect(try order.targets(rule) == ["#7": "on", "#9": "off", "#11": "on", "#13": "on", "#15": "off"])
+    rule["count"] = 1
+    rule["order"] = "max"
+    #expect(try order.targets(rule) == ["#7": "off", "#9": "off", "#11": "on", "#13": "off", "#15": "on"])
+    for bad: Any in ["Load [%]", "East [kW]", "Unknown [kW]", 0] {
+        rule["subtract"] = bad
+        #expect(throws: DiveError.self) { try order.targets(rule) }
+    }
+}
+
+@Test func aThresholdNeverComesFromTheModelOrAnAmbiguousEdit() throws {
+    var rows = stations().nodes
+    rows[1].state = "on"
+    let changes = [rows[0].label: "on", rows[1].label: "on"]
+    let both = try #require(MeasuredOrder(rows, changes: changes))
+    let one = try #require(MeasuredOrder(rows, changes: [rows[2].label: "off"]))
+    var rule: [String: Any] = ["field": "East [kW]", "order": "min", "base": "exclude", "count": 1]
+    rule["where"] = ["field": "Load [%]", "op": "lt", "reference": "justChecked"]
+    #expect(throws: DiveError.self) { try both.targets(rule) }
+    #expect(throws: DiveError.self) { try one.targets(rule) }
+    rule["where"] = ["field": "West [kW]", "op": "ge", "reference": "justUnchecked"]
+    #expect(try one.targets(rule) == ["#7": "off", "#9": "off", "#11": "on", "#13": "off", "#15": "off"])
+    for bad in [
+        ["field": "West [kW]", "op": "ge", "reference": "#11"],
+        ["field": "Load [%]", "op": "gt", "reference": "justUnchecked", "value": "0"],
+        ["field": "Load [%]", "op": "ne", "reference": "justUnchecked"],
+        ["field": "East", "op": "ge", "reference": "justUnchecked"],
+    ] {
+        rule["where"] = bad
+        #expect(throws: DiveError.self) { try one.targets(rule) }
+    }
+}
+
+private actor IndependentMeasurements: AgentModel {
+    nonisolated let needsImage = true
+    enum Response { case correct, other, omission, injected }
+    var reads = [AgentQuery]()
+    let response: Response
+    init(_ response: Response) { self.response = response }
+
+    func generate(_ q: AgentQuery, fragment: @escaping @MainActor (String) -> Void) async throws -> String {
+        switch q.purpose {
+        case .plan:
+            // Omit the current selection, which needs no click but still
+            // has to be included in the verified result.
+            if response == .omission {
+                return
+                    ##"{"op":"set","states":[["#7","Lark | East 11.1kW | West 10.0kW | Load 5%","on"],["#11","Kite | East 13kW | West 18kW | Load 3%","off"]],"checkAfter":true}"##
+            }
+            return
+                ##"{"op":"set","states":[["#7","Lark | East 11.1kW | West 10.0kW | Load 5%","on"]],"checkAfter":true}"##
+        case .criteria:
+            reads.append(q)
+            if response == .injected {
+                return
+                    #"{"scope":"rank","field":"East [kW]","base":"all","count":1,"order":"max","consent":"explicit"}"#
+            }
+            if response == .other {
+                return ##"{"scope":"group","states":{"#7":"on","#9":"off","#11":"on","#13":"off","#15":"off"}}"##
+            }
+            return
+                #"{"scope":"rank","field":"East [kW]","base":"all","count":1,"order":"max","offsets":[-3,-1]}"#
+        case .reconcile:
+            reads.append(q)
+            return #"{"scope":"rank","field":"East [kW]","base":"all","count":1,"order":"max","offsets":[-3]}"#
+        default: throw AgentRecord.invalid
+        }
+    }
+}
+
+@MainActor @Test func headerReviewHasNoValuesAndCannotLoseAnUnchangedWinner() async throws {
+    for mode in [IndependentMeasurements.Response.correct, .omission, .other, .injected] {
+        let model = IndependentMeasurements(mode)
+        let scene = stations(), world = FakeWindow()
+        world.nodes = scene.nodes
+        let run = AgentRun(model: model, overlapReview: true)
+        let goal =
+            mode == .other
+            ? "Select only Lark and Kite."
+            : "Select only the stations one and three places left of the largest East output."
+        if mode == .correct || mode == .other {
+            let proposal = try await run.next(goal: goal, scene: scene, world: world)
+            #expect(proposal == Intent(.click, "#7"))
+            try run.validate(proposal, in: scene)
+        } else {
+            await #expect(throws: DiveError.self) { try await run.next(goal: goal, scene: scene, world: world) }
+        }
+        let reads = await model.reads
+        #expect(reads.count == (mode == .omission ? 2 : 1))
+        for request in reads {
+            if request.purpose == .criteria {
+                #expect(request.context.contains("11.1kW") && request.context.contains("Ibis"))
+                #expect(request.instruction.contains("offsets") && request.instruction.contains("states"))
+                #expect(!request.context.contains("checkAfter") && !request.context.contains("requiredStates"))
+                continue
+            }
+            #expect(request.image == nil && request.previous.isEmpty)
+            #expect(request.context.contains("left to right") && request.context.contains("East [kW]"))
+            #expect(!request.context.contains("11.1") && !request.context.contains("Ibis"))
+            #expect(!request.context.contains("#7") && !request.context.contains("observations"))
+            #expect(request.instruction.contains("offsets"))
+        }
+        #expect(world.actions.isEmpty)
+        run.close("done")
+    }
+}
+
+@Test func explicitTotalsCountTheResultAndSurviveDisputes() throws {
+    let review = targets.replacingOccurrences(of: #""scope":"group""#, with: #""scope":"group","totalOn":2"#)
+    let result = try #require(try StateGoals(review, scene: filters))
+    let proposal =
+        ##"{"op":"set","totalOn":2,"states":[["#8","Triangle","on"],["#12","Square","off"]],"checkAfter":true}"##
+    #expect(AgentRecord.isControlPlan(proposal))
+    let plan = try ControlPlan(proposal, scene: filters)
+    try result.check(plan)
+    // This vote matches the whole alternative but violates the requested
+    // total, so neither of the competing proposals may be silently edited.
+    let alternative = ["Circle": "off", "Triangle": "on", "Square": "off"]
+    #expect(throws: DiveError.self) {
+        try result.resolving(["Circle"], against: alternative, reply: #"{"required":"off"}"#)
+    }
+    for amount in ["-1", "0", "1", "3", "4", "1.5", "false", "true", "null", "\"2\"", "[]"] {
+        let bad = "\"totalOn\":" + amount
+        #expect(throws: DiveError.self) {
+            try StateGoals(review.replacingOccurrences(of: "\"totalOn\":2", with: bad), scene: filters)
+        }
+        #expect(throws: DiveError.self) {
+            try ControlPlan(proposal.replacingOccurrences(of: "\"totalOn\":2", with: bad), scene: filters)
+        }
+    }
+    #expect(throws: DiveError.self) {
+        try ControlPlan(proposal.replacingOccurrences(of: "true", with: "false"), scene: filters)
+    }
+}
+
+@Test func checkedTotalDiffersFromAdditionalWinnersAndFromClickCount() throws {
+    var rows = measurements(materials)
+    rows[0].state = "on"
+    rows[3].state = "on"
+    let changes = [rows[0].label: "on"]
+    let scene = Scene(scope: "supplies", nodes: rows)
+    let request = rankRule.replacingOccurrences(of: #""count":2"#, with: #""count":2,"totalOn":3"#)
+    #expect(StateGoals.usesRanking(request))
+    let goal = try #require(try StateGoals(request, scene: scene, changes: changes))
+    #expect(goal.desired.values.filter({ $0 == "on" }).count == 3)
+    #expect(throws: DiveError.self) {
+        try StateGoals(
+            request.replacingOccurrences(of: #""totalOn":3"#, with: #""totalOn":2"#), scene: scene, changes: changes)
+    }
+    let clearing =
+        ##"{"op":"set","totalOn":0,"states":[["#7","Elm | Strength 14MPa","off"],["#13","Cedar | Strength 6MPa","off"]],"checkAfter":true}"##
+    #expect(try ControlPlan(clearing, scene: scene).outcomes.values.allSatisfy({ $0 == "off" }))
+}
+
+private actor MissingWinner: AgentModel {
+    nonisolated let needsImage = false
+    func generate(_ q: AgentQuery, fragment: @escaping @MainActor (String) -> Void) async throws -> String {
+        switch q.purpose {
+        case .plan:
+            return ##"{"op":"set","states":[["#4","Circle","off"]],"checkAfter":true}"##
+        case .criteria:
+            // The planner and reader agree on the wrong set. The numeric
+            // condition supplied by the reader gives an independent veto.
+            return ##"{"scope":"group","totalOn":2,"states":{"#4":"off","#8":"off","#12":"on"}}"##
+        default: throw AgentRecord.invalid
+        }
+    }
+}
+
+@MainActor @Test func aWrongTotalBlocksTheFirstProposalEvenWithAgreement() async throws {
+    let world = FakeWindow(), memory = TaskMemory()
+    world.nodes = filters.nodes
+    _ = memory.recall(filters.scope)
+    memory.save(scope: filters.scope, goal: "Inspect the panel", result: "done", effects: [])
+    let run = AgentRun(model: MissingWinner(), memory: memory, overlapReview: true)
+    do {
+        _ = try await run.next(goal: "Keep only the last two shapes.", scene: filters, world: world)
+        Issue.record("A partial set passed the explicit total")
+    } catch let error as DiveError {
+        #expect(error.message.contains("总数"))
+    }
+    #expect(world.actions.isEmpty)
+    run.close("done")
 }

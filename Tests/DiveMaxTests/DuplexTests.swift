@@ -626,3 +626,110 @@ private func microphoneBuffer(milliseconds: Int, voiced: Bool = true) throws -> 
     let secondStart = try #require(stamps.withLock { $0.dropFirst(received.count).first }).1
     #expect(tolerance.contains(firstEnd.duration(to: secondStart)))
 }
+
+@MainActor @Test func followUpReviewWaitsForTheMicrophoneAfterThePreviousEffect() async throws {
+    for correction in [true, false] {
+        let pilot = Pilot(), window = FakeWindow()
+        let tap = MicrophoneCapture()
+        tap.startTap()
+        pilot.microphone = tap
+        var vetoes = 0
+        pilot.onCaptureVeto = { vetoes += 1 }
+        // Use already converted 20 ms packets. Device conversion and its
+        // sample delay have separate tests with actual AVAudioPCMBuffer.
+        func feed(_ packet: Data) {
+            _ = tap.receive(packet)
+            tap.finishBuffer(through: .now)
+        }
+        let quiet = Data(count: 640)
+        window.nodes = [
+            Node(id: 1, label: "展开", kind: .button),
+            Node(id: 2, label: "收藏", kind: .button),
+        ]
+        pilot.submit("点击展开，然后点击收藏", to: window, options: .init(pace: .fast, requireEveryStep: true))
+        try await waitUntil { pilot.approval != nil }
+        let first = try #require(pilot.approval?.id)
+        pilot.accept(first)
+        feed(quiet)
+        try await waitUntil { pilot.steps == 1 }
+        // A single quiet packet after the effect does not rule out a
+        // correction. The second prompt needs the whole onset window.
+        try await Task.sleep(for: .milliseconds(20))
+        feed(quiet)
+        try await Task.sleep(for: .milliseconds(15))
+        #expect(pilot.active && pilot.approval == nil)
+        #expect(window.actions.count == 1)
+        if correction {
+            for _ in 0..<6 { feed(audioPacket) }
+            try await waitUntil { !pilot.active }
+            #expect(vetoes == 1 && pilot.approval == nil && window.actions.count == 1)
+        } else {
+            for _ in 0..<5 {
+                try await Task.sleep(for: .milliseconds(20))
+                feed(quiet)
+                if pilot.approval != nil { break }
+            }
+            try await waitUntil { pilot.approval != nil }
+            let next = try #require(pilot.approval?.id)
+            #expect(next != first)
+            pilot.accept(next)
+            try await Task.sleep(for: .milliseconds(25))
+            #expect(pilot.active && window.actions.count == 1)
+            feed(quiet)
+            try await waitUntil { !pilot.active }
+            #expect(vetoes == 0 && window.actions.count == 2)
+        }
+    }
+}
+
+// An unusually long callback followed by a short one can satisfy a
+// converter request entirely from its old tail. Test the waveform, not
+// just the duration: losing the middle and repeating the end is also wrong.
+@Test func unequalDeviceBlocksPreserveSamplesAcrossTheConverterBoundary() throws {
+    func render(_ sizes: [Int], interleaved: Bool, rate: Double) throws -> [Int16] {
+        let format = try #require(
+            AVAudioFormat(
+                commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 2,
+                interleaved: interleaved))
+        let received = OSAllocatedUnfairLock(initialState: [Int16]())
+        let converter = LivePCM(rate: 16_000) { packet in
+            received.withLock { result in
+                packet.withUnsafeBytes { bytes in
+                    for offset in stride(from: 0, to: bytes.count, by: 2) {
+                        result.append(bytes.loadUnaligned(fromByteOffset: offset, as: Int16.self))
+                    }
+                }
+            }
+        }
+        var total = 0
+        let start = ContinuousClock.now
+        for size in sizes {
+            let input = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(size)))
+            input.frameLength = input.frameCapacity
+            let channels = try #require(input.floatChannelData)
+            for i in 0..<size {
+                let t = Double(total + i)
+                let left = Float(0.27 * sin(t * 0.031) + 0.07 * sin(t * 0.087))
+                let right = Float(0.34 * cos(t * 0.061))
+                channels[0][i * input.stride] = left
+                channels[1][i * input.stride] = right
+            }
+            total += size
+            #expect(converter.feed(input, through: start.advanced(by: .seconds(Double(total) / rate))))
+        }
+        let samples = received.withLock { $0 }
+        #expect(abs(Double(samples.count) - Double(total) * 16000 / rate) <= 1)
+        #expect(samples.contains { abs(Int($0)) > 500 })
+        return samples
+    }
+    for rate in [48000.0, 44100.0] {
+        for interleaved in [true, false] {
+            let mixed = try render([3840, 6000, 6000, 960, 960], interleaved: interleaved, rate: rate)
+            let regular = try render([Int](repeating: 480, count: 37), interleaved: interleaved, rate: rate)
+            #expect(abs(mixed.count - regular.count) <= 1)
+            let error = zip(mixed, regular).map { abs(Int($0.0) - Int($0.1)) }.max()
+            let peak = try #require(error)
+            #expect(peak <= 2)
+        }
+    }
+}

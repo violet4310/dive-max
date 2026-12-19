@@ -112,6 +112,13 @@ web = dict(stream, sharedPage=[True,True], borrowed=[], forwarded=[130,250],
            reviewTimes=[120,240], reviewNames=["one","two"])
 episode = dict(result, sequence=["one","two"],voice=web)
 assert duplex(episode,offscreen=True)
+captured = dict(web,activeAtCorrection=True,captureVeto=167,duringTask=False)
+assert not duplex(dict(episode,voice=captured),offscreen=True)
+assert duplex(dict(episode,voice=captured),offscreen=True,at_onset=True)
+for bad in [dict(activeAtCorrection=False),dict(captureVeto=-1),dict(captureVeto=159),
+            dict(captureVeto=171),dict(turns=1),dict(reviewTimes=[120,159,240]),
+            dict(forwarded=[130,164]),dict(atInterruption=2),dict(feedback=0)]:
+    assert not duplex(dict(episode,voice=dict(captured,**bad)),offscreen=True,at_onset=True)
 for bad in [dict(sharedPage=[True,False]), dict(forwarded=[150,250]),dict(forwarded=[130,227]),
             dict(reviewTimes=[129,160,245]),dict(reviewNames=["two","one"]),dict(reviewTimes=[131,245])]:
     assert not duplex(dict(episode,voice=dict(web,**bad)),offscreen=True)

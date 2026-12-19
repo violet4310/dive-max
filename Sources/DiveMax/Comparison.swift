@@ -194,7 +194,9 @@ extension Comparison {
             #"^([\p{L}_][\p{L} _-]{0,22}?)(?:\s*[:=：]\s*|\s+)([¥￥€$£]?)([+-]?(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,6})?)\s*([%‰°\p{L}]{0,7})$"#
     )
 
-    static func orderedFields(_ nodes: [Node]) -> [String: [[String]]]? {
+    // Keep exact amounts for the independent rule evaluator. Rebuilding
+    // differences from rank numbers would lose the distance between rows.
+    static func measurements(_ nodes: [Node]) -> [String: [String: Decimal]]? {
         guard let reading, (2...16).contains(nodes.count), Set(nodes.map(\.id)).count == nodes.count else { return nil }
         let delimiters = CharacterSet(charactersIn: "|·•;；\t")
         var measurements = [String: [(id: String, value: Decimal)]]()
@@ -217,15 +219,25 @@ extension Comparison {
                 measurements[key, default: []].append(("#\(node.id)", amount))
             }
         }
-        var result = [String: [[String]]]()
+        var result = [String: [String: Decimal]]()
         for (field, rows) in measurements where rows.count == nodes.count {
-            let groups = Dictionary(grouping: rows, by: { $0.value })
-            guard groups.count > 1 else { continue }
-            result[field] = groups.keys.sorted().map { (groups[$0] ?? []).map(\.id) }
+            let amounts = Dictionary(uniqueKeysWithValues: rows)
+            if Set(amounts.values).count > 1 { result[field] = amounts }
         }
-        // Only a hint for the independent readers. Nothing derives a
-        // selection, a comparison direction or a click from these ranks.
         return (1...5).contains(result.count) ? result : nil
+    }
+
+    static func orderedFields(_ nodes: [Node]) -> [String: [[String]]]? {
+        measurements(nodes)?.mapValues { groups($0, over: nodes.map { "#\($0.id)" }) }
+    }
+
+    // Preserve the original order within ties for an identical observation.
+    static func groups(_ values: [String: Decimal], over ids: [String]) -> [[String]] {
+        var groups = [Decimal: [String]]()
+        for id in ids {
+            if let amount = values[id] { groups[amount, default: []].append(id) }
+        }
+        return groups.keys.sorted().compactMap { groups[$0] }
     }
 }
 
@@ -235,11 +247,15 @@ extension Comparison {
 struct MeasuredOrder {
     let all: [String: [[String]]]
     let remaining: [String: [[String]]]
+    private let values: [String: [String: Decimal]]
     private let fixed: [String: String]
     private let ids: [String]
 
     init?(_ nodes: [Node], changes: [String: String]?) {
-        guard let fields = Comparison.orderedFields(nodes) else { return nil }
+        guard let amounts = Comparison.measurements(nodes) else { return nil }
+        let keys = nodes.map { "#\($0.id)" }
+        let fields = amounts.mapValues { Comparison.groups($0, over: keys) }
+        values = amounts
         var prior = [String: String]()
         for (name, state) in changes ?? [:] {
             guard let node = nodes.first(where: { $0.label == name }), node.state == state,
@@ -249,7 +265,7 @@ struct MeasuredOrder {
         }
         guard prior.count == (changes?.count ?? 0) else { return nil }
         all = fields
-        ids = nodes.map { "#\($0.id)" }
+        ids = keys
         fixed = prior
         remaining =
             prior.isEmpty
@@ -299,32 +315,114 @@ struct MeasuredOrder {
         return facts
     }
 
-    func targets(_ rule: [String: Any]) throws -> [String: String] {
-        guard Set(rule.keys) == ["field", "order", "count", "base"],
-            let key = rule["field"] as? String, let mode = rule["base"] as? String,
-            let direction = rule["order"] as? String, ["min", "max"].contains(direction),
-            let size = rule["count"] as? NSNumber, CFGetTypeID(size) != CFBooleanGetTypeID(),
-            let count = Int(size.stringValue), (1...ids.count).contains(count)
+    // A condition refers only to observed values. Never take an amount,
+    // row number or label from a proposed action as a threshold.
+    private func eligible(_ raw: Any?, mode: String) throws -> [String] {
+        let population = ids.filter { mode == "all" || fixed[$0] == nil }
+        guard let raw else { return population }
+        guard let limit = raw as? [String: String], Set(limit.keys) == ["field", "op", "reference"],
+            let field = limit["field"], let column = values[field],
+            let anchor = limit["reference"], ["justChecked", "justUnchecked"].contains(anchor),
+            let op = limit["op"], ["lt", "le", "eq", "ge", "gt"].contains(op)
         else { throw AgentRecord.invalid }
-        let available: [[String]]?
-        switch mode {
-        case "all": available = all[key]
-        case "keep", "exclude": available = remaining[key]
-        default: throw AgentRecord.invalid
+        let matches = fixed.filter { $0.value == (anchor == "justChecked" ? "on" : "off") }
+        guard matches.count == 1, let id = matches.first?.key, let threshold = column[id] else {
+            throw DiveError("上次操作无法确定唯一的比较对象，请说明要参照哪一项。")
         }
-        guard var groups = available else { throw AgentRecord.invalid }
+        return try population.filter { id in
+            guard let value = column[id] else { throw AgentRecord.invalid }
+            switch op {
+            case "lt": return value < threshold
+            case "le": return value <= threshold
+            case "eq": return value == threshold
+            case "ge": return value >= threshold
+            case "gt": return value > threshold
+            default: throw AgentRecord.invalid
+            }
+        }
+    }
+
+    private func scores(_ field: String, subtract raw: Any?) throws -> [String: Decimal] {
+        guard let column = values[field] else { throw AgentRecord.invalid }
+        guard let raw else { return column }
+        // Units are part of the observed field key. No implicit conversion.
+        guard let key = raw as? String, key != field, let other = values[key],
+            let unit = field.firstIndex(of: "["), key.hasSuffix(String(field[unit...]))
+        else { throw DiveError("无法确认两列使用相同单位，请说明比较方法。") }
+        var result = [String: Decimal]()
+        for id in ids {
+            guard let a = column[id], let b = other[id] else { throw AgentRecord.invalid }
+            result[id] = a - b
+        }
+        return result
+    }
+
+    func targets(_ rule: [String: Any], layout: VisibleOrder? = nil) throws -> [String: String] {
+        let selection = rule["positions"] == nil ? "count" : "positions"
+        guard Set(rule.keys).subtracting(["where", "subtract", "offsets"]) == ["field", "order", selection, "base"],
+            let key = rule["field"] as? String, let mode = rule["base"] as? String,
+            mode == "all" || (["keep", "exclude"].contains(mode) && !fixed.isEmpty),
+            let direction = rule["order"] as? String, ["min", "max"].contains(direction)
+        else { throw AgentRecord.invalid }
+        func index(_ item: Any?, in bounds: ClosedRange<Int>) throws -> Int {
+            guard let size = item as? NSNumber, CFGetTypeID(size) != CFBooleanGetTypeID(),
+                let value = Int(size.stringValue), bounds.contains(value)
+            else { throw AgentRecord.invalid }
+            return value
+        }
+        func indices(_ value: Any?, in bounds: ClosedRange<Int>) throws -> [Int] {
+            guard let raw = value as? [Any], (1...ids.count).contains(raw.count) else { throw AgentRecord.invalid }
+            let positions = try raw.map { try index($0, in: bounds) }
+            guard Set(positions).sorted() == positions else { throw AgentRecord.invalid }
+            return positions
+        }
+        let selected: Set<Int>
+        if selection == "positions" {
+            selected = Set(try indices(rule[selection], in: 1...ids.count))
+        } else {
+            selected = Set(1...(try index(rule[selection], in: 1...ids.count)))
+        }
+        let eligible = try eligible(rule["where"], mode: mode)
+        let scores = try scores(key, subtract: rule["subtract"])
+        var groups = Comparison.groups(scores, over: eligible)
         if direction == "max" { groups.reverse() }
         var result = Dictionary(uniqueKeysWithValues: ids.map { ($0, "off") })
         if mode == "keep" { result.merge(fixed) { _, value in value } }
-        var needed = count
-        for group in groups where needed > 0 {
-            guard group.count <= needed else {
+        // Ranks refer to positions in the eligible population, independent
+        // of checkmarks. Never break a tie by a row id or a display order.
+        var matched = [String]()
+        var start = 1
+        for group in groups {
+            let end = start + group.count
+            let positions = start..<end
+            start = end
+            guard positions.contains(where: selected.contains) else { continue }
+            guard positions.allSatisfy(selected.contains) else {
                 throw DiveError("入选边界有并列值，未操作。请说明怎样处理并列项。")
             }
-            for id in group { result[id] = "on" }
-            needed -= group.count
+            matched.append(contentsOf: group)
         }
-        guard needed == 0 else { throw DiveError("可供排序的项目不足，请确认范围和数量。") }
+        guard selected.allSatisfy({ $0 < start }) else {
+            throw DiveError("可供排序的项目不足，请确认范围和数量。")
+        }
+        if let raw = rule["offsets"] {
+            // Rank the source, then project onto the ORIGINAL visual order.
+            // Never wrap, clamp, or quietly omit a missing offset.
+            guard mode == "all", let layout, matched.count == 1,
+                let anchor = matched.first, let origin = layout.items.firstIndex(where: { "#\($0.id)" == anchor }),
+                Set(layout.items.map { "#\($0.id)" }) == Set(ids)
+            else { throw DiveError("无法确定唯一的参照行或屏幕顺序，未执行。") }
+            let offsets = try indices(raw, in: (1 - ids.count)...(ids.count - 1))
+            for offset in offsets {
+                let target = origin + offset
+                guard layout.items.indices.contains(target) else {
+                    throw DiveError("相对位置超出完整可见列表，未执行。")
+                }
+                result["#\(layout.items[target].id)"] = "on"
+            }
+        } else {
+            for id in matched { result[id] = "on" }
+        }
         return result
     }
 }

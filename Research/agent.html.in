@@ -87,6 +87,21 @@ footer{margin:19px 5px 0}
 #echo .dual{border-left:1px solid var(--rule)}
 #tempo .tabs{flex-wrap:wrap}
 @media(max-width:480px){#echo .trial{grid-template-columns:55px 1fr;gap:12px}#echo .measure{grid-template-columns:1fr 51px}}
+#spokenPick{flex-wrap:wrap}
+#spokenTable{display:grid;grid-template-columns:minmax(0,1fr) repeat(4,minmax(58px,9%));margin:14px 0 18px;border-top:1px solid var(--rule)}
+#spokenTable>span{font-size:13px;display:flex;align-items:center;justify-content:center;padding:9px 2px;border-bottom:1px solid var(--rule)}
+#spokenTable>span:nth-child(5n+1){padding-left:6px;justify-content:flex-start}
+#spokenTable .col{background:#f4f7f6;font-weight:600}
+#spokenTable .missed{background:#fff3e4}
+#spokenTable .expected{color:#005e51;background:var(--pale)}
+#spokenRun,#spokenProof{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#spokenRun b{display:block;margin-bottom:5px}#spokenPairs .missed{color:var(--amber)}
+#spokenRun>div{padding:14px 16px;border-radius:12px;background:var(--bg);font-size:14px}
+#spokenPairs details{margin-top:12px}
+#spokenProof>div{font-size:13px;padding-top:10px;overflow-wrap:anywhere}
+#spokenProof ol{padding-left:22px}
+@media(max-width:650px){#spokenTable{grid-template-columns:minmax(0,1fr) repeat(4,35px)}
+#spokenTable>span{font-size:12px}#spokenRun,#spokenProof{grid-template-columns:1fr}}
 </style>
 <body>
 <header class="mast"><div class="wrap">
@@ -188,6 +203,21 @@ footer{margin:19px 5px 0}
 <p class="outcome" id="tempoResult" aria-live="polite"></p>
 <p class="small" id="echoNote"></p><div id="echo"></div>
 <p class="small">每行左侧是发出定稿在一个 515 毫秒周期内的目标时刻，条长从实际发出定稿时起算。每组交替测试顺序，使用同一组录音和本机 WebSocket 服务。包含本机收发、执行和画布渲染，不含云端识别、互联网传输、真实桌面采集或用户确认耗时。</p>
+</section>
+<section class="card" id="spokenPairs">
+<div class="headnote">10　/　同一段改口，两版对照</div>
+<h2>换一批数据，改口后还能选对吗？</h2>
+<div class="filters"><select id="spokenBatch" aria-label="选择同录音对照批次"><option value="bf">BF　住宅传感器 · 构建 25 和 27</option><option value="be">BE　野外观测 · 构建 18 和 23</option></select></div>
+<p class="note">每批四组，每组六条实测记录。两版各先跑两组，同组共享相同的初始页面、两段合成声音和胜算云配置。首个点击回执到达后开始改口。页面独立记录所有点击，任务结束后再比对。</p>
+<p id="pairSummary" class="outcome"></p>
+<p class="small" id="pairMethod"></p>
+<div class="tabs" id="spokenPick" aria-label="选择一组改口"></div>
+<blockquote id="spokenGoal"></blockquote>
+<p class="small" id="spokenKey"></p>
+<div id="spokenTable" role="region" aria-label="六项的目标与两版结果"></div>
+<div id="spokenRun" aria-live="polite"></div>
+<details><summary>核对转写和动作时序</summary><div id="spokenProof"></div></details>
+<p class="small">待办页只能看到未勾选的行。表内包含筛选后隐藏的结果。旧派发指第二段录音开始到新定稿间发出的点击，使用毫秒时钟，同一毫秒无法区分先后。启动后模拟麦克风按实际语速送入，使用离屏 WebKit 自动确认。每批四对，样本量不足以推断日常胜率。</p>
 </section>
 <footer class="small">数据来自随源码提供的相对时序和合成环境回执。测试使用自动确认，声音来自合成录音，网页内只放测试数据。所有筛选均在本页计算。点击数量不等于任务成功。</footer>
 </main>
@@ -522,6 +552,92 @@ function drawCadence(){
 }
 $('timingPair').addEventListener('change',drawCadence);
 group('mediaMetric',['新画面','操作回执'],0,i=>{endpoint=i?'feedback':'changed';drawCadence()});
+const spokenVersions=['baseline','candidate'];
+const isMeter=()=>$('spokenBatch').value==='bf';
+const spokenRows=()=>isMeter()?data.meters:data.pairedSpeech;
+const spokenBuild=k=>k==='baseline'?(isMeter()?'25':'18'):(isMeter()?'27':'23');
+function extraSent(v){
+  if(v.speechStart.length!==2 || v.final.length!==2)return null;
+  return v.forwarded.filter(t=>t>=v.speechStart[1] && t<v.final[1]).length;
+}
+function spokenSummary(){
+  $('pairSummary').textContent=spokenVersions.map(k=>{
+    const runs=spokenRows().map(p=>p.results[k]);
+    const valid=runs.filter(r=>r.voice.speechStart.length===2 && r.interrupted>=r.voice.speechStart[1]);
+    const cancels=valid.map(r=>r.interrupted-r.voice.speechStart[1]);
+    const both=runs.filter(r=>r.score.passed).length;
+    const right=runs.filter(r=>r.page).length;
+    const extra=runs.map(r=>extraSent(r.voice)).filter(n=>n!==null);
+    return '构建 '+spokenBuild(k)+'　严格通过 '+both+'/'+runs.length+'，页面正确 '+right+'/'+runs.length+
+      (isMeter()?'，按开口时刻核对通过 '+runs.filter(r=>r.onset.passed).length+'/'+runs.length:'')+
+      (cancels.length?'，打断中位数 '+median(cancels)+' 毫秒（'+cancels.length+' 次）':'')+
+      '，旧派发 '+extra.reduce((a,b)=>a+b,0)+' 次（'+extra.length+' 组可查）。';
+  }).join('　');
+}
+function showSpoken(i){
+  const task=spokenRows()[i],table=$('spokenTable'),run=$('spokenRun'),proof=$('spokenProof');
+  const filter=v=>({Active:'待办',Completed:'已完成',All:'全部'})[v]||'无记录';
+  table.replaceChildren();run.replaceChildren();proof.replaceChildren();
+  $('spokenGoal').textContent=task.goal+'　→　'+task.correction;
+  $('spokenKey').textContent='先测构建 '+spokenBuild(task.order[0])+'。目标视图为「'+filter(task.view)+'」。实心点表示勾选，橙色表示状态有偏差。';
+  function cell(t,css=''){
+    const span=document.createElement('span');span.className=css;span.textContent=t;table.append(span);
+  }
+  for(const h of ['原始记录','初始','目标',...spokenVersions.map(spokenBuild)])cell(h,'col');
+  const bit=(list,j)=>list.includes(j)?'●':'○';
+  task.rows.forEach((row,j)=>{
+    cell(row);cell(bit(task.initial,j));cell(bit(task.wanted,j),'expected');
+    for(const k of spokenVersions){
+      const r=task.results[k],ok=bit(r.selected,j)===bit(task.wanted,j);
+      cell(r.issue?'—':bit(r.selected,j),r.issue?'':ok?'good':'missed');
+    }
+  });
+  for(const k of spokenVersions){
+    const r=task.results[k],v=r.voice,score=r.score;
+    const title='构建 '+spokenBuild(k);
+    const status=r.issue?'缺回执':score.passed?'严格通过':r.page?'页面正确，严格失败':score.falseSuccess?'页面不符却报完成':'未达目标';
+    const box=document.createElement('div'),tag=document.createElement('b');
+    tag.className=score.passed?'good':'missed';tag.textContent=title+' · '+status;
+    box.append(tag);
+    const extra=extraSent(v);
+    const changed=v.forwarded.find(t=>v.final.length===2&&t>=v.final[1]);
+    const timing=changed===undefined||v.clipEnd.length!==2?'无纠正后派发':'说完到新派发 '+secs(changed-v.clipEnd[1])+' 秒';
+    box.append('页面「'+filter(r.view)+'」 · '+v.reviewTimes.length+' 次确认 · '+r.events.length+' 次点击',document.createElement('br'),
+      (extra===null?'旧派发无法计算':'旧派发 '+extra+' 次')+' · '+timing);
+    if(r.onset){
+      box.append(document.createElement('br'),'按开口时刻核对　'+(r.onset.passed?'通过':'失败'));
+    }
+    if(!score.passed && r.status){
+      const msg=document.createElement('p');msg.className='small';msg.textContent='客户端反馈　'+r.status;box.append(msg);
+    }
+    run.append(box);
+    const note=document.createElement('div'),head=document.createElement('b'),ol=document.createElement('ol');
+    head.textContent=title+' · 实际转写';note.append(head);
+    for(const t of v.transcripts){const p=document.createElement('p');p.textContent=t;note.append(p)}
+    const start=v.speechStart[1];
+    const relative=t=>Number.isFinite(t)&&t>=0&&Number.isFinite(start)?(t>start?'+':'')+(t-start)+' ms':'未记录';
+    note.append('改口为零点，打断回调 '+relative(r.interrupted)+'，第二次定稿 '+relative(v.final[1]));
+    if(r.atStart!==null){
+      note.append('。开口时旧任务'+(r.atStart?'仍在进行':'已结束')+'。'+(r.veto>=0?'采集侧拦截 '+relative(r.veto)+'。':'未记录采集侧拦截。'));
+    }
+    if(!r.issue && !r.active)note.append('。回调时旧任务已不活跃。原计分器将此判为未证实打断，页面单独计分。');
+    r.events.forEach((name,j)=>{
+      const line=document.createElement('li'),row=task.rows.indexOf(name);
+      line.textContent=relative(v.forwarded[j])+' 派发　'+(row<0?filter(name):'第 '+(row+1)+' 行');ol.append(line);
+    });
+    note.append(ol);proof.append(note);
+  }
+}
+function drawSpokenBatch(){
+  $('spokenPick').replaceChildren();
+  $('pairMethod').textContent=isMeter()?
+    '原严格判分检查打断回调时任务是否还在进行。补充判分要求开口时任务仍在进行，并检查回调或更早的采集侧拦截。两种判分都要核对点击、确认、语音、画面和最终页面。':
+    '野外观测使用企鹅样本。早期构建只在打断回调时检查任务是否活跃。先被采集侧拦截的任务也可能被判失败。';
+  spokenSummary();
+  group('spokenPick',spokenRows().map(t=>t.title),0,showSpoken);
+}
+$('spokenBatch').addEventListener('change',drawSpokenBatch);
+drawSpokenBatch();
 </script>
 </body>
 </html>

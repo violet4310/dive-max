@@ -111,6 +111,13 @@ import AppKit
         desk.testPanel?.didDispatch = { forwarded.append(clock.ms) }
         defer { desk.testPanel?.didDispatch = nil }
         var interrupted = -1, turnOneCount = 0, interruptedActive = false
+        // A capture veto can stop input before the main actor processes
+        // the interrupt callback. Observe both without changing old grades.
+        var captureVeto = -1, activeWhenCorrectionBegan = false
+        pilot.onCaptureVeto = {
+            if spoken.count == 1 && captureVeto < 0 { captureVeto = clock.ms }
+        }
+        defer { pilot.onCaptureVeto = nil }
         var firstLead = 0
         var reviewTimes = [Int](), reviewNames = [String]()
         var priorReplans = 0, priorApproval = 0, priorVerification = 0
@@ -185,6 +192,7 @@ import AppKit
         }
         func play(_ index: Int) async throws {
             if audit { print("wire playing", index, clock.ms) }
+            if index == 1 { activeWhenCorrectionBegan = pilot.active }
             starts.append(clock.ms)
             for packet in clips[index] { try await send(packet) }
             ends.append(clock.ms)
@@ -222,6 +230,7 @@ import AppKit
             "clipEnd": ends, "final": finals,
             "transcripts": spoken,
             "interrupted": interrupted, "duringTask": interruptedActive, "atInterruption": turnOneCount,
+            "activeAtCorrection": activeWhenCorrectionBegan, "captureVeto": captureVeto,
             "dispatch": times, "borrowed": borrowed, "frames": frames, "audioIn": session.audioBytes,
             "afterReplyBytes": secondBytes, "firstReply": firstAudio, "feedback": session.feedbackCount,
             "dualASR": CommandLine.arguments.contains("--dual-asr"), "injected": session.testFinal != nil,

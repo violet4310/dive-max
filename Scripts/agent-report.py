@@ -161,6 +161,35 @@ def record_trials(batch):
     return data
 
 
+def paired_voice(batch):
+    comparison = runpy.run_path(str(ROOT/"Benchmarks/voice_pairs.py"))
+    bundle = read("voice-pairs-"+batch)
+    comparison["verify"](bundle)
+    titles = dict(ordinal="按排名选取", reference="保留并比较", difference="逐行求差", adjacent="屏幕相邻项",
+                  chronology="日期顺序", rooms="两室温度", carry="改口后加选", extremes="两项极值")
+    pairs = []
+    for i, pair in enumerate(bundle["schedule"]):
+        task = pair["task"]
+        trial = task["trial"]
+        rows = trial["initial"]["rows"]
+        results = {}
+        for entry in bundle["receipts"][2*i:2*i+2]:
+            r = entry["result"]
+            v = r.get("voice",{})
+            state = r.get("state",{})
+            results[entry["client"]] = dict(score=entry["score"], issue=entry["issue"],
+                page=comparison["page_match"](task,entry), active=v.get("duringTask",False),
+                onset=entry.get("onset"), atStart=v.get("activeAtCorrection"), veto=v.get("captureVeto",-1),
+                view=state.get("filter"), selected=[rows.index(name) for name,on in state.get("rows",[]) if on],
+                events=state.get("events",[]), status=r.get("status",""), replans=r.get("replans",0),
+                voice={k:v.get(k,[]) for k in ("transcripts","speechStart","clipEnd","final","forwarded","reviewTimes")},
+                interrupted=v.get("interrupted",-1), completed=v.get("completed",-1))
+        pairs.append(dict(title=titles[task["id"]],goal=trial["goal"],correction=trial["correction"],
+            initial=trial["initial"]["completed"], rows=rows, order=pair["order"], results=results,
+            wanted=[rows.index(x) for x in task["oracle"]["final"]], view=task["oracle"]["view"]))
+    return pairs
+
+
 def desk_trials():
     # Only positions and relative times remain. Replay every click so an
     # edited end state cannot silently disagree with the interactive trace.
@@ -197,7 +226,7 @@ def main():
             for t in read("timed-pictures")["attempts"]]
     pairs=AUDIT["frame_pairs"]()
     marks=AUDIT["bookmark_comparisons"]()
-    data=dict(waves=waves,turns=series,frames=stamps,desk=desk_trials(),records=record_trials("az")+record_trials("bc")+record_trials("bd"),
+    data=dict(pairedSpeech=paired_voice("be"),meters=paired_voice("bf"),waves=waves,turns=series,frames=stamps,desk=desk_trials(),records=record_trials("az")+record_trials("bc")+record_trials("bd"),
               versions=versions("ba"),paired=versions("bb"),cadence=AUDIT["cadence"](),pairs=pairs,marks=marks,
               metrics={k:median(v[k] for v in series) for k in ("cancel","asr","action","done")})
     packed=json.dumps(data,ensure_ascii=False,separators=(",",":")).replace("<",r"\u003c")
@@ -207,7 +236,7 @@ def main():
     output.parent.mkdir(exist_ok=True)
     output.write_text(doc.replace("__RESULTS__",packed),encoding="utf-8")
     print(f"PASS · {sum(len(cases)*len(AGENTS) for cases in waves)} comparison records, "
-          f"{len(series)} spoken corrections, 9 record trials, 44 client runs, 24 loopback timing runs, {len(stamps)} timeline replays, {len(data['desk'])} page traces")
+          f"{len(series)} spoken corrections, 9 record trials, 8 matched speech pairs, 44 client runs, 24 loopback timing runs, {len(stamps)} timeline replays, {len(data['desk'])} page traces")
 
 
 if __name__=="__main__":

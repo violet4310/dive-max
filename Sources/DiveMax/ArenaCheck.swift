@@ -225,7 +225,7 @@ import AVFoundation
                     }
                     $('metric').value='elapsed';$('clean').click();clean.push(rows());$('clean').click();
                     $('complete').click();common.push(rows());
-                    if(document.querySelector('.bad'))return false;
+                    if(document.querySelector('#compare .bad'))return false;
                     $('complete').click()
                   }
                   for(const turn of $('turn').children){
@@ -265,6 +265,20 @@ import AVFoundation
                     }
                   }
                   $('mediaMetric').children[0].click();
+                  for(const wave of ['be','bf']){
+                    $('spokenBatch').value=wave;
+                    $('spokenBatch').dispatchEvent(new Event('change'));
+                    if ($('spokenPick').children.length!==4 || !$('pairSummary').textContent
+                        || !$('pairMethod').textContent
+                        || $('pairSummary').textContent.includes('按开口时刻') !== (wave==='bf')) return false;
+                    for (const b of $('spokenPick').children) {
+                      b.click();
+                      if ($('spokenTable').children.length!==35 || $('spokenRun').children.length!==2
+                          || $('spokenProof').children.length!==2 || !$('spokenGoal').textContent
+                          || /NaN|undefined/.test($('spokenPairs').textContent)) return false;
+                    }
+                  }
+                  $('spokenPick').children[0].click();
                   const deskCounts=[];
                   for (const task of $('deskPick').children){
                     task.click();deskCounts.push($('deskSteps').children.length);

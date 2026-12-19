@@ -163,6 +163,9 @@ final class DuplexInput: AudioSink {
                     return
                 }
             }
+            // A conversion failure can close an empty queue before the
+            // consumer has seen any packet. Normal close cancels this task.
+            if !Task.isCancelled, session?.open == true { failure() }
         }
     }
 
@@ -171,7 +174,11 @@ final class DuplexInput: AudioSink {
     }
 
     private func feed(_ buffer: AVAudioPCMBuffer, through end: ContinuousClock.Instant) {
-        input.feed(buffer, through: end)
+        guard input.feed(buffer, through: end) else {
+            capture.close()
+            frames.finish()
+            return
+        }
         if let through = input.emittedThrough { capture.finishBuffer(through: through) }
     }
 

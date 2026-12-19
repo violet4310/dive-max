@@ -420,8 +420,19 @@ final class AgentRun {
         onRecovery?(reason)
     }
 
+    // Ask for the relation without the answer key the planner sees. A
+    // reader of the headers cannot pick a plausible row and fit a rule to it.
+    private func measures(_ scene: Scene) -> MeasuredOrder? {
+        guard effects.isEmpty, !scene.captureResumed,
+            Set(scene.nodes.map(\.id)).count == scene.nodes.count,
+            let rows = StateGoals.candidates(in: scene)
+        else { return nil }
+        return MeasuredOrder(rows, changes: changedBeforeCorrection)
+    }
+
     private func query(
-        _ purpose: AgentQuery.Purpose, scene: Scene, proposal: String? = nil, repair: ReferenceChoices.Failure? = nil
+        _ purpose: AgentQuery.Purpose, scene: Scene, proposal: String? = nil, repair: ReferenceChoices.Failure? = nil,
+        repairRanking: Bool = false
     ) throws -> AgentQuery {
         guard !closed, scene.scope == scope, !submitted else { throw DiveError("任务上下文已失效") }
         guard requests < 32, clock.ms < 180_000 else { throw DiveError("已达到本轮任务预算，未继续执行") }
@@ -482,18 +493,27 @@ final class AgentRun {
                 purpose: purpose, context: try HTTPPlanner.json(sources), image: nil,
                 retry: failures > 0, topics: Set(sources.keys))
         }
-        if purpose == .reconcile, proposal == nil, source == nil, repair == nil,
-            let rows = StateGoals.candidates(in: scene),
-            let order = MeasuredOrder(rows, changes: changedBeforeCorrection)
+        // The initial reader needs all labels, units and visual context.
+        // Hide values only for a disputed rule or an independent syntax
+        // repair. The presence of numbers does not imply a ranking task.
+        if (purpose == .criteria && repairRanking) || purpose == .reconcile,
+            proposal == nil, source == nil, repair == nil, let order = measures(scene)
         {
-            // Read the requested relation without exposing either candidate,
-            // row values, pictures, current checkmarks or the previous goal.
             let fixed = changedBeforeCorrection?.values.map { $0 } ?? []
-            let data: [String: Any] = [
-                "goal": goal, "measureNames": order.all.keys.sorted(), "totalRows": rows.count,
+            var data: [String: Any] = [
+                "goal": goal, "measureNames": order.all.keys.sorted(),
+                "totalRows": scene.nodes.filter { $0.kind == .toggle }.count,
                 "justChecked": fixed.filter { $0 == "on" }.count,
                 "justUnchecked": fixed.filter { $0 == "off" }.count,
             ]
+            // A direction is enough for the rule. Only Swift maps relative
+            // positions to controls, using the original layout.
+            data["screenOrder"] = VisibleOrder(scene)?.axis
+            if purpose == .criteria {
+                data["visibleButtons"] = scene.nodes.filter {
+                    $0.kind == .button && !$0.anonymous && !Policy.sensitive($0.label)
+                }.map { ["id": "#\($0.id)", "name": $0.label] }
+            }
             return AgentQuery(purpose: purpose, context: try HTTPPlanner.json(data), image: nil, topics: Set(data.keys))
         }
         if purpose == .destination {
@@ -637,6 +657,10 @@ final class AgentRun {
             let priorChanges = effects.isEmpty ? changedBeforeCorrection : nil
             if let order = MeasuredOrder(rows, changes: priorChanges) {
                 input["orderedFields"] = order.all
+                if purpose == .criteria, source == nil, effects.isEmpty, !scene.captureResumed {
+                    input["measureNames"] = order.all.keys.sorted()
+                    input["screenOrder"] = VisibleOrder(scene)?.axis
+                }
                 if !order.remaining.isEmpty { input["remainingOrder"] = order.remaining }
             } else if let order = Comparison.orderedColumn(rows) {
                 input["observedAscendingGroups"] = order
@@ -917,7 +941,7 @@ final class AgentRun {
     ) async throws
         -> String
     {
-        var built = try query(purpose, scene: scene, proposal: proposal, repair: repair)
+        var built = try query(purpose, scene: scene, proposal: proposal, repair: repair, repairRanking: repairRanking)
         if repairRanking { built.topics.insert("repairRanking") }
         built.transportRetry = retryingConnection
         let request = built
@@ -1391,6 +1415,9 @@ final class AgentRun {
                     }
                 } else {
                     let changes = effects.isEmpty ? changedBeforeCorrection : nil
+                    if StateGoals.usesRanking(reply), groupSource != nil || measures(scene) == nil {
+                        throw AgentRecord.invalid
+                    }
                     do {
                         reviewed = try StateGoals(reply, scene: scene, changes: changes)
                     } catch let error as DiveError where error == AgentRecord.invalid && StateGoals.usesRanking(reply) {

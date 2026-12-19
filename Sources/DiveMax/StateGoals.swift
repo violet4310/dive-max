@@ -9,14 +9,20 @@ struct StateGoals {
     private(set) var destination: String?
     private let initial: [String: String]
     private var reviewedButton: String?
+    private var totalOn: Int?
     private var ranking: String?
+    private var layout: VisibleOrder?
     var ranked: Bool { ranking != nil }
+
+    private static let ruleKeys: Set<String> = [
+        "field", "order", "base", "count", "positions", "offsets", "subtract", "where",
+    ]
 
     func confirmRanking(_ raw: String) throws {
         // Two different sorting rules may agree on today's rows by
         // coincidence. Require identical semantics, not merely a winner.
-        guard let ranking, let reply = try? AgentRecord.object(raw, required: ["rank"]),
-            let rule = reply["rank"] as? [String: Any], try HTTPPlanner.json(rule) == ranking
+        guard let ranking, var rule = try? AgentRecord.object(raw, required: ["scope"], optional: Self.ruleKeys),
+            rule.removeValue(forKey: "scope") as? String == "rank", try HTTPPlanner.json(rule) == ranking
         else { throw DiveError("两次读取的排序规则不一致，未执行。请确认范围、方向和数量。") }
     }
 
@@ -37,29 +43,47 @@ struct StateGoals {
         return group
     }
 
+    // Count the complete resulting group, including unchanged members.
+    // The extra condition can only veto a proposed set, never fill in a
+    // missing member. Invalid counts must not be silently dropped on retry.
+    @discardableResult
+    static func checkTotal(_ raw: Any?, states: [String: String]) throws -> Int? {
+        guard let raw else { return nil }
+        guard let value = raw as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID(),
+            let count = Int(value.stringValue), !states.isEmpty,
+            states.values.allSatisfy({ ["on", "off"].contains($0) }),
+            states.values.filter({ $0 == "on" }).count == count
+        else { throw DiveError("勾选总数与逐项结果不一致，已暂停。请核对目标数量。") }
+        return count
+    }
+
     static func usesRanking(_ raw: String) -> Bool {
-        (try? AgentRecord.object(
-            raw, required: ["scope", "rank"],
-            optional: ["states", "first", "after", "consent", "shown"])) != nil
+        let record = try? AgentRecord.object(
+            raw, required: ["scope"], optional: ruleKeys.union(["after", "shown", "totalOn"]))
+        return record?["scope"] as? String == "rank"
     }
 
     init?(_ raw: String, scene: Scene, changes: [String: String]? = nil) throws {
         let obj = try AgentRecord.object(
-            raw, required: ["scope"], optional: ["states", "first", "after", "consent", "shown", "rank"])
+            raw, required: ["scope"],
+            optional: Self.ruleKeys.union(["states", "first", "after", "consent", "shown", "totalOn"]))
         if obj["scope"] as? String == "other", obj.count == 1 { return nil }
-        guard obj["scope"] as? String == "group", let nodes = Self.candidates(in: scene) else {
-            throw AgentRecord.invalid
-        }
+        guard let nodes = Self.candidates(in: scene) else { throw AgentRecord.invalid }
         let states: [String: String]
-        if let value = obj["rank"] {
-            guard obj["states"] == nil, obj["consent"] == nil, !scene.captureResumed,
+        if obj["scope"] as? String == "rank" {
+            guard obj["states"] == nil, obj["first"] == nil, obj["consent"] == nil, !scene.captureResumed,
                 Set(scene.nodes.map(\.id)).count == scene.nodes.count,
-                let rule = value as? [String: Any], let order = MeasuredOrder(nodes, changes: changes)
+                let order = MeasuredOrder(nodes, changes: changes)
             else { throw AgentRecord.invalid }
-            states = try order.targets(rule)
+            let rule = obj.filter { Self.ruleKeys.contains($0.key) }
+            let visual = rule["offsets"] == nil ? nil : VisibleOrder(scene)
+            states = try order.targets(rule, layout: visual)
+            layout = visual
             ranking = try HTTPPlanner.json(rule)
         } else {
-            guard let values = obj["states"] as? [String: String], values.count == nodes.count else {
+            guard obj["scope"] as? String == "group", Self.ruleKeys.isDisjoint(with: obj.keys),
+                let values = obj["states"] as? [String: String], values.count == nodes.count
+            else {
                 throw AgentRecord.invalid
             }
             states = values
@@ -81,6 +105,7 @@ struct StateGoals {
             else { throw AgentRecord.invalid }
             return node
         }
+        totalOn = try Self.checkTotal(obj["totalOn"], states: targets)
         desired = targets
         initial = Dictionary(uniqueKeysWithValues: nodes.map { ($0.label, $0.state) })
         first = try reference("first", .toggle).flatMap { targets[$0.label] == $0.state ? nil : $0.label }
@@ -165,6 +190,7 @@ struct StateGoals {
             // Re-voting on labels must never silently undo the result
             // of a complete, reproducible query.
             guard !ranked else { throw DiveError("拟议选择与数值排序不一致，请确认排序范围和数量。") }
+            try Self.checkTotal(totalOn, states: alternative)
             output.desired = alternative
         } else if !disputed.allSatisfy({ reading[$0] == desired[$0] }) {
             throw DiveError("暂时无法确定整组项目的目标状态，未执行。")
@@ -243,6 +269,19 @@ struct StateGoals {
 
     func check(_ action: Intent, scene: Scene, effects: [TaskEffect]) throws {
         guard action.changesUI else { return }
+        if ranked {
+            // Another process can reorder or update a row between approved
+            // actions. Check every operand, even rows we will never click.
+            guard let rows = Self.candidates(in: scene), !scene.captureResumed,
+                rows.count == initial.count,
+                rows.allSatisfy({ row in
+                    let last = effects.last { $0.target == row.label && $0.postState != nil }
+                    guard let origin = initial[row.label] else { return false }
+                    return (last?.verified ?? true) && row.state == (last?.postState ?? origin)
+                }),
+                layout?.stillApplies(in: scene) ?? true
+            else { throw DiveError("比较依据或屏幕顺序已变化，已暂停。请重新核对。") }
+        }
         guard action.op == .click, let node = try? scene.resolve(action.value, for: .click) else {
             throw AgentRun.Revision(reason: "此目标只需要修改已核对的选项。")
         }

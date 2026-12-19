@@ -45,6 +45,13 @@ struct VisibleOrder {
         return sorted
     }
 
+    // A refresh can renumber or move controls without changing their
+    // relationship. Rotating a list changes how a displacement is read.
+    func stillApplies(in scene: Scene) -> Bool {
+        guard let current = VisibleOrder(scene) else { return false }
+        return current.axis == axis && current.items.map(\.label) == items.map(\.label)
+    }
+
     /// Names and positions survive a filter for fact checking only.
     /// Never reuse an id from a different observation for input.
     var report: [String: Any] {

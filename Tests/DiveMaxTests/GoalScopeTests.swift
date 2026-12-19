@@ -179,3 +179,34 @@ import Testing
         #expect(ModelIntent.classify(question) == .answer)
     }
 }
+
+@Test func findingAnAnchorRequiresAnotherActualInstructionBeforeEditing() throws {
+    for goal in [
+        "先找出明细，按项目分组，仅选标记为绿色的项目",
+        "找到表头，然后点击它",
+        "计划调整。请找到蓝色底纹的行。只选同列的两个单元格",
+        "找到仓位后再勾另外两箱",
+        "Locate the earliest shipment and select the following row.",
+        "Please locate the blue group, then uncheck the optional items.",
+    ] {
+        #expect(ModelIntent.classify(goal) == .click, "\(goal)")
+        try ModelIntent.guardReadOnly(goal, Intent(.click, "#2"))
+    }
+    for text in [
+        "找到备注，选项的名字是什么",
+        "给我解释怎么找到表头，然后点击它",
+        "描述找到图标，然后点击图标的流程",
+        "找到写着「先关闭，然后点击保存」的说明",
+        "找到绿色条目，如果有权限再选这一组",
+        "只找到最早的项目，然后点击它",
+        "找到备注，选项名称在下方",
+        "只定位蓝色按钮，别点它",
+        "Locate the red button and tell me how to click it.",
+        "Locate the control, then select it if needed.",
+        "Locate the label marked “Ready, then click Apply”.",
+        "Describe how to locate a tab and select a profile.",
+    ] {
+        #expect(ModelIntent.classify(text) != .click, "\(text)")
+        #expect(throws: DiveError.self) { try ModelIntent.guardReadOnly(text, Intent(.click, "#2")) }
+    }
+}

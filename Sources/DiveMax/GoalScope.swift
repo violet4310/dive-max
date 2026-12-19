@@ -27,6 +27,39 @@ enum GoalScope {
             options: .regularExpression) != nil
     }
 
+    /// Finding a location can be an intermediate step. Require a separate
+    /// imperative with an object. Text on a control, a condition or quoted
+    /// examples cannot turn a request for guidance into permission to act.
+    static func directsFollowUp(_ text: String) -> Bool {
+        guard text.count <= 3000, !ModelIntent.negative(text),
+            text.range(
+                of:
+                    #"(?i)[?？"“”‘’'「」『』`«»]|如何|怎么|能否|是否|为什么|什么|哪个|吗|若|如果|假如|假设|例如|举例|写着|说明|意思|提示|翻译|解释|描述|告诉我|读一下|朗读|讲解|本文|提示语|的步骤|的流程|(?:只|仅)(?:需|要)?(?:标|定位|找)|不能|不许|不必|无需|\b(?:if|unless|when|whether|can|may|would|could|should|might|example|says?|tells?|means?|explain|describe|instructions?|translate|without|how|why)\b"#,
+                options: .regularExpression) == nil
+        else { return false }
+        let zhSeparator = #"(?:并|再|然后|接着|之后|，|,|；|。)\s*(?:帮我|请)?\s*"#
+        if text.range(
+            of: zhSeparator + #"(?:点击|勾选|设置|输入|切换|移到|修改|调整|选中|恢复|打开|关闭|改成|写入)(?!的)\s*[^，。；,\s]"#,
+            options: .regularExpression) != nil
+        {
+            return true
+        }
+        // A short selection verb can also start the noun for a menu item.
+        // Accept it only after an explicit search, at a clause boundary.
+        if let anchor = text.range(
+            of: #"(?:^|[，,。；])\s*(?:请|帮我|麻烦)?(?:先)?(?:找到|找出|找一下|查找|定位)\s*[^，。；,\s]"#, options: .regularExpression)
+        {
+            let rest = String(text[anchor.upperBound...])
+            return rest.range(
+                of: zhSeparator + #"(?:仅|只|再|然后|接着)?(?:勾选|选中|选择|选取|选(?!项|择|中|取)|勾(?!选))(?!框|状态|定的|的|了)\s*[^，。；,\s]"#,
+                options: .regularExpression) != nil
+        }
+        return text.range(
+            of:
+                #"(?i)^\s*(?:(?:please|kindly|first)\s+)*(?:locate|find|identify)\s+[^,;.!\n]{1,140}?(?:\s+and\s+|\s*[,;.]\s*)(?:(?:and|then|please|next|only)\s+)*(?:select|choose|pick|check|uncheck|click|press|switch|move|fill|set|enter|type|open)\s+\S"#,
+            options: .regularExpression) != nil
+    }
+
     /// In "move what I selected" the relative clause is an object.
     /// A separate question can also be data inside a larger instruction.
     /// Require an explicit edit at the start and never infer it from the

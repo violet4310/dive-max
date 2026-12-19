@@ -33,7 +33,7 @@ import AppKit
         while file.framePosition < file.length {
             try file.read(into: block)
             guard block.frameLength > 0 else { break }
-            converter.feed(block)
+            guard converter.feed(block) else { throw DiveError("回放音频转换不完整") }
         }
         let rest = result.data.count % 640
         if rest != 0 { result.data.append(Data(count: 640 - rest)) }

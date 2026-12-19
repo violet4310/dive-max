@@ -19,13 +19,16 @@ extension AudioSink {
 final class LivePCM: @unchecked Sendable {
     private let sampleRate: Int
     private var converter: AVAudioConverter?
-    // On the serial tap thread only. Rate conversion can retain tens
-    // of milliseconds of PCM across callbacks, even with no priming.
+    // On the serial tap thread only. Even fractional sample delays
+    // at non-integer ratios belong to the next capture interval.
     private var buffered: Duration = .zero
     private(set) var emittedThrough: ContinuousClock.Instant?
     private let emit: @Sendable (Data, ContinuousClock.Instant) -> Void
 
-    init(rate: Int, emit: @Sendable @escaping (Data) -> Void) {
+    private var stopped = false
+    private let onFailure: (@MainActor @Sendable () -> Void)?
+    init(rate: Int, onFailure: (@MainActor @Sendable () -> Void)? = nil, emit: @Sendable @escaping (Data) -> Void) {
+        self.onFailure = onFailure
         sampleRate = rate
         self.emit = { block, _ in emit(block) }
     }
@@ -33,43 +36,91 @@ final class LivePCM: @unchecked Sendable {
     init(rate: Int, timed: @Sendable @escaping (Data, ContinuousClock.Instant) -> Void) {
         sampleRate = rate
         self.emit = timed
+        onFailure = nil
     }
 
-    func feed(_ source: AVAudioPCMBuffer, through end: ContinuousClock.Instant? = nil) {
+    // A large device callback can exceed one converter input request.
+    // Oversupply may leave enough buffered audio to satisfy the NEXT
+    // conversion without taking its input at all. Split only in that case.
+    private static func portion(_ input: AVAudioPCMBuffer, from offset: AVAudioFrameCount, count: AVAudioFrameCount)
+        -> AVAudioPCMBuffer?
+    {
+        guard count > 0, offset <= input.frameLength, count <= input.frameLength - offset else { return nil }
+        if offset == 0 && count == input.frameLength { return input }
+        guard let part = AVAudioPCMBuffer(pcmFormat: input.format, frameCapacity: count) else { return nil }
+        part.frameLength = count
+        let stride = Int(input.format.streamDescription.pointee.mBytesPerFrame)
+        let origin = Int(offset) * stride, bytes = Int(count) * stride
+        let src = UnsafeMutableAudioBufferListPointer(input.mutableAudioBufferList)
+        let dst = UnsafeMutableAudioBufferListPointer(part.mutableAudioBufferList)
+        guard stride > 0, src.count == dst.count else { return nil }
+        // mBytesPerFrame describes a single buffer, including every
+        // channel in the interleaved case. Copy each plane independently.
+        for i in src.indices {
+            guard let start = src[i].mData, let target = dst[i].mData,
+                origin + bytes <= Int(src[i].mDataByteSize), bytes <= Int(dst[i].mDataByteSize)
+            else { return nil }
+            target.copyMemory(from: start.advanced(by: origin), byteCount: bytes)
+        }
+        return part
+    }
+
+    @discardableResult
+    func feed(_ source: AVAudioPCMBuffer, through end: ContinuousClock.Instant? = nil) -> Bool {
         emittedThrough = nil
-        guard source.frameLength > 0, source.format.sampleRate > 0 else { return }
+        guard !stopped else { return false }
+        guard convert(source, through: end) else {
+            // Speech after a gap must not be joined to a partial command.
+            // Duplex closes its synchronous permission from the return value.
+            stopped = true
+            if let onFailure { Task { @MainActor in onFailure() } }
+            return false
+        }
+        return true
+    }
+
+    private func convert(_ source: AVAudioPCMBuffer, through end: ContinuousClock.Instant?) -> Bool {
+        guard source.frameLength > 0 else { return true }
+        guard source.format.sampleRate > 0, source.format.streamDescription.pointee.mFramesPerPacket == 1 else {
+            return false
+        }
         if converter?.inputFormat != source.format {
             guard
                 let target = AVAudioFormat(
                     commonFormat: .pcmFormatInt16, sampleRate: Double(sampleRate),
                     channels: 1, interleaved: false)
-            else { return }
+            else { return false }
             converter = AVAudioConverter(from: source.format, to: target)
             converter?.primeMethod = .none
             buffered = .zero
         }
-        guard let converter else { return }
+        guard let converter else { return false }
         let capacity =
             AVAudioFrameCount(ceil(Double(source.frameLength) * Double(sampleRate) / source.format.sampleRate)) + 64
-        guard let output = AVAudioPCMBuffer(pcmFormat: converter.outputFormat, frameCapacity: capacity) else { return }
-        var supplied = false
+        guard let output = AVAudioPCMBuffer(pcmFormat: converter.outputFormat, frameCapacity: capacity) else {
+            return false
+        }
+        var offset: AVAudioFrameCount = 0
         var error: NSError?
-        let result = converter.convert(to: output, error: &error) { _, state in
-            guard !supplied else {
+        let result = converter.convert(to: output, error: &error) { requested, state in
+            let count = min(requested, source.frameLength - offset)
+            guard let part = Self.portion(source, from: offset, count: count) else {
                 state.pointee = .noDataNow
                 return nil
             }
-            supplied = true
+            offset += count
             state.pointee = .haveData
-            return source
+            return part
         }
-        guard result != .error, let samples = output.int16ChannelData?[0] else { return }
+        guard result != .error, offset == source.frameLength, let samples = output.int16ChannelData?[0] else {
+            return false
+        }
         let block = sampleRate / 50
         let length = Int(output.frameLength)
         let inputTime = Double(source.frameLength) / source.format.sampleRate
-        if supplied { buffered += .seconds(inputTime) }
+        buffered += .seconds(inputTime)
         buffered = max(.zero, buffered - .seconds(Double(length) / Double(sampleRate)))
-        guard length > 0 else { return }
+        guard length > 0 else { return true }
         // Only grant a decision through PCM that actually reached the
         // detector. The unconverted tail must not count as quiet audio.
         let measured = end?.advanced(by: .zero - buffered)
@@ -80,6 +131,7 @@ final class LivePCM: @unchecked Sendable {
             emit(Data(bytes: samples.advanced(by: offset), count: min(length - offset, block) * 2), stamp)
         }
         emittedThrough = measured
+        return true
     }
 }
 
@@ -137,9 +189,12 @@ struct SpeechGate {
 final class WaitingInput: AudioSink {
     private let input: LivePCM
     private let finish: @MainActor () -> Void
-    init(receive: @escaping @MainActor (Data) -> Void, finish: @escaping @MainActor () -> Void) {
+    init(
+        receive: @escaping @MainActor (Data) -> Void, finish: @escaping @MainActor () -> Void,
+        onFailure: @escaping @MainActor @Sendable () -> Void
+    ) {
         self.finish = finish
-        input = LivePCM(rate: 16000) { packet in DispatchQueue.main.async { receive(packet) } }
+        input = LivePCM(rate: 16000, onFailure: onFailure) { packet in DispatchQueue.main.async { receive(packet) } }
     }
     func feed(_ buffer: AVAudioPCMBuffer) { input.feed(buffer) }
     func finishInput() async throws { await finish() }

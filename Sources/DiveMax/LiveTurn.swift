@@ -433,7 +433,13 @@ final class LiveTurn: Planner {
 
     func microphone() -> LivePCM? {
         guard canSendAudio else { return nil }
-        return LivePCM(rate: wire.vendor.sampleRate) { [weak self] bytes in
+        return LivePCM(
+            rate: wire.vendor.sampleRate,
+            onFailure: { [weak self] in
+                guard let self, self.open else { return }
+                self.fail(DiveError("音频转换不完整，本轮已取消"))
+            }
+        ) { [weak self] bytes in
             DispatchQueue.main.async { self?.push(bytes) }
         }
     }

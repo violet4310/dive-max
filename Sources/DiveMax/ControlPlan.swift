@@ -61,7 +61,7 @@ struct ControlPlan {
 
     init(_ raw: String, scene: Scene) throws {
         let object = try AgentRecord.object(
-            raw, required: ["op"], optional: ["states", "fields", "after", "checkAfter", "plan", "expect"])
+            raw, required: ["op"], optional: ["states", "fields", "after", "checkAfter", "plan", "expect", "totalOn"])
         let isFill = object["op"] as? String == "fill"
         let role: Node.Kind = isFill ? .field : .toggle
         guard (isFill || object["op"] as? String == "set"), !scene.truncated, scene.nodes.count <= 90,
@@ -117,6 +117,11 @@ struct ControlPlan {
         if !isFill {
             states = Dictionary(uniqueKeysWithValues: expected.map { ($0.label, $0.state) })
             for entry in entries { states[entry.node.label] = entry.desired }
+        }
+        // A form and a partial list cannot establish a final count.
+        if object["totalOn"] != nil {
+            guard !isFill, final else { throw AgentRecord.invalid }
+            try StateGoals.checkTotal(object["totalOn"], states: states)
         }
         outcomes = states
         let switches = entries.map(\.node)

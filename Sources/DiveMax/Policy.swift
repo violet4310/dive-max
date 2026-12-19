@@ -153,13 +153,7 @@ enum ModelIntent {
         ].contains(where: s.contains) {
             return .answer
         }
-        let chained =
-            goal.range(
-                of: #"(?:并|再|然后|接着|之后|，|,)\s*(?:帮我|请)?(?:点击|勾选|设置|输入|切换|移到|修改|调整|选中|恢复|打开|关闭|改成|写入)"#,
-                options: .regularExpression) != nil
-        if chained && !["如何", "怎么", "能否", "吗", "？", "?", "不要", "禁止"].contains(where: s.contains) {
-            return .click
-        }
+        if GoalScope.directsFollowUp(goal) { return .click }
         // Imperatives such as “summarize” are still requests for an
         // answer. In particular, the text being explained may itself be
         // an apparent command. Never let that text enter the action loop.
@@ -176,7 +170,8 @@ enum ModelIntent {
         }
         if GoalScope.asksForFollowThrough(goal) || GoalScope.explicitUpdate(goal) { return .click }
         if [
-            "位置", "哪里", "哪儿", "在哪", "找找", "找到", "找一下", "标出", "指出", "指给", "圈出", "高亮", "where", "highlight", "showme",
+            "位置", "哪里", "哪儿", "在哪", "找找", "找到", "找一下", "只定位", "仅定位", "标出", "指出", "指给", "圈出", "高亮", "where", "highlight",
+            "showme",
             "locate",
         ].contains(where: { s.contains($0) }) {
             return .mark
